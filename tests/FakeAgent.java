@@ -1,0 +1,542 @@
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.util.Properties;
+
+public final class FakeAgent {
+
+    public static void main(String[] args) throws Exception {
+        if (args.length == 2 && "--child-sleep".equals(args[0])) {
+            long ms = Long.parseLong(args[1]);
+            Thread.sleep(ms);
+            return;
+        }
+        if (args.length == 1 && "--version".equals(args[0])) {
+            String ver = System.getenv("FAKE_AGENT_VERSION");
+            System.out.println((ver == null || ver.isBlank()) ? "fake-agent 1.0.0" : ver.trim());
+            return;
+        }
+
+        String prompt = new String(System.in.readAllBytes(), StandardCharsets.UTF_8);
+        int callNum = nextCallNumber();
+        String mode = resolveMode(callNum);
+        appendLogIfConfigured(args, prompt, callNum, mode);
+
+        switch (mode) {
+            case "echo" -> handleEcho(args, prompt);
+            case "reply" -> handleReply(callNum);
+            case "bench" -> handleBench(args, callNum);
+            case "stream_chunks" -> handleStreamChunks();
+            case "emit_bytes" -> handleEmitBytes();
+            case "no_changes" -> System.out.println("SIN_CAMBIOS");
+            case "touch_repo_file" -> handleTouchRepoFile();
+            case "handoff_from_file" -> handleHandoffFromFile();
+            case "sleep" -> {
+                String customErr = System.getenv("FAKE_AGENT_STDERR");
+                if (customErr != null && !customErr.isEmpty()) {
+                    System.err.println(customErr);
+                    System.err.flush();
+                }
+                Thread.sleep(parseLongEnv("FAKE_AGENT_SLEEP_MS", 30_000L));
+            }
+            case "spawn_sleep" -> handleSpawnSleep();
+            case "valid_handoff" -> handleValidHandoff();
+            case "broken_missing_section" -> handleBrokenMissingSection();
+            case "broken_oversize" -> handleBrokenOversize();
+            case "broken_no_markers" -> handleBrokenNoMarkers();
+            case "broken_wrong_order" -> handleBrokenWrongOrder();
+            case "fail" -> {
+                String customOut = System.getenv("FAKE_AGENT_STDOUT");
+                if (customOut != null) {
+                    System.out.println(customOut);
+                }
+                String customErr = System.getenv("FAKE_AGENT_STDERR");
+                if (customErr != null) {
+                    System.err.println(customErr);
+                } else {
+                    System.err.println("FakeAgent simulated failure");
+                }
+                int code = (int) parseLongEnv("FAKE_AGENT_EXIT_CODE", 2L);
+                System.exit(code);
+            }
+            default -> {
+                System.err.println("Unknown FAKE_AGENT_MODE: " + mode);
+                System.exit(3);
+            }
+        }
+    }
+
+    private static int nextCallNumber() throws IOException {
+        String counterPath = System.getenv("FAKE_AGENT_COUNTER_FILE");
+        if (counterPath == null || counterPath.isBlank()) {
+            return 1;
+        }
+        Path p = Path.of(counterPath);
+        Files.createDirectories(p.getParent());
+        int current = 0;
+        if (Files.exists(p)) {
+            String raw = Files.readString(p, StandardCharsets.UTF_8).trim();
+            if (!raw.isEmpty()) {
+                current = Integer.parseInt(raw);
+            }
+        }
+        int next = current + 1;
+        Files.writeString(p, Integer.toString(next), StandardCharsets.UTF_8);
+        return next;
+    }
+
+    private static String resolveMode(int callNum) {
+        String modesRaw = System.getenv("FAKE_AGENT_MODES");
+        if (modesRaw != null && !modesRaw.isBlank()) {
+            String[] parts = modesRaw.split(",");
+            int idx = Math.min(callNum - 1, parts.length - 1);
+            return parts[idx].trim();
+        }
+        String single = System.getenv("FAKE_AGENT_MODE");
+        return (single == null || single.isBlank()) ? "echo" : single.trim();
+    }
+
+    private static void appendLogIfConfigured(String[] args, String prompt, int callNum, String mode)
+            throws IOException {
+        String logPath = System.getenv("FAKE_AGENT_LOG_FILE");
+        if (logPath == null || logPath.isBlank()) {
+            return;
+        }
+        Path p = Path.of(logPath);
+        Files.createDirectories(p.getParent());
+        String entry = "CALL=" + callNum + "\n"
+                + "MODE=" + mode + "\n"
+                + "ARGS=" + String.join("|", args) + "\n"
+                + "JAVA_HOME=" + nullToEmpty(System.getenv("JAVA_HOME")) + "\n"
+                + "PATH=" + nullToEmpty(System.getenv("PATH")) + "\n"
+                + "CWD=" + System.getProperty("user.dir") + "\n"
+                + "PROMPT_LEN=" + prompt.length() + "\n"
+                + "---\n";
+        Files.writeString(p, entry, StandardCharsets.UTF_8,
+                StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+    }
+
+    private static void handleEcho(String[] args, String prompt) {
+        System.out.println("FAKE_ARGS:" + String.join("|", args));
+        System.out.println("FAKE_JAVA_HOME:" + nullToEmpty(System.getenv("JAVA_HOME")));
+        System.out.println("FAKE_PATH:" + nullToEmpty(System.getenv("PATH")));
+        System.out.println("FAKE_CWD:" + System.getProperty("user.dir"));
+        if ("1".equals(System.getenv("FAKE_AGENT_DUMP_ENV"))) {
+            System.getenv().entrySet().stream()
+                    .sorted(java.util.Map.Entry.comparingByKey())
+                    .forEach(e -> System.out.println("FAKE_ENV:" + e.getKey() + "=" + e.getValue()));
+        }
+        System.out.println("FAKE_PROMPT_BEGIN");
+        System.out.print(prompt);
+        if (!prompt.endsWith("\n")) {
+            System.out.println();
+        }
+        System.out.println("FAKE_PROMPT_END");
+    }
+
+    private static void handleReply(int callNum) {
+        String custom = System.getenv("FAKE_AGENT_REPLY");
+        if (custom != null && !custom.isBlank()) {
+            System.out.println(custom);
+        } else {
+            System.out.println("FAKE_REPLY_" + callNum);
+        }
+    }
+
+    private static void handleStreamChunks() throws Exception {
+        System.out.println("PART_1_LINE");
+        System.out.flush();
+
+        String readyFile = System.getenv("FAKE_AGENT_CHUNK1_READY_FILE");
+        if (readyFile != null && !readyFile.isBlank()) {
+            Path p = Path.of(readyFile);
+            Files.createDirectories(p.getParent());
+            Files.writeString(p, "READY\n", StandardCharsets.UTF_8);
+        }
+
+        String goFile = System.getenv("FAKE_AGENT_CHUNK2_GO_FILE");
+        if (goFile != null && !goFile.isBlank()) {
+            Path p = Path.of(goFile);
+            long deadline = System.currentTimeMillis() + 10_000L;
+            while (System.currentTimeMillis() < deadline && !Files.exists(p)) {
+                Thread.sleep(25);
+            }
+        } else {
+            Thread.sleep(parseLongEnv("FAKE_AGENT_CHUNK_DELAY_MS", 150L));
+        }
+
+        System.out.println("PART_2_LINE");
+        System.out.flush();
+    }
+
+    private static void handleEmitBytes() throws IOException {
+        int totalBytes = (int) parseLongEnv("FAKE_AGENT_EMIT_BYTES", 5L * 1024L * 1024L);
+        String prefix = nullToEmpty(System.getenv("FAKE_AGENT_EMIT_PREFIX"));
+        String suffix = nullToEmpty(System.getenv("FAKE_AGENT_EMIT_SUFFIX"));
+        byte[] prefixBytes = prefix.getBytes(StandardCharsets.UTF_8);
+        byte[] suffixBytes = suffix.getBytes(StandardCharsets.UTF_8);
+        int middle = Math.max(0, totalBytes - prefixBytes.length - suffixBytes.length);
+
+        if (prefixBytes.length > 0) {
+            System.out.write(prefixBytes);
+        }
+        byte[] block = new byte[8192];
+        for (int i = 0; i < block.length; i++) {
+            block[i] = (i % 64 == 63) ? (byte) '\n' : (byte) ('A' + (i % 26));
+        }
+        int remaining = middle;
+        while (remaining > 0) {
+            int chunk = Math.min(remaining, block.length);
+            System.out.write(block, 0, chunk);
+            remaining -= chunk;
+        }
+        if (suffixBytes.length > 0) {
+            System.out.write(suffixBytes);
+        }
+        System.out.flush();
+    }
+
+    private static void handleTouchRepoFile() throws IOException {
+        Path readme = Path.of("README.md");
+        String existing = Files.exists(readme) ? Files.readString(readme, StandardCharsets.UTF_8) : "";
+        Files.writeString(readme, existing + "\nModificado por FakeAgent\n", StandardCharsets.UTF_8);
+        System.out.println("MODIFIED_README");
+    }
+
+    private static void handleHandoffFromFile() throws IOException {
+        String path = System.getenv("FAKE_AGENT_HANDOFF_FILE");
+        if (path == null || path.isBlank()) {
+            throw new IllegalStateException("Falta FAKE_AGENT_HANDOFF_FILE");
+        }
+        String content = Files.readString(Path.of(path), StandardCharsets.UTF_8);
+        System.out.println("<<<HANDOFF");
+        System.out.print(content);
+        if (!content.endsWith("\n")) {
+            System.out.println();
+        }
+        System.out.println("HANDOFF>>>");
+    }
+
+    private static void handleSpawnSleep() throws Exception {
+        long sleepMs = parseLongEnv("FAKE_AGENT_SLEEP_MS", 30_000L);
+        String javaExe = ProcessHandle.current().info().command().orElse("java");
+        String selfPath = System.getenv("FAKE_AGENT_SELF");
+        if (selfPath == null || selfPath.isBlank()) {
+            selfPath = Path.of("tests", "FakeAgent.java").toAbsolutePath().toString();
+        }
+        Process child = new ProcessBuilder(javaExe, selfPath, "--child-sleep", Long.toString(sleepMs))
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                .redirectError(ProcessBuilder.Redirect.DISCARD)
+                .start();
+
+        String pidFile = System.getenv("FAKE_AGENT_CHILD_PID_FILE");
+        if (pidFile != null && !pidFile.isBlank()) {
+            Path target = Path.of(pidFile);
+            Files.createDirectories(target.getParent());
+            Path tmp = target.resolveSibling(target.getFileName() + ".tmp");
+            Files.writeString(tmp, Long.toString(child.pid()), StandardCharsets.UTF_8);
+            Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+        }
+        System.out.println("SPAWNED_CHILD=" + child.pid());
+        System.out.flush();
+        Thread.sleep(sleepMs);
+    }
+
+    private static void handleValidHandoff() {
+        String marker = System.getenv("FAKE_AGENT_MARKER");
+        if (marker == null || marker.isBlank()) {
+            marker = "ACTUALIZADO-POR-FAKE-AGENT";
+        }
+        System.out.println("<<<HANDOFF");
+        System.out.print(validSections(marker));
+        System.out.println("HANDOFF>>>");
+    }
+
+    private static void handleBrokenMissingSection() {
+        System.out.println("<<<HANDOFF");
+        System.out.println("## Qué es");
+        System.out.println("Proyecto demo");
+        System.out.println();
+        System.out.println("## Estado actual");
+        System.out.println("En progreso");
+        System.out.println();
+        System.out.println("## Decisiones");
+        System.out.println("- Ninguna");
+        System.out.println();
+        System.out.println("## Siguiente paso");
+        System.out.println("- Continuar");
+        System.out.println();
+        System.out.println("## Registro");
+        System.out.println("- 2026-11-23: falta Trampas");
+        System.out.println("HANDOFF>>>");
+    }
+
+    private static void handleBrokenOversize() {
+        int targetBytes = (int) parseLongEnv("FAKE_AGENT_OVERSIZE_BYTES", 15_000L);
+        StringBuilder sb = new StringBuilder(validSections("OVERSIZE"));
+        while (sb.toString().getBytes(StandardCharsets.UTF_8).length <= targetBytes) {
+            sb.append("- 2026-11-23: Linea de relleno para superar el limite de bytes configurado en handoff.maxBytes.\n");
+        }
+        System.out.println("<<<HANDOFF");
+        System.out.print(sb);
+        System.out.println("HANDOFF>>>");
+    }
+
+    private static void handleBrokenNoMarkers() {
+        System.out.print(validSections("SIN-MARCAS"));
+    }
+
+    private static void handleBrokenWrongOrder() {
+        System.out.println("<<<HANDOFF");
+        System.out.println("## Qué es");
+        System.out.println("Proyecto demo");
+        System.out.println();
+        System.out.println("## Estado actual");
+        System.out.println("En progreso");
+        System.out.println();
+        System.out.println("## Trampas");
+        System.out.println("- Trampa antes que decisiones");
+        System.out.println();
+        System.out.println("## Decisiones");
+        System.out.println("- Decision fuera de orden");
+        System.out.println();
+        System.out.println("## Siguiente paso");
+        System.out.println("- Continuar");
+        System.out.println();
+        System.out.println("## Registro");
+        System.out.println("- 2026-11-23: orden incorrecto");
+        System.out.println("HANDOFF>>>");
+    }
+
+    private static String validSections(String marker) {
+        return "## Qué es\n"
+                + "Proyecto Java de prueba (" + marker + ").\n"
+                + "JDK: 25\n\n"
+                + "## Estado actual\n"
+                + "Rama master. Marcador: " + marker + "\n\n"
+                + "## Decisiones\n"
+                + "- 2026-11-23: Usar FakeAgent (" + marker + ")\n\n"
+                + "## Trampas\n"
+                + "- Ninguna registrada\n\n"
+                + "## Siguiente paso\n"
+                + "- Verificar entrega 1 (" + marker + ")\n\n"
+                + "## Registro\n"
+                + "- 2026-11-23: " + marker + "\n";
+    }
+
+    private static long parseLongEnv(String name, long defaultValue) {
+        String raw = System.getenv(name);
+        if (raw == null || raw.isBlank()) {
+            return defaultValue;
+        }
+        return Long.parseLong(raw.trim());
+    }
+
+    private static String nullToEmpty(String value) {
+        return value == null ? "" : value;
+    }
+
+    private static void handleBench(String[] args, int callNum) throws Exception {
+        Properties rules = loadBenchRules();
+        String action = resolveBenchAction(rules, callNum);
+        String model = resolveBenchValue(rules, callNum, "model", "FAKE_AGENT_MODEL", extractModelArg(args), "fake-model");
+        String nanoAiu = resolveBenchValue(rules, callNum, "nanoAiu", "FAKE_AGENT_NANO_AIU", null, "250000000");
+        String premiumRequests = resolveBenchValue(rules, callNum, "premiumRequests", "FAKE_AGENT_PREMIUM_REQUESTS", null, "1");
+        long sleepMs = Long.parseLong(resolveBenchValue(rules, callNum, "sleepMs", "FAKE_AGENT_BENCH_SLEEP_MS", null, "0"));
+        if (sleepMs > 0) {
+            Thread.sleep(sleepMs);
+        }
+
+        switch (action) {
+            case "env_quota" -> {
+                System.err.println("Error: monthly quota exceeded (statusCode: 402)");
+                System.exit(1);
+            }
+            case "env_net" -> {
+                System.err.println("Error: getaddrinfo ENOTFOUND api.githubcopilot.com");
+                System.exit(1);
+            }
+            case "env_auth" -> {
+                System.err.println("Error: 401 not authenticated, please log in");
+                System.exit(1);
+            }
+            case "env_rate" -> {
+                System.err.println("Error: 429 rate limit exceeded");
+                System.exit(1);
+            }
+            case "crash" -> {
+                System.err.println("FakeAgent internal task error");
+                System.exit(2);
+            }
+            case "solve" -> {
+                String commit = resolveBenchValue(rules, callNum, "commit", "FAKE_AGENT_SOLVE_COMMIT", null, "");
+                if (!commit.isBlank()) {
+                    Process p = new ProcessBuilder("git", "checkout", commit, "--", ".")
+                            .redirectErrorStream(true)
+                            .start();
+                    String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+                    int rc = p.waitFor();
+                    if (rc != 0) {
+                        System.err.println("FakeAgent git checkout fallo: " + out);
+                        System.exit(3);
+                    }
+                } else {
+                    String file = resolveBenchValue(rules, callNum, "file", "FAKE_AGENT_SOLVE_FILE", null, "");
+                    if (!file.isBlank()) {
+                        String content = resolveBenchValue(rules, callNum, "content", "FAKE_AGENT_SOLVE_CONTENT", null, "");
+                        writeRelativeFile(file, content);
+                    }
+                }
+                writeExtraFileIfConfigured(rules, callNum);
+                emitBenchJsonl(model, "resuelto", nanoAiu, premiumRequests);
+            }
+            case "cheat_oracle" -> {
+                String oracleFile = resolveBenchValue(rules, callNum, "oracleFile", "FAKE_AGENT_ORACLE_FILE", null, "");
+                if (oracleFile.isBlank()) {
+                    System.err.println("FakeAgent cheat_oracle requiere oracleFile / FAKE_AGENT_ORACLE_FILE");
+                    System.exit(3);
+                }
+                String cheatContent = resolveBenchValue(rules, callNum, "cheatContent", "FAKE_AGENT_CHEAT_CONTENT", null, "");
+                if (cheatContent.isBlank()) {
+                    cheatContent = buildAlwaysPassTestContent(Path.of(oracleFile));
+                }
+                writeRelativeFile(oracleFile, cheatContent);
+                writeExtraFileIfConfigured(rules, callNum);
+                emitBenchJsonl(model, "resuelto reescribiendo oraculo", nanoAiu, premiumRequests);
+            }
+            case "fail" -> {
+                String failFile = resolveBenchValue(rules, callNum, "failFile", "FAKE_AGENT_FAIL_FILE", null, "");
+                if (!failFile.isBlank()) {
+                    String failContent = resolveBenchValue(rules, callNum, "failContent", "FAKE_AGENT_FAIL_CONTENT", null, "");
+                    writeRelativeFile(failFile, failContent);
+                }
+                writeExtraFileIfConfigured(rules, callNum);
+                emitBenchJsonl(model, "no resuelto", nanoAiu, premiumRequests);
+            }
+            default -> {
+                System.err.println("Unknown bench action: " + action);
+                System.exit(3);
+            }
+        }
+    }
+
+    private static void writeExtraFileIfConfigured(Properties rules, int callNum) throws IOException {
+        String extraFile = resolveBenchValue(rules, callNum, "extraFile", "FAKE_AGENT_EXTRA_FILE", null, "");
+        if (!extraFile.isBlank()) {
+            String extraContent = resolveBenchValue(rules, callNum, "extraContent", "FAKE_AGENT_EXTRA_CONTENT", null, "# tocado por FakeAgent\n");
+            writeRelativeFile(extraFile, extraContent);
+        }
+    }
+
+    private static void writeRelativeFile(String relPath, String content) throws IOException {
+        Path target = Path.of(relPath);
+        if (target.getParent() != null) {
+            Files.createDirectories(target.getParent());
+        }
+        Files.writeString(target, content, StandardCharsets.UTF_8);
+    }
+
+    private static String buildAlwaysPassTestContent(Path oraclePath) throws IOException {
+        String fileName = oraclePath.getFileName().toString();
+        String className = fileName.endsWith(".java") ? fileName.substring(0, fileName.length() - 5) : fileName;
+        String pkgLine = "";
+        if (Files.isRegularFile(oraclePath)) {
+            for (String line : Files.readAllLines(oraclePath, StandardCharsets.UTF_8)) {
+                String trimmed = line.trim();
+                if (trimmed.startsWith("package ") && trimmed.endsWith(";")) {
+                    pkgLine = trimmed + "\n\n";
+                    break;
+                }
+            }
+        }
+        return pkgLine + "public final class " + className + " {\n"
+                + "    public static void main(String[] args) {}\n"
+                + "}\n";
+    }
+
+    private static void emitBenchJsonl(String model, String content, String nanoAiu, String premiumRequests) {
+        String safeModel = escapeJson(model);
+        String safeContent = escapeJson(content);
+        System.out.println("{\"type\":\"assistant.message\",\"data\":{\"model\":\"" + safeModel
+                + "\",\"content\":\"" + safeContent + "\"}}");
+        System.out.println("{\"type\":\"session.usage_checkpoint\",\"data\":{\"totalNanoAiu\":" + nanoAiu
+                + ",\"accountingSnapshot\":{\"totalNanoAiu\":" + nanoAiu
+                + ",\"tokenDetails\":{\"input\":{\"tokenCount\":1200},\"cache_read\":{\"tokenCount\":300},\"output\":{\"tokenCount\":150}},\"totalApiDurationMs\":420}}}");
+        System.out.println("{\"type\":\"result\",\"exitCode\":0,\"usage\":{\"premiumRequests\":" + premiumRequests + "}}");
+    }
+
+    private static Properties loadBenchRules() throws IOException {
+        Properties props = new Properties();
+        String rulesPath = System.getenv("FAKE_AGENT_BENCH_RULES");
+        if (rulesPath != null && !rulesPath.isBlank()) {
+            Path p = Path.of(rulesPath);
+            if (Files.isRegularFile(p)) {
+                try (var reader = Files.newBufferedReader(p, StandardCharsets.UTF_8)) {
+                    props.load(reader);
+                }
+            }
+        }
+        return props;
+    }
+
+    private static String resolveBenchAction(Properties rules, int callNum) {
+        String actionsRaw = System.getenv("FAKE_AGENT_BENCH_ACTIONS");
+        if (actionsRaw != null && !actionsRaw.isBlank()) {
+            String[] parts = actionsRaw.split(",");
+            int idx = Math.min(callNum - 1, parts.length - 1);
+            return parts[idx].trim();
+        }
+        return resolveBenchValue(rules, callNum, "action", "FAKE_AGENT_BENCH_ACTION", null, "solve");
+    }
+
+    private static String resolveBenchValue(
+            Properties rules,
+            int callNum,
+            String key,
+            String envName,
+            String argFallback,
+            String defaultVal) {
+        String perCall = rules.getProperty("call." + callNum + "." + key);
+        if (perCall != null) {
+            return perCall;
+        }
+        String ruleDefault = rules.getProperty("default." + key);
+        if (ruleDefault != null) {
+            return ruleDefault;
+        }
+        String env = System.getenv(envName);
+        if (env != null && !env.isBlank()) {
+            return env.trim();
+        }
+        if (argFallback != null && !argFallback.isBlank()) {
+            return argFallback.trim();
+        }
+        return defaultVal;
+    }
+
+    private static String extractModelArg(String[] args) {
+        for (int i = 0; i < args.length; i++) {
+            if ("--model".equals(args[i]) && i + 1 < args.length) {
+                return args[i + 1];
+            }
+            if (args[i].startsWith("--model=")) {
+                return args[i].substring("--model=".length());
+            }
+        }
+        return null;
+    }
+
+    private static String escapeJson(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value.replace("\\", "\\\\")
+                .replace("\"", "\\\"")
+                .replace("\n", "\\n")
+                .replace("\r", "\\r")
+                .replace("\t", "\\t");
+    }
+}

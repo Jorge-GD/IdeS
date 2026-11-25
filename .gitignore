@@ -1,0 +1,4 @@
+.test-home/
+build/
+*.class
+.playwright-mcp/
