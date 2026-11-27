@@ -144,7 +144,10 @@ public final class RunTests {
                 new TestCase("80_benchNewFromCommitValidatesOracleAndFallback", RunTests::test80_benchNewFromCommitValidatesOracleAndFallback),
                 new TestCase("81_benchRunRepeatCreditsEnvFailuresAndCleanup", RunTests::test81_benchRunRepeatCreditsEnvFailuresAndCleanup),
                 new TestCase("82_benchReportAndCompareEndToEnd", RunTests::test82_benchReportAndCompareEndToEnd),
-                new TestCase("83_benchAntiCheatTouchedFilesSuspicionAndOrder", RunTests::test83_benchAntiCheatTouchedFilesSuspicionAndOrder)
+                new TestCase("83_benchAntiCheatTouchedFilesSuspicionAndOrder", RunTests::test83_benchAntiCheatTouchedFilesSuspicionAndOrder),
+                new TestCase("84_benchAgentProfilesPromptDeliveryAndOversizeGuard", RunTests::test84_benchAgentProfilesPromptDeliveryAndOversizeGuard),
+                new TestCase("85_benchPreamblePromptShaLegacyReportAndCrossAgentCompare", RunTests::test85_benchPreamblePromptShaLegacyReportAndCrossAgentCompare),
+                new TestCase("86_benchA0dCostCompareAndSettingsFile", RunTests::test86_benchA0dCostCompareAndSettingsFile)
         );
 
         for (TestCase tc : cases) {
@@ -3135,6 +3138,8 @@ public final class RunTests {
         assertExitZero(jsonRes, "UnitChecks bench_json_and_usage");
         CliResult statsRes = runUnitCheck(testDir, "bench_stats_and_compare");
         assertExitZero(statsRes, "UnitChecks bench_stats_and_compare");
+        CliResult a0cRes = runUnitCheck(testDir, "bench_a0c_profiles_and_usage", testDir.toString());
+        assertExitZero(a0cRes, "UnitChecks bench_a0c_profiles_and_usage");
     }
 
     private static void test80_benchNewFromCommitValidatesOracleAndFallback(Path testDir) throws Exception {
@@ -3368,7 +3373,7 @@ public final class RunTests {
         assertContains(rawLines.get(0), "\"nanoAiu\":300000000", "l0 nanoAiu");
         assertContains(rawLines.get(0), "\"premiumRequests\":1", "l0 premiumRequests");
         assertContains(rawLines.get(0), "\"modelo\":\"m-fast\"", "l0 modelo");
-        assertContains(rawLines.get(0), "\"version_copilot\":\"copilot-fake 2.1.0\"", "l0 version");
+        assertContains(rawLines.get(0), "\"version_agente\":\"copilot-fake 2.1.0\"", "l0 version");
 
         assertContains(rawLines.get(2), "\"fallo_entorno\":true", "l2 cuota envFailure");
         assertContains(rawLines.get(2), "\"pasa\":false", "l2 pasa false");
@@ -3723,6 +3728,399 @@ public final class RunTests {
         String wtList = runSimpleOut(repo, "git", "worktree", "list", "--porcelain");
         assertEquals(1, countPrefixLines(wtList, "worktree "), "no deben quedar worktrees activos");
         assertEquals("", runSimpleOut(repo, "git", "status", "--porcelain").trim(), "repo principal limpio");
+    }
+
+    private static void test84_benchAgentProfilesPromptDeliveryAndOversizeGuard(Path testDir) throws Exception {
+        Path home = testDir.resolve("home");
+        Path repo = createBenchDemoRepo(testDir.resolve("repo"));
+
+        Files.writeString(repo.resolve("src/Calc.java"), """
+                public final class Calc {
+                    public static int add(int a, int b) { return a + b; }
+                    public static int sub(int a, int b) { return a - b; }
+                }
+                """, StandardCharsets.UTF_8);
+        Files.createDirectories(repo.resolve("tests"));
+        Files.writeString(repo.resolve("tests/CalcAddTest.java"), """
+                public final class CalcAddTest {
+                    public static void main(String[] args) {
+                        if (Calc.add(2, 3) != 5) throw new AssertionError("add");
+                    }
+                }
+                """, StandardCharsets.UTF_8);
+        runSimple(repo, "git", "add", "src/Calc.java", "tests/CalcAddTest.java");
+        runSimple(repo, "git", "commit", "-q", "-m", "Arreglar add");
+        String cAdd = runSimpleOut(repo, "git", "rev-parse", "HEAD").trim();
+
+        String fakeCmd = "\"" + JAVA_EXE.replace("\\", "/") + "\" -cp \""
+                + TEST_CLASSES.toString().replace("\\", "/") + "\" FakeAgent";
+        setupFakeAgentHome(home, Map.of(
+                "agent.command.claude", fakeCmd,
+                "agent.command.agy", fakeCmd
+        ));
+        assertExitZero(runCli(home, "", Map.of(), "repo", "add", "demo", repo.toString()), "repo add");
+        assertExitZero(runCli(home, "", Map.of(), "bench", "new", "demo", "--from-commit", cAdd,
+                "--bench", "bprof", "--id", "t1", "--oracle", oracleRunnerCmd("CalcAddTest")), "new t1");
+
+        // 1. Perfil claude: prompt por stdin, formato claude-json; llamada 2 simula agent_error (is_error=true, no envFailure)
+        Path claudeRules = testDir.resolve("claude-rules.properties");
+        Files.writeString(claudeRules, """
+                default.format=claude-json
+                call.1.action=solve
+                call.1.commit=%s
+                call.1.inputTokens=20
+                call.1.cacheReadTokens=1000
+                call.1.cacheWriteTokens=200
+                call.1.outputTokens=80
+                call.1.turns=3
+                call.1.costUsd=0.0150
+                call.2.action=agent_error
+                call.2.inputTokens=10
+                call.2.cacheReadTokens=0
+                call.2.cacheWriteTokens=0
+                call.2.outputTokens=15
+                call.2.turns=1
+                call.2.costUsd=0.0040
+                """.formatted(cAdd), StandardCharsets.UTF_8);
+        Path claudeLog = testDir.resolve("claude-agent.log");
+        Path claudeCounter = testDir.resolve("claude-counter.txt");
+        CliResult rClaude = runCli(home, "", Map.of(
+                "FAKE_AGENT_MODE", "bench",
+                "FAKE_AGENT_BENCH_RULES", claudeRules.toString(),
+                "FAKE_AGENT_LOG_FILE", claudeLog.toString(),
+                "FAKE_AGENT_COUNTER_FILE", claudeCounter.toString()
+        ), "bench", "run", "bprof", "--agente", "claude", "--model", "haiku", "--effort", "high", "--repeat", "2", "--label", "haiku-test");
+        assertExitZero(rClaude, "bench run claude");
+
+        String claudeLogText = Files.readString(claudeLog, StandardCharsets.UTF_8);
+        assertContains(claudeLogText, "PROMPT_SOURCE=stdin", "claude debe recibir prompt por stdin");
+        assertContains(claudeLogText, "--safe-mode", "claude pasa --safe-mode");
+        assertContains(claudeLogText, "--output-format|json", "claude pasa --output-format json");
+        Path expectedSettings = home.resolve("claude-sandbox.json").toAbsolutePath().normalize();
+        assertTrue(Files.isRegularFile(expectedSettings), "debe crear claude-sandbox.json en home");
+        assertEquals("{\"sandbox\":{\"enabled\":true,\"autoAllowBashIfSandboxed\":true}}\n",
+                Files.readString(expectedSettings, StandardCharsets.UTF_8), "contenido exacto de claude-sandbox.json");
+        assertContains(claudeLogText, "--settings|" + expectedSettings, "claude pasa --settings <ruta>");
+        assertNotContains(claudeLogText, "--allowedTools", "claude no pasa --allowedTools");
+        assertNotContains(claudeLogText, "--reasoning-effort", "claude no pasa --reasoning-effort");
+
+        List<String> claudeLines = Files.readAllLines(home.resolve("bench/bprof/runs/haiku-test.jsonl"), StandardCharsets.UTF_8);
+        assertEquals(2, claudeLines.size(), "2 lineas claude");
+        assertContains(claudeLines.get(0), "\"agente\":\"claude\"", "c0 agente");
+        assertContains(claudeLines.get(0), "\"version_agente\":", "c0 version_agente");
+        assertNotContains(claudeLines.get(0), "\"version_copilot\":", "no escribe version_copilot");
+        assertContains(claudeLines.get(0), "\"pasa\":true", "c0 pasa");
+        assertContains(claudeLines.get(0), "\"tokens_entrada\":20", "c0 input");
+        assertContains(claudeLines.get(0), "\"tokens_cache_lectura\":1000", "c0 cache_read");
+        assertContains(claudeLines.get(0), "\"tokens_cache_escritura\":200", "c0 cache_write");
+        assertContains(claudeLines.get(0), "\"tokens_salida\":80", "c0 output");
+        assertContains(claudeLines.get(0), "\"turnos\":3", "c0 turnos");
+        assertContains(claudeLines.get(0), "\"coste_usd\":0.015", "c0 coste_usd");
+        assertContains(claudeLines.get(0), "\"estado_agente\":\"success\"", "c0 estado_agente");
+        assertContains(claudeLines.get(1), "\"fallo_entorno\":false", "c1 agent_error no es fallo_entorno");
+        assertContains(claudeLines.get(1), "\"estado_agente\":\"error_during_execution\"", "c1 estado_agente error");
+
+        // 2. Perfil agy: prompt como ultimo argumento detras de -p, formato agy-json; llamada 2 status=ERROR
+        Path agyRules = testDir.resolve("agy-rules.properties");
+        Files.writeString(agyRules, """
+                default.format=agy-json
+                call.1.action=solve
+                call.1.commit=%s
+                call.1.inputTokens=5000
+                call.1.cacheReadTokens=1500
+                call.1.outputTokens=200
+                call.1.turns=2
+                call.2.action=agent_error
+                call.2.inputTokens=400
+                call.2.cacheReadTokens=0
+                call.2.outputTokens=20
+                call.2.turns=1
+                """.formatted(cAdd), StandardCharsets.UTF_8);
+        Path agyLog = testDir.resolve("agy-agent.log");
+        Path agyCounter = testDir.resolve("agy-counter.txt");
+        CliResult rAgy = runCli(home, "", Map.of(
+                "FAKE_AGENT_MODE", "bench",
+                "FAKE_AGENT_BENCH_RULES", agyRules.toString(),
+                "FAKE_AGENT_LOG_FILE", agyLog.toString(),
+                "FAKE_AGENT_COUNTER_FILE", agyCounter.toString()
+        ), "bench", "run", "bprof", "--agente", "agy", "--model", "gemini-4-hydrogen-medium", "--effort", "high", "--repeat", "2", "--label", "agy-test");
+        assertExitZero(rAgy, "bench run agy");
+
+        String agyLogText = Files.readString(agyLog, StandardCharsets.UTF_8);
+        assertContains(agyLogText, "PROMPT_SOURCE=arg", "agy debe recibir prompt por argumento y no stdin");
+        assertContains(agyLogText, "--disable-slash-commands", "agy pasa --disable-slash-commands");
+        assertContains(agyLogText, "|-p|Arreglar add", "agy pasa -p <prompt> al final");
+        assertNotContains(agyLogText, "--reasoning-effort", "agy no pasa --reasoning-effort");
+
+        List<String> agyLines = Files.readAllLines(home.resolve("bench/bprof/runs/agy-test.jsonl"), StandardCharsets.UTF_8);
+        assertEquals(2, agyLines.size(), "2 lineas agy");
+        assertContains(agyLines.get(0), "\"agente\":\"agy\"", "a0 agente");
+        assertContains(agyLines.get(0), "\"pasa\":true", "a0 pasa");
+        assertContains(agyLines.get(0), "\"tokens_entrada\":5000", "a0 input");
+        assertContains(agyLines.get(0), "\"tokens_cache_lectura\":1500", "a0 cache_read");
+        assertContains(agyLines.get(0), "\"tokens_salida\":200", "a0 output");
+        assertContains(agyLines.get(0), "\"turnos\":null", "a0 turnos null para agy");
+        assertContains(agyLines.get(0), "\"coste_usd\":null", "a0 coste_usd null");
+        assertContains(agyLines.get(0), "\"estado_agente\":\"SUCCESS\"", "a0 estado_agente SUCCESS");
+        assertContains(agyLines.get(1), "\"fallo_entorno\":false", "a1 status ERROR no es fallo_entorno");
+        assertContains(agyLines.get(1), "\"estado_agente\":\"ERROR\"", "a1 estado_agente ERROR");
+
+        // 3. Prompt > 100 KB con --agente agy falla antes de lanzar el agente
+        Path bigPreamble = testDir.resolve("big-preamble.md");
+        Files.writeString(bigPreamble, "A".repeat(101 * 1024), StandardCharsets.UTF_8);
+        Path noLaunchLog = testDir.resolve("no-launch.log");
+        CliResult rBig = runCli(home, "", Map.of(
+                "FAKE_AGENT_MODE", "bench",
+                "FAKE_AGENT_LOG_FILE", noLaunchLog.toString()
+        ), "bench", "run", "bprof", "--agente", "agy", "--preambulo", bigPreamble.toString(), "--repeat", "1", "--label", "agy-big");
+        assertTrue(rBig.exitCode() != 0, "prompt > 100 KB debe fallar");
+        assertContains(rBig.stderr(), "100", "error debe mencionar el limite de 100 KB");
+        assertTrue(!Files.exists(noLaunchLog), "no debe lanzar el agente cuando el prompt supera 100 KB");
+    }
+
+    private static void test85_benchPreamblePromptShaLegacyReportAndCrossAgentCompare(Path testDir) throws Exception {
+        Path home = testDir.resolve("home");
+        Path repo = createBenchDemoRepo(testDir.resolve("repo"));
+
+        Files.writeString(repo.resolve("src/Calc.java"), """
+                public final class Calc {
+                    public static int add(int a, int b) { return a + b; }
+                    public static int sub(int a, int b) { return a - b; }
+                }
+                """, StandardCharsets.UTF_8);
+        Files.createDirectories(repo.resolve("tests"));
+        Files.writeString(repo.resolve("tests/CalcAddTest.java"), """
+                public final class CalcAddTest {
+                    public static void main(String[] args) {
+                        if (Calc.add(2, 3) != 5) throw new AssertionError("add");
+                    }
+                }
+                """, StandardCharsets.UTF_8);
+        runSimple(repo, "git", "add", "src/Calc.java", "tests/CalcAddTest.java");
+        runSimple(repo, "git", "commit", "-q", "-m", "Arreglar add");
+        String cAdd = runSimpleOut(repo, "git", "rev-parse", "HEAD").trim();
+
+        Files.writeString(repo.resolve("src/Calc.java"), """
+                public final class Calc {
+                    public static int add(int a, int b) { return a + b; }
+                    public static int sub(int a, int b) { return a + b; }
+                }
+                """, StandardCharsets.UTF_8);
+        runSimple(repo, "git", "add", "src/Calc.java");
+        runSimple(repo, "git", "commit", "-q", "-m", "Romper sub");
+
+        Files.writeString(repo.resolve("src/Calc.java"), """
+                public final class Calc {
+                    public static int add(int a, int b) { return a + b; }
+                    public static int sub(int a, int b) { return a - b; }
+                }
+                """, StandardCharsets.UTF_8);
+        Files.writeString(repo.resolve("tests/CalcSubTest.java"), """
+                public final class CalcSubTest {
+                    public static void main(String[] args) {
+                        if (Calc.sub(9, 4) != 5) throw new AssertionError("sub");
+                    }
+                }
+                """, StandardCharsets.UTF_8);
+        runSimple(repo, "git", "add", "src/Calc.java", "tests/CalcSubTest.java");
+        runSimple(repo, "git", "commit", "-q", "-m", "Arreglar sub");
+        String cSub = runSimpleOut(repo, "git", "rev-parse", "HEAD").trim();
+
+        String fakeCmd = "\"" + JAVA_EXE.replace("\\", "/") + "\" -cp \""
+                + TEST_CLASSES.toString().replace("\\", "/") + "\" FakeAgent";
+        setupFakeAgentHome(home, Map.of(
+                "agent.command.claude", fakeCmd,
+                "agent.command.agy", fakeCmd
+        ));
+        assertExitZero(runCli(home, "", Map.of(), "repo", "add", "demo", repo.toString()), "repo add");
+        assertExitZero(runCli(home, "", Map.of(), "bench", "new", "demo", "--from-commit", cAdd,
+                "--bench", "bpre", "--id", "01-add", "--oracle", oracleRunnerCmd("CalcAddTest")), "new t1");
+        assertExitZero(runCli(home, "", Map.of(), "bench", "new", "demo", "--from-commit", cSub,
+                "--bench", "bpre", "--id", "02-sub", "--oracle", oracleRunnerCmd("CalcSubTest")), "new t2");
+
+        Path skillFile = testDir.resolve("mi-skill.md");
+        String skillText = "# Regla corta\n- Toca solo src/main\n";
+        Files.writeString(skillFile, skillText, StandardCharsets.UTF_8);
+        String expectedSha = sha256Hex12(skillText.getBytes(StandardCharsets.UTF_8));
+
+        Path claudeRules = testDir.resolve("claude-pre-rules.properties");
+        Files.writeString(claudeRules, """
+                default.format=claude-json
+                default.action=solve
+                default.inputTokens=30
+                default.cacheReadTokens=1000
+                default.cacheWriteTokens=100
+                default.outputTokens=70
+                default.costUsd=0.0200
+                call.1.commit=%s
+                call.2.commit=%s
+                """.formatted(cAdd, cSub), StandardCharsets.UTF_8);
+        assertExitZero(runCli(home, "", Map.of(
+                "FAKE_AGENT_MODE", "bench",
+                "FAKE_AGENT_BENCH_RULES", claudeRules.toString()
+        ), "bench", "run", "bpre", "--agente", "claude", "--model", "haiku", "--repeat", "1",
+                "--preambulo", skillFile.toString(), "--label", "haiku-skill"), "run claude con preambulo");
+
+        // Verificar prompt.md: preambulo + --- + instruccion
+        List<Path> runDirs = listDirs(home.resolve("repos/demo/runs"));
+        assertEquals(2, runDirs.size(), "2 runs para claude con preambulo");
+        String prompt0 = Files.readString(runDirs.get(0).resolve("prompt.md"), StandardCharsets.UTF_8);
+        assertEquals(skillText + "---\nArreglar add", prompt0, "prompt.md debe unir preambulo + --- + instruccion");
+
+        List<String> claudeLines = Files.readAllLines(home.resolve("bench/bpre/runs/haiku-skill.jsonl"), StandardCharsets.UTF_8);
+        assertContains(claudeLines.get(0), "\"preambulo\":\"mi-skill.md\"", "jsonl preambulo");
+        assertContains(claudeLines.get(0), "\"preambulo_sha\":\"" + expectedSha + "\"", "jsonl preambulo_sha");
+
+        // Pasada agy (falla en 01-add y 02-sub)
+        Path agyRules = testDir.resolve("agy-pre-rules.properties");
+        Files.writeString(agyRules, """
+                default.format=agy-json
+                default.action=fail
+                default.inputTokens=2000
+                default.cacheReadTokens=500
+                default.outputTokens=100
+                """, StandardCharsets.UTF_8);
+        assertExitZero(runCli(home, "", Map.of(
+                "FAKE_AGENT_MODE", "bench",
+                "FAKE_AGENT_BENCH_RULES", agyRules.toString()
+        ), "bench", "run", "bpre", "--agente", "agy", "--model", "gemini-4-hydrogen-medium", "--repeat", "1",
+                "--label", "hydrogen-base"), "run agy");
+
+        // Anadir un .jsonl antiguo (A0/A0b) para comprobar compatibilidad de lectura en report
+        Files.writeString(home.resolve("bench/bpre/runs/legacy-a0.jsonl"),
+                "{\"tarea\":\"01-add\",\"repeticion\":1,\"pasa\":true,\"fallo_entorno\":false,\"segundos\":1.0,\"nanoAiu\":100000000,\"creditos\":0.1,\"premiumRequests\":1,\"modelo\":\"old\",\"version_copilot\":\"1.0\"}\n"
+                        + "{\"tarea\":\"02-sub\",\"repeticion\":1,\"pasa\":false,\"fallo_entorno\":false,\"segundos\":1.0,\"nanoAiu\":100000000,\"creditos\":0.1,\"premiumRequests\":1,\"modelo\":\"old\",\"version_copilot\":\"1.0\"}\n",
+                StandardCharsets.UTF_8);
+
+        CliResult rep = runCli(home, "", Map.of(), "bench", "report", "bpre");
+        assertExitZero(rep, "bench report bpre");
+        assertContains(rep.stdout(), "haiku-skill", "report incluye haiku-skill");
+        assertContains(rep.stdout(), "hydrogen-base", "report incluye hydrogen-base");
+        assertContains(rep.stdout(), "legacy-a0", "report incluye legacy-a0");
+        assertContains(rep.stdout(), "$0.0200", "report incluye coste en $");
+        assertContains(rep.stdout(), "tokens medios=1200", "report incluye tokens medios claude");
+        assertContains(rep.stdout(), "tokens medios=2600", "report incluye tokens medios agy unificado");
+        assertContains(rep.stdout(), "Ent.\tCacheL\tCacheE\tSal.\tTokens\tTurnos\tUSD\tTiempo(s)", "report incluye columnas A0d");
+        assertContains(rep.stdout(), "turnos medios=—", "report agy muestra — en turnos");
+
+        CliResult cmp = runCli(home, "", Map.of(), "bench", "report", "bpre", "--compare", "haiku-skill", "hydrogen-base");
+        assertExitZero(cmp, "bench report --compare haiku-skill hydrogen-base");
+        assertContains(cmp.stdout(), "Tareas comunes: 2", "compare cruza etiquetas de agentes distintos");
+        assertContains(cmp.stdout(), "Diferencia media (haiku-skill - hydrogen-base): +100.0%", "diferencia claude vs agy");
+        assertContains(cmp.stdout(), "Tokens:", "compare muestra coste en Tokens");
+        assertNotContains(cmp.stdout(), "USD:", "compare sin USD cuando agy no tiene $");
+    }
+
+    private static void test86_benchA0dCostCompareAndSettingsFile(Path testDir) throws Exception {
+        Path home = testDir.resolve("home");
+        Path repo = createBenchDemoRepo(testDir.resolve("repo"));
+
+        Files.writeString(repo.resolve("src/Calc.java"), """
+                public final class Calc {
+                    public static int add(int a, int b) { return a + b; }
+                    public static int sub(int a, int b) { return a - b; }
+                }
+                """, StandardCharsets.UTF_8);
+        Files.createDirectories(repo.resolve("tests"));
+        Files.writeString(repo.resolve("tests/CalcAddTest.java"), """
+                public final class CalcAddTest {
+                    public static void main(String[] args) {
+                        if (Calc.add(2, 3) != 5) throw new AssertionError("add");
+                    }
+                }
+                """, StandardCharsets.UTF_8);
+        runSimple(repo, "git", "add", "src/Calc.java", "tests/CalcAddTest.java");
+        runSimple(repo, "git", "commit", "-q", "-m", "Arreglar add");
+        String cAdd = runSimpleOut(repo, "git", "rev-parse", "HEAD").trim();
+
+        Files.writeString(repo.resolve("src/Calc.java"), """
+                public final class Calc {
+                    public static int add(int a, int b) { return a + b; }
+                    public static int sub(int a, int b) { return a + b; }
+                }
+                """, StandardCharsets.UTF_8);
+        runSimple(repo, "git", "add", "src/Calc.java");
+        runSimple(repo, "git", "commit", "-q", "-m", "Romper sub");
+
+        Files.writeString(repo.resolve("src/Calc.java"), """
+                public final class Calc {
+                    public static int add(int a, int b) { return a + b; }
+                    public static int sub(int a, int b) { return a - b; }
+                }
+                """, StandardCharsets.UTF_8);
+        Files.writeString(repo.resolve("tests/CalcSubTest.java"), """
+                public final class CalcSubTest {
+                    public static void main(String[] args) {
+                        if (Calc.sub(9, 4) != 5) throw new AssertionError("sub");
+                    }
+                }
+                """, StandardCharsets.UTF_8);
+        runSimple(repo, "git", "add", "src/Calc.java", "tests/CalcSubTest.java");
+        runSimple(repo, "git", "commit", "-q", "-m", "Arreglar sub");
+        String cSub = runSimpleOut(repo, "git", "rev-parse", "HEAD").trim();
+
+        String fakeCmd = "\"" + JAVA_EXE.replace("\\", "/") + "\" -cp \""
+                + TEST_CLASSES.toString().replace("\\", "/") + "\" FakeAgent";
+        setupFakeAgentHome(home, Map.of("agent.command.claude", fakeCmd));
+        assertExitZero(runCli(home, "", Map.of(), "repo", "add", "demo", repo.toString()), "repo add");
+        assertExitZero(runCli(home, "", Map.of(), "bench", "new", "demo", "--from-commit", cAdd,
+                "--bench", "bcost", "--id", "01-add", "--oracle", oracleRunnerCmd("CalcAddTest")), "new t1");
+        assertExitZero(runCli(home, "", Map.of(), "bench", "new", "demo", "--from-commit", cSub,
+                "--bench", "bcost", "--id", "02-sub", "--oracle", oracleRunnerCmd("CalcSubTest")), "new t2");
+
+        Path baseRules = testDir.resolve("base-rules.properties");
+        Files.writeString(baseRules, """
+                default.format=claude-json
+                default.action=solve
+                default.inputTokens=40
+                default.cacheReadTokens=2000
+                default.cacheWriteTokens=200
+                default.outputTokens=160
+                default.costUsd=0.0400
+                default.turns=4
+                call.1.commit=%s
+                call.2.commit=%s
+                """.formatted(cAdd, cSub), StandardCharsets.UTF_8);
+        assertExitZero(runCli(home, "", Map.of(
+                "FAKE_AGENT_MODE", "bench",
+                "FAKE_AGENT_BENCH_RULES", baseRules.toString()
+        ), "bench", "run", "bcost", "--agente", "claude", "--model", "haiku", "--repeat", "1",
+                "--label", "base-run"), "run base");
+
+        Path skillRules = testDir.resolve("skill-rules.properties");
+        Files.writeString(skillRules, """
+                default.format=claude-json
+                default.action=solve
+                default.inputTokens=20
+                default.cacheReadTokens=1000
+                default.cacheWriteTokens=100
+                default.outputTokens=80
+                default.costUsd=0.0200
+                default.turns=2
+                call.1.commit=%s
+                call.2.commit=%s
+                """.formatted(cAdd, cSub), StandardCharsets.UTF_8);
+        assertExitZero(runCli(home, "", Map.of(
+                "FAKE_AGENT_MODE", "bench",
+                "FAKE_AGENT_BENCH_RULES", skillRules.toString()
+        ), "bench", "run", "bcost", "--agente", "claude", "--model", "haiku", "--repeat", "1",
+                "--label", "skill-run"), "run skill");
+
+        CliResult cmp = runCli(home, "", Map.of(), "bench", "report", "bcost", "--compare", "base-run", "skill-run");
+        assertExitZero(cmp, "bench report --compare base-run skill-run");
+        assertContains(cmp.stdout(), "Coste (cambio relativo base-run -> skill-run):", "cabecera coste compare");
+        assertContains(cmp.stdout(), "Tokens: -50.0% ±0.0%", "tokens -50% en ambas tareas");
+        assertContains(cmp.stdout(), "USD: -50.0% ±0.0%", "USD -50% en ambas tareas");
+        assertContains(cmp.stdout(), "baja en 2/2 tareas | menor en skill-run", "veredicto coste USD");
+    }
+
+    private static String sha256Hex12(byte[] data) throws Exception {
+        byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(data);
+        StringBuilder sb = new StringBuilder(12);
+        for (int i = 0; i < 6; i++) {
+            sb.append(String.format(Locale.ROOT, "%02x", digest[i] & 0xFF));
+        }
+        return sb.toString();
     }
 
     private static void runBenchWithRules(

@@ -15,10 +15,14 @@ import ide.TaskDefinition;
 
 import java.io.IOException;
 import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -112,6 +116,24 @@ public final class BenchExecutor {
             int repeat,
             String labelOverride,
             PrintStream out) throws IOException, InterruptedException {
+        return runBank(config, repoStore, git, runner, benchName, "copilot",
+                modelOverride, effortOverride, repeat, labelOverride, null, 0, out);
+    }
+
+    public static List<BenchRunRecord> runBank(
+            AppConfig config,
+            RepoStore repoStore,
+            GitClient git,
+            AgentRunner runner,
+            String benchName,
+            String agentName,
+            String modelOverride,
+            String effortOverride,
+            int repeat,
+            String labelOverride,
+            Path preambleFile,
+            int timeoutOverrideSec,
+            PrintStream out) throws IOException, InterruptedException {
         if (repeat <= 0) {
             throw new IllegalArgumentException("--repeat debe ser > 0: " + repeat);
         }
@@ -127,28 +149,62 @@ public final class BenchExecutor {
             }
         }
 
+        String effectiveAgent = normalizeAgentName(agentName);
+        AgentProfile baseProfile = resolveAgentProfile(config, effectiveAgent);
+        AgentProfile jsonProfile = baseProfile.withJsonOutput();
+
+        String preambleName = "";
+        String preambleSha = "";
+        String preambleText = "";
+        if (preambleFile != null) {
+            if (!Files.isRegularFile(preambleFile)) {
+                throw new IllegalArgumentException("No existe el fichero de preámbulo: " + preambleFile);
+            }
+            byte[] preambleBytes = Files.readAllBytes(preambleFile);
+            preambleText = new String(preambleBytes, StandardCharsets.UTF_8);
+            preambleName = preambleFile.getFileName().toString();
+            preambleSha = sha256Hex12(preambleBytes);
+        }
+
+        if (jsonProfile.usesPromptArg()) {
+            for (BenchTask t : tasks) {
+                String prompt = buildPrompt(preambleText, t.instruction());
+                int promptBytes = prompt.getBytes(StandardCharsets.UTF_8).length;
+                if (promptBytes > AgentProfile.MAX_PROMPT_ARG_BYTES) {
+                    throw new IllegalArgumentException(
+                            "El prompt de la tarea '" + t.id() + "' (" + promptBytes
+                                    + " B) supera el limite de 100 KB (" + AgentProfile.MAX_PROMPT_ARG_BYTES
+                                    + " B) para pasarlo por argumento (" + jsonProfile.promptFlag() + ")");
+                }
+            }
+        }
+
         String effectiveLabel = resolveLabel(labelOverride, modelOverride, config.agentModel());
         Path outJsonl = config.benchRunFile(benchName, effectiveLabel);
-        String copilotVersion = detectCopilotVersion(config.agentProfile());
-        AgentProfile jsonProfile = config.agentProfile().withJsonOutput();
+        String agentVersion = detectAgentVersion(jsonProfile);
 
         List<BenchRunRecord> created = new ArrayList<>(tasks.size() * repeat);
         for (BenchTask task : tasks) {
             RepoConfig repo = repoStore.load(task.repoId());
             String effectiveModel = firstNonBlank(modelOverride, repo.model(), config.agentModel());
             String effectiveEffort = firstNonBlank(effortOverride, repo.effort(), config.agentEffort());
+            String prompt = buildPrompt(preambleText, task.instruction());
+            int effectiveTimeout = timeoutOverrideSec > 0 ? timeoutOverrideSec : task.timeoutSec();
 
             for (int rep = 1; rep <= repeat; rep++) {
                 BenchRunRecord rec = runSingleAttempt(
-                        config, git, runner, repo, task, rep, jsonProfile,
-                        effectiveModel, effectiveEffort, copilotVersion);
+                        config, git, runner, repo, task, rep, jsonProfile, effectiveAgent,
+                        effectiveModel, effectiveEffort, agentVersion, prompt,
+                        preambleName, preambleSha, effectiveTimeout);
                 BenchRunRecord.append(outJsonl, rec);
                 created.add(rec);
                 String status = rec.envFailure()
                         ? "ENTORNO (" + rec.envFailureType() + ")"
                         : (rec.passed() ? "OK" : "FALLO") + (rec.suspicious() ? " [SOSPECHOSA]" : "");
-                out.printf("[%s] rep %d/%d -> %s (%.2f s)%n",
-                        task.id(), rep, repeat, status, rec.seconds());
+                String costPart = rec.costUsd() == null ? ""
+                        : String.format(Locale.ROOT, " | $%.4f", rec.costUsd());
+                out.printf("[%s] rep %d/%d -> %s (%.2f s%s)%n",
+                        task.id(), rep, repeat, status, rec.seconds(), costPart);
             }
         }
         return created;
@@ -162,9 +218,14 @@ public final class BenchExecutor {
             BenchTask task,
             int rep,
             AgentProfile jsonProfile,
+            String effectiveAgent,
             String model,
             String effort,
-            String copilotVersion) throws IOException, InterruptedException {
+            String agentVersion,
+            String prompt,
+            String preambleName,
+            String preambleSha,
+            int effectiveTimeout) throws IOException, InterruptedException {
         Path wt = newWorktreePath(config, task.id());
         long startNs = System.nanoTime();
         try {
@@ -175,7 +236,7 @@ public final class BenchExecutor {
             AgentInvocation invocation = new AgentInvocation(
                     repo.id(),
                     "bench-" + task.id() + "-r" + rep,
-                    task.instruction(),
+                    prompt,
                     wt,
                     repo.javaHome(),
                     jsonProfile,
@@ -183,11 +244,14 @@ public final class BenchExecutor {
                     effort,
                     repo.agent(),
                     true,
-                    task.timeoutSec(),
+                    effectiveTimeout,
                     0);
             AgentRunner.RunResult agentRes = runner.execute(invocation);
-            CopilotUsage usage = CopilotUsage.parse(agentRes.runDir().resolve("stdout.log"));
+            AgentUsage usage = AgentUsage.parse(effectiveAgent, agentRes.runDir().resolve("stdout.log"));
             Optional<AgentErrorClassifier.Match> envMatch = AgentErrorClassifier.classify(agentRes);
+            if (envMatch.isEmpty() && usage.agentError()) {
+                envMatch = AgentErrorClassifier.classify(agentRes.stdout(), agentRes.stderr(), 1, agentRes.timedOut());
+            }
 
             boolean envFailure = envMatch.isPresent();
             String envType = envMatch.map(AgentErrorClassifier.Match::family).orElse("");
@@ -198,7 +262,7 @@ public final class BenchExecutor {
                 // Reaplica el oraculo para que el agente no pueda alterar los tests que lo evaluan
                 git.checkoutFilesFromCommit(wt, task.sourceCommit(), task.oracleFiles());
                 ExternalProcess.Result oracleRes = runOracle(
-                        wt, repo.javaHome(), task.oracleDir(), task.oracleCmd(), task.timeoutSec());
+                        wt, repo.javaHome(), task.oracleDir(), task.oracleCmd(), effectiveTimeout);
                 passed = !oracleRes.timedOut() && oracleRes.exitCode() == 0;
             }
             double seconds = (System.nanoTime() - startNs) / 1_000_000_000.0;
@@ -214,11 +278,81 @@ public final class BenchExecutor {
                     usage.nanoAiu(),
                     usage.premiumRequests(),
                     recordedModel,
-                    copilotVersion,
+                    agentVersion,
                     touchedFiles,
-                    suspicious);
+                    suspicious,
+                    effectiveAgent,
+                    usage.inputTokens(),
+                    usage.cacheReadTokens(),
+                    usage.cacheWriteTokens(),
+                    usage.outputTokens(),
+                    usage.turns(),
+                    usage.costUsd(),
+                    usage.agentStatus(),
+                    preambleName,
+                    preambleSha);
         } finally {
             git.removeWorktreeForce(repo.path(), wt);
+        }
+    }
+
+    private static String normalizeAgentName(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return "copilot";
+        }
+        String norm = raw.trim().toLowerCase(Locale.ROOT);
+        if (!"copilot".equals(norm) && !"claude".equals(norm) && !"agy".equals(norm)) {
+            throw new IllegalArgumentException("Agente desconocido (use copilot|claude|agy): " + raw);
+        }
+        return norm;
+    }
+
+    private static AgentProfile resolveAgentProfile(AppConfig config, String agentName) throws IOException {
+        AgentProfile base;
+        if ("claude".equals(agentName)) {
+            Path settingsFile = ensureClaudeSandboxSettings(config);
+            base = AgentProfile.named("claude", settingsFile);
+        } else {
+            base = "copilot".equals(agentName)
+                    ? config.agentProfile()
+                    : AgentProfile.named(agentName);
+        }
+        String override = config.agentCommandOverride(agentName);
+        if (!override.isBlank()) {
+            return base.withCommand(override);
+        }
+        return base;
+    }
+
+    private static Path ensureClaudeSandboxSettings(AppConfig config) throws IOException {
+        Files.createDirectories(config.homeDir());
+        Path settingsFile = config.claudeSandboxSettingsFile();
+        String expected = AgentProfile.CLAUDE_SANDBOX_SETTINGS_JSON;
+        if (!Files.isRegularFile(settingsFile)
+                || !expected.equals(Files.readString(settingsFile, StandardCharsets.UTF_8))) {
+            Files.writeString(settingsFile, expected, StandardCharsets.UTF_8);
+        }
+        return settingsFile;
+    }
+
+    private static String buildPrompt(String preambleText, String instruction) {
+        if (preambleText == null || preambleText.isEmpty()) {
+            return instruction;
+        }
+        String sep = preambleText.endsWith("\n") ? "---\n" : "\n---\n";
+        return preambleText + sep + instruction;
+    }
+
+    private static String sha256Hex12(byte[] data) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(data);
+            StringBuilder sb = new StringBuilder(12);
+            for (int i = 0; i < 6; i++) {
+                sb.append(String.format(Locale.ROOT, "%02x", digest[i] & 0xFF));
+            }
+            return sb.toString();
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 no disponible", e);
         }
     }
 
@@ -319,7 +453,7 @@ public final class BenchExecutor {
                 timeoutSec * 1000L));
     }
 
-    private static String detectCopilotVersion(AgentProfile profile) {
+    private static String detectAgentVersion(AgentProfile profile) {
         try {
             List<String> base = new ArrayList<>(CommandLine.splitCommand(profile.command()));
             if (base.isEmpty()) {

@@ -80,6 +80,13 @@ public final class BenchJson {
             return this;
         }
 
+        public Builder field(String key, Long value) {
+            if (value == null) {
+                return fieldNull(key);
+            }
+            return field(key, value.longValue());
+        }
+
         public Builder field(String key, double value) {
             if (!Double.isFinite(value)) {
                 return fieldNull(key);

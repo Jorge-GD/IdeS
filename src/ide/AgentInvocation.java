@@ -1,5 +1,6 @@
 package ide;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -34,6 +35,18 @@ public record AgentInvocation(
         appendFlagIfPresent(rawCmd, userValues, profile.modelFlag(), model);
         appendFlagIfPresent(rawCmd, userValues, profile.effortFlag(), effort);
         appendFlagIfPresent(rawCmd, userValues, profile.agentFlag(), agent);
+        if (profile.usesPromptArg()) {
+            String effectivePrompt = prompt == null ? "" : prompt;
+            int promptBytes = effectivePrompt.getBytes(StandardCharsets.UTF_8).length;
+            if (promptBytes > AgentProfile.MAX_PROMPT_ARG_BYTES) {
+                throw new IllegalArgumentException(
+                        "El prompt (" + promptBytes + " B) supera el limite de 100 KB ("
+                                + AgentProfile.MAX_PROMPT_ARG_BYTES + " B) para pasarlo por argumento ("
+                                + profile.promptFlag() + ")");
+            }
+            rawCmd.add(profile.promptFlag());
+            rawCmd.add(effectivePrompt);
+        }
         return CommandLine.prepareForExecution(rawCmd, userValues);
     }
 

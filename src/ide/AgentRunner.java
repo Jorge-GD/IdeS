@@ -84,6 +84,9 @@ public final class AgentRunner {
         }
 
         Path errorLog = runDir.resolve("error.txt");
+        byte[] stdinBytes = invocation.profile().usesPromptArg()
+                ? null
+                : invocation.prompt().getBytes(StandardCharsets.UTF_8);
         ExternalProcess.Result res = ExternalProcess.run(new ExternalProcess.Options(
                 command,
                 invocation.workingDir(),
@@ -91,7 +94,7 @@ public final class AgentRunner {
                     RepoConfig.applyJavaHome(env, invocation.javaHome());
                     AgentProfile.sanitizeEnvironment(env);
                 },
-                invocation.prompt().getBytes(StandardCharsets.UTF_8),
+                stdinBytes,
                 stdoutLog,
                 errorLog,
                 ExternalProcess.DEFAULT_MAX_MEMORY_BYTES,

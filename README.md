@@ -52,9 +52,16 @@ Resumen de los hallazgos empíricos que guían las decisiones del arnés. La tab
 | El fuerte dirige y el débil ejecuta | [arXiv:2603.26458](https://arxiv.org/abs/2603.26458): fuerte sobre débil logra «62%» frente a «60%» del fuerte solo, mientras débil sobre débil baja a «42%» frente a «44%»; [arXiv:2611.04320](https://arxiv.org/abs/2611.04320) confirma que un planificador grande con un programador pequeño «can sometimes be as competitive». |
 | Formato de edición y sencillez | [Hashline](https://blog.can.ac/2026/02/12/the-harness-problem/) gana al parche en «14/16» modelos (+15 puntos de media); [arXiv:2601.09695](https://arxiv.org/abs/2601.09695) muestra que el bucle simple supera a pipelines complejos en líneas, ramas y mutación (+17,72 %, +19,80 % y +20,92 %). |
 | Fábrica con tres filtros | CodeCureAgent ([arXiv:2509.11787](https://arxiv.org/abs/2509.11787)) sobre 1.000 avisos de SonarQube en 106 proyectos Java logra «96.8%» de arreglos plausibles y «86.3%» correctos («2.9 cents» por aviso) exigiendo compilar, limpiar el aviso sin regresiones y pasar tests. |
-| Aclaración, memoria mínima y medida | Ambig-SWE ([arXiv:2502.13069](https://arxiv.org/abs/2502.13069)): hasta «74%» mejor interactuando ante ambigüedad; [arXiv:2602.11988](https://arxiv.org/abs/2602.11988): contextos largos cuestan «over 20%» más sin mejorar; [arXiv:2602.07150](https://arxiv.org/abs/2602.07150): el `pass@1` varía «2.2 to 6.0» puntos entre ejecuciones; [arXiv:2512.10218](https://arxiv.org/abs/2512.10218): «3 times» mejor en benchmarks memorizados frente a repos no vistos. |
+| Aclaración, memoria mínima y medida | Ambig-SWE ([arXiv:2502.13069](https://arxiv.org/abs/2502.13069)): hasta «74%» mejor interactuando ante ambigüedad; [arXiv:2602.11988](https://arxiv.org/abs/2602.11988): los ficheros de contexto (`AGENTS.md`) cuestan «over 20%» más sin mejorar el acierto; [arXiv:2602.07150](https://arxiv.org/abs/2602.07150): el `pass@1` varía «2.2 to 6.0» puntos entre ejecuciones; [arXiv:2512.10218](https://arxiv.org/abs/2512.10218): «3 times» mejor en benchmarks memorizados frente a repos no vistos. |
 
 ## 6. Cómo se ejecuta todo
+
+### Obtener el código
+
+```sh
+git clone https://github.com/Jorge-GD/IdeS.git
+cd IdeS
+```
 
 ### Requisitos
 
@@ -74,11 +81,13 @@ En Linux o macOS:
 ./ide.sh serve --open
 ```
 
-En Windows (PowerShell):
+En Windows (PowerShell; usa `-ExecutionPolicy Bypass` para evitar bloqueos de la directiva de ejecución):
 
 ```powershell
-.\ide.ps1 serve --open
+powershell -NoProfile -ExecutionPolicy Bypass -File ide.ps1 serve --open
 ```
+
+Si la directiva local ya permite ejecutar scripts, también funciona `.\ide.ps1 serve --open`.
 
 El lanzador compila automáticamente `src/` a `build/classes/`, empaqueta `build/idefalso.jar`, genera las cachés AOT cuando cambian los fuentes o el JDK e imprime la URL local con el token de un solo uso (`http://127.0.0.1:<puerto>/?token=...`).
 

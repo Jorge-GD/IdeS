@@ -1,5 +1,6 @@
 package ide;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -11,8 +12,12 @@ public record AgentProfile(
         String writeArgs,
         String modelFlag,
         String effortFlag,
-        String agentFlag) {
+        String agentFlag,
+        String promptFlag) {
 
+    public static final int MAX_PROMPT_ARG_BYTES = 100 * 1024;
+    public static final String CLAUDE_SANDBOX_SETTINGS_JSON =
+            "{\"sandbox\":{\"enabled\":true,\"autoAllowBashIfSandboxed\":true}}\n";
     public static final String DEFAULT_COMMAND = "copilot";
     public static final String DEFAULT_BASE_ARGS = "-s --no-ask-user --no-auto-update";
     public static final String DEFAULT_READONLY_ARGS =
@@ -21,6 +26,82 @@ public record AgentProfile(
     public static final String DEFAULT_MODEL_FLAG = "--model";
     public static final String DEFAULT_EFFORT_FLAG = "--reasoning-effort";
     public static final String DEFAULT_AGENT_FLAG = "--agent";
+
+    public AgentProfile {
+        promptFlag = promptFlag == null ? "" : promptFlag.trim();
+    }
+
+    public AgentProfile(
+            String command,
+            String baseArgs,
+            String readonlyArgs,
+            String writeArgs,
+            String modelFlag,
+            String effortFlag,
+            String agentFlag) {
+        this(command, baseArgs, readonlyArgs, writeArgs, modelFlag, effortFlag, agentFlag, "");
+    }
+
+    public static AgentProfile named(String name) {
+        return named(name, null);
+    }
+
+    public static AgentProfile named(String name, Path claudeSettingsFile) {
+        String norm = name == null ? "" : name.trim().toLowerCase(java.util.Locale.ROOT);
+        return switch (norm) {
+            case "", "copilot" -> new AgentProfile(
+                    DEFAULT_COMMAND,
+                    DEFAULT_BASE_ARGS,
+                    DEFAULT_READONLY_ARGS,
+                    DEFAULT_WRITE_ARGS,
+                    DEFAULT_MODEL_FLAG,
+                    DEFAULT_EFFORT_FLAG,
+                    DEFAULT_AGENT_FLAG,
+                    ""
+            );
+            case "claude" -> {
+                Path effectiveSettings = claudeSettingsFile != null
+                        ? claudeSettingsFile.toAbsolutePath().normalize()
+                        : AppConfig.resolveHomeDir().resolve("claude-sandbox.json").toAbsolutePath().normalize();
+                String settingsPath = effectiveSettings.toString();
+                if (settingsPath.indexOf('"') >= 0) {
+                    throw new IllegalArgumentException(
+                            "La ruta de settings de claude no puede contener comillas: " + settingsPath);
+                }
+                yield new AgentProfile(
+                        "claude",
+                        "-p --safe-mode --output-format json --no-session-persistence",
+                        "--permission-mode plan",
+                        "--permission-prompts none --settings \"" + settingsPath + "\"",
+                        "--model",
+                        "",
+                        "",
+                        ""
+                );
+            }
+            case "agy" -> new AgentProfile(
+                    "agy",
+                    "--disable-slash-commands --output-format json",
+                    "--mode plan",
+                    "--dangerously-skip-permissions --sandbox",
+                    "--model",
+                    "",
+                    "",
+                    "-p"
+            );
+            default -> throw new IllegalArgumentException(
+                    "Agente desconocido (use copilot|claude|agy): " + name);
+        };
+    }
+
+    public boolean usesPromptArg() {
+        return promptFlag != null && !promptFlag.isBlank();
+    }
+
+    public AgentProfile withCommand(String newCommand) {
+        return new AgentProfile(newCommand, baseArgs, readonlyArgs, writeArgs,
+                modelFlag, effortFlag, agentFlag, promptFlag);
+    }
 
     public static final List<String> DROPPED_ENV_VARS = List.of(
             "COPILOT_ALLOW_ALL",
@@ -37,36 +118,26 @@ public record AgentProfile(
 
     /**
      * Devuelve una copia del perfil sustituyendo el modo silencioso (-s) por salida JSONL
-     * (--output-format json) para poder extraer métricas de uso y créditos.
+     * (--output-format json) cuando el perfil aun no declara --output-format.
      */
     public AgentProfile withJsonOutput() {
         List<String> tokens = CommandLine.splitArgs(baseArgs);
+        for (String tok : tokens) {
+            if ("--output-format".equals(tok) || tok.startsWith("--output-format=")) {
+                return this;
+            }
+        }
         List<String> out = new ArrayList<>(tokens.size() + 2);
-        boolean hasOutputFormat = false;
-        for (int i = 0; i < tokens.size(); i++) {
-            String tok = tokens.get(i);
+        for (String tok : tokens) {
             if ("-s".equals(tok) || "--silent".equals(tok)) {
                 continue;
             }
-            if ("--output-format".equals(tok)) {
-                hasOutputFormat = true;
-                out.add(tok);
-                if (i + 1 < tokens.size()) {
-                    out.add(tokens.get(++i));
-                }
-                continue;
-            }
-            if (tok.startsWith("--output-format=")) {
-                hasOutputFormat = true;
-            }
             out.add(tok);
         }
-        if (!hasOutputFormat) {
-            out.add("--output-format");
-            out.add("json");
-        }
+        out.add("--output-format");
+        out.add("json");
         return new AgentProfile(command, String.join(" ", out), readonlyArgs, writeArgs,
-                modelFlag, effortFlag, agentFlag);
+                modelFlag, effortFlag, agentFlag, promptFlag);
     }
 
     /**

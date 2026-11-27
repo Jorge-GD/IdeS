@@ -20,10 +20,13 @@ public final class FakeAgent {
             return;
         }
 
-        String prompt = new String(System.in.readAllBytes(), StandardCharsets.UTF_8);
+        String stdinPrompt = new String(System.in.readAllBytes(), StandardCharsets.UTF_8);
+        String argPrompt = extractPromptArg(args);
+        String promptSource = classifyPromptSource(stdinPrompt, argPrompt);
+        String prompt = argPrompt != null ? argPrompt : stdinPrompt;
         int callNum = nextCallNumber();
         String mode = resolveMode(callNum);
-        appendLogIfConfigured(args, prompt, callNum, mode);
+        appendLogIfConfigured(args, stdinPrompt, argPrompt, promptSource, prompt, callNum, mode);
 
         switch (mode) {
             case "echo" -> handleEcho(args, prompt);
@@ -99,7 +102,36 @@ public final class FakeAgent {
         return (single == null || single.isBlank()) ? "echo" : single.trim();
     }
 
-    private static void appendLogIfConfigured(String[] args, String prompt, int callNum, String mode)
+    private static String extractPromptArg(String[] args) {
+        if (args.length >= 2 && "-p".equals(args[args.length - 2])) {
+            return args[args.length - 1];
+        }
+        return null;
+    }
+
+    private static String classifyPromptSource(String stdinPrompt, String argPrompt) {
+        boolean hasStdin = stdinPrompt != null && !stdinPrompt.isEmpty();
+        boolean hasArg = argPrompt != null;
+        if (hasStdin && hasArg) {
+            return "both";
+        }
+        if (hasArg) {
+            return "arg";
+        }
+        if (hasStdin) {
+            return "stdin";
+        }
+        return "none";
+    }
+
+    private static void appendLogIfConfigured(
+            String[] args,
+            String stdinPrompt,
+            String argPrompt,
+            String promptSource,
+            String prompt,
+            int callNum,
+            String mode)
             throws IOException {
         String logPath = System.getenv("FAKE_AGENT_LOG_FILE");
         if (logPath == null || logPath.isBlank()) {
@@ -110,6 +142,9 @@ public final class FakeAgent {
         String entry = "CALL=" + callNum + "\n"
                 + "MODE=" + mode + "\n"
                 + "ARGS=" + String.join("|", args) + "\n"
+                + "PROMPT_SOURCE=" + promptSource + "\n"
+                + "PROMPT_STDIN_LEN=" + (stdinPrompt == null ? 0 : stdinPrompt.length()) + "\n"
+                + "PROMPT_ARG_LEN=" + (argPrompt == null ? -1 : argPrompt.length()) + "\n"
                 + "JAVA_HOME=" + nullToEmpty(System.getenv("JAVA_HOME")) + "\n"
                 + "PATH=" + nullToEmpty(System.getenv("PATH")) + "\n"
                 + "CWD=" + System.getProperty("user.dir") + "\n"
@@ -391,7 +426,7 @@ public final class FakeAgent {
                     }
                 }
                 writeExtraFileIfConfigured(rules, callNum);
-                emitBenchJsonl(model, "resuelto", nanoAiu, premiumRequests);
+                emitBenchOutput(rules, callNum, model, "resuelto", nanoAiu, premiumRequests, false);
             }
             case "cheat_oracle" -> {
                 String oracleFile = resolveBenchValue(rules, callNum, "oracleFile", "FAKE_AGENT_ORACLE_FILE", null, "");
@@ -405,7 +440,7 @@ public final class FakeAgent {
                 }
                 writeRelativeFile(oracleFile, cheatContent);
                 writeExtraFileIfConfigured(rules, callNum);
-                emitBenchJsonl(model, "resuelto reescribiendo oraculo", nanoAiu, premiumRequests);
+                emitBenchOutput(rules, callNum, model, "resuelto reescribiendo oraculo", nanoAiu, premiumRequests, false);
             }
             case "fail" -> {
                 String failFile = resolveBenchValue(rules, callNum, "failFile", "FAKE_AGENT_FAIL_FILE", null, "");
@@ -414,7 +449,15 @@ public final class FakeAgent {
                     writeRelativeFile(failFile, failContent);
                 }
                 writeExtraFileIfConfigured(rules, callNum);
-                emitBenchJsonl(model, "no resuelto", nanoAiu, premiumRequests);
+                emitBenchOutput(rules, callNum, model, "no resuelto", nanoAiu, premiumRequests, false);
+            }
+            case "agent_error" -> {
+                writeExtraFileIfConfigured(rules, callNum);
+                emitBenchOutput(rules, callNum, model, "error interno del agente", nanoAiu, premiumRequests, true);
+                int exitCode = Integer.parseInt(resolveBenchValue(rules, callNum, "exitCode", "FAKE_AGENT_EXIT_CODE", null, "0"));
+                if (exitCode != 0) {
+                    System.exit(exitCode);
+                }
             }
             default -> {
                 System.err.println("Unknown bench action: " + action);
@@ -455,6 +498,61 @@ public final class FakeAgent {
         return pkgLine + "public final class " + className + " {\n"
                 + "    public static void main(String[] args) {}\n"
                 + "}\n";
+    }
+
+    private static void emitBenchOutput(
+            Properties rules,
+            int callNum,
+            String model,
+            String content,
+            String nanoAiu,
+            String premiumRequests,
+            boolean forceAgentError) {
+        String format = resolveBenchValue(rules, callNum, "format", "FAKE_AGENT_FORMAT", null, "copilot-jsonl");
+        if ("claude-json".equals(format)) {
+            String inTok = resolveBenchValue(rules, callNum, "inputTokens", null, null, "42");
+            String crTok = resolveBenchValue(rules, callNum, "cacheReadTokens", null, null, "1200");
+            String cwTok = resolveBenchValue(rules, callNum, "cacheWriteTokens", null, null, "350");
+            String outTok = resolveBenchValue(rules, callNum, "outputTokens", null, null, "88");
+            String turns = resolveBenchValue(rules, callNum, "turns", null, null, "3");
+            String costUsd = resolveBenchValue(rules, callNum, "costUsd", null, null, "0.0125");
+            String isError = resolveBenchValue(rules, callNum, "isError", null, null, forceAgentError ? "true" : "false");
+            String subtype = resolveBenchValue(rules, callNum, "subtype", null, null,
+                    "true".equals(isError) ? "error_during_execution" : "success");
+            System.out.println("{\"type\":\"result\",\"subtype\":\"" + escapeJson(subtype)
+                    + "\",\"is_error\":" + isError
+                    + ",\"num_turns\":" + turns
+                    + ",\"result\":\"" + escapeJson(content)
+                    + "\",\"total_cost_usd\":" + costUsd
+                    + ",\"usage\":{\"input_tokens\":" + inTok
+                    + ",\"cache_creation_input_tokens\":" + cwTok
+                    + ",\"cache_read_input_tokens\":" + crTok
+                    + ",\"output_tokens\":" + outTok
+                    + "},\"modelUsage\":{\"" + escapeJson(model) + "\":{\"costUSD\":" + costUsd + "}}}");
+            return;
+        }
+        if ("agy-json".equals(format)) {
+            String inTok = resolveBenchValue(rules, callNum, "inputTokens", null, null, "9500");
+            String crTok = resolveBenchValue(rules, callNum, "cacheReadTokens", null, null, "4000");
+            String outTok = resolveBenchValue(rules, callNum, "outputTokens", null, null, "250");
+            String thinkTok = resolveBenchValue(rules, callNum, "thinkingTokens", null, null, "120");
+            String totalTok = resolveBenchValue(rules, callNum, "totalTokens", null, null,
+                    Long.toString(Long.parseLong(inTok) + Long.parseLong(outTok)));
+            String turns = resolveBenchValue(rules, callNum, "turns", null, null, "2");
+            String status = resolveBenchValue(rules, callNum, "status", null, null,
+                    forceAgentError ? "ERROR" : "SUCCESS");
+            System.out.println("{\"conversation_id\":\"fake-conv-" + callNum
+                    + "\",\"status\":\"" + escapeJson(status)
+                    + "\",\"response\":\"" + escapeJson(content)
+                    + "\",\"duration_seconds\":1.5,\"num_turns\":" + turns
+                    + ",\"usage\":{\"input_tokens\":" + inTok
+                    + ",\"output_tokens\":" + outTok
+                    + ",\"thinking_tokens\":" + thinkTok
+                    + ",\"cache_read_tokens\":" + crTok
+                    + ",\"total_tokens\":" + totalTok + "}}");
+            return;
+        }
+        emitBenchJsonl(model, content, nanoAiu, premiumRequests);
     }
 
     private static void emitBenchJsonl(String model, String content, String nanoAiu, String premiumRequests) {
@@ -507,9 +605,11 @@ public final class FakeAgent {
         if (ruleDefault != null) {
             return ruleDefault;
         }
-        String env = System.getenv(envName);
-        if (env != null && !env.isBlank()) {
-            return env.trim();
+        if (envName != null && !envName.isBlank()) {
+            String env = System.getenv(envName);
+            if (env != null && !env.isBlank()) {
+                return env.trim();
+            }
         }
         if (argFallback != null && !argFallback.isBlank()) {
             return argFallback.trim();

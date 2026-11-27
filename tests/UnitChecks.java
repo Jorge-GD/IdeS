@@ -1,10 +1,13 @@
 import ide.AgentErrorClassifier;
+import ide.AgentInvocation;
+import ide.AgentProfile;
 import ide.CommandLine;
 import ide.ExternalProcess;
 import ide.GitClient;
 import ide.JvmLock;
 import ide.PortInspector;
 import ide.ProcessInspector;
+import ide.bench.AgentUsage;
 import ide.bench.BenchReport;
 import ide.bench.BenchRunRecord;
 import ide.bench.BenchTask;
@@ -44,6 +47,7 @@ public final class UnitChecks {
             case "agent_error_classifier" -> checkAgentErrorClassifier();
             case "bench_json_and_usage" -> checkBenchJsonAndUsage(Path.of(args[1]));
             case "bench_stats_and_compare" -> checkBenchStatsAndCompare();
+            case "bench_a0c_profiles_and_usage" -> checkBenchA0cProfilesAndUsage(Path.of(args[1]));
             default -> throw new IllegalArgumentException("Subcomando desconocido: " + args[0]);
         }
     }
@@ -626,7 +630,9 @@ public final class UnitChecks {
         assertNear(364984000.0, loaded.get(0).nanoAiu(), 1e-6, "rec1 nanoAiu");
         assertEquals(1, loaded.get(0).premiumRequests(), "rec1 premiumRequests");
         assertEquals("m-\"a\"\\1", loaded.get(0).model(), "rec1 model escape");
-        assertEquals("copilot 1.0\nline2", loaded.get(0).copilotVersion(), "rec1 version escape");
+        assertEquals("copilot 1.0\nline2", loaded.get(0).agentVersion(), "rec1 version escape");
+        assertEquals("copilot 1.0\nline2", loaded.get(0).copilotVersion(), "rec1 bridge copilotVersion");
+        assertEquals("1.0", loaded.get(2).agentVersion(), "rec3 legacy version_copilot fallback");
         assertEquals(List.of("src/Calc.java", "pom.xml"), loaded.get(0).touchedFiles(), "rec1 touchedFiles");
         assertEquals(true, loaded.get(0).suspicious(), "rec1 suspicious");
         assertEquals("t-2", loaded.get(1).taskId(), "rec2 taskId");
@@ -800,6 +806,255 @@ public final class UnitChecks {
             assertTrue(pos > prevPos, "formatReport debe listar " + id + " en orden estable:\n" + formattedOrder);
             prevPos = pos;
         }
+    }
+
+    private static void checkBenchA0cProfilesAndUsage(Path workDir) throws Exception {
+        // Perfiles fijos: copilot, claude, agy
+        AgentProfile copilot = AgentProfile.named("copilot");
+        assertEquals("copilot", copilot.command(), "copilot command");
+        assertEquals("", copilot.promptFlag(), "copilot usa stdin");
+        assertTrue(!copilot.usesPromptArg(), "copilot usesPromptArg false");
+        AgentProfile copilotJson = copilot.withJsonOutput();
+        assertTrue(copilotJson.baseArgs().contains("--output-format json"), "copilot withJsonOutput anade json");
+        assertTrue(!copilotJson.baseArgs().contains("-s"), "copilot withJsonOutput quita -s");
+
+        Path claudeSettings = workDir.resolve("dir con espacios/claude-sandbox.json");
+        AgentProfile claude = AgentProfile.named("claude", claudeSettings);
+        assertEquals("claude", claude.command(), "claude command");
+        assertEquals("", claude.promptFlag(), "claude usa stdin");
+        assertEquals("", claude.effortFlag(), "claude sin --effort");
+        assertTrue(claude.baseArgs().contains("--safe-mode"), "claude --safe-mode");
+        assertTrue(claude.baseArgs().contains("--output-format json"), "claude json");
+        assertTrue(!claude.writeArgs().contains("--allowedTools"), "claude sin --allowedTools");
+        assertTrue(!claude.writeArgs().contains("--permission-mode acceptEdits"), "claude sin acceptEdits bajo sandbox");
+        assertTrue(claude.writeArgs().contains("--settings"), "claude --settings");
+        assertEquals(claude, claude.withJsonOutput(), "withJsonOutput no altera claude");
+
+        AgentInvocation claudeInv = new AgentInvocation(
+                "demo", "p0", "prompt claude", workDir, "", claude, "haiku", "", "", true, 60, 0);
+        List<String> claudeCmd = claudeInv.buildCommandLine();
+        int settingsIdx = claudeCmd.indexOf("--settings");
+        assertTrue(settingsIdx >= 0 && settingsIdx + 1 < claudeCmd.size(), "claudeCmd pasa --settings");
+        assertEquals(claudeSettings.toAbsolutePath().normalize().toString(),
+                claudeCmd.get(settingsIdx + 1), "ruta --settings intacta con espacios");
+
+        AgentProfile agy = AgentProfile.named("agy");
+        assertEquals("agy", agy.command(), "agy command");
+        assertEquals("-p", agy.promptFlag(), "agy promptFlag -p");
+        assertTrue(agy.usesPromptArg(), "agy usesPromptArg true");
+        assertEquals("", agy.effortFlag(), "agy sin --effort");
+        assertTrue(agy.baseArgs().contains("--disable-slash-commands"), "agy --disable-slash-commands");
+        assertTrue(agy.baseArgs().contains("--output-format json"), "agy json");
+        assertTrue(agy.writeArgs().contains("--dangerously-skip-permissions"), "agy writeArgs skip-permissions");
+        assertTrue(agy.writeArgs().contains("--sandbox"), "agy writeArgs sandbox");
+        assertEquals(agy, agy.withJsonOutput(), "withJsonOutput no altera agy");
+
+        // Conservar promptFlag cuando se aplica withJsonOutput a un perfil con promptFlag y sin --output-format
+        AgentProfile customArg = new AgentProfile("custom", "-s --flag", "", "", "--model", "", "", "-p");
+        assertEquals("-p", customArg.withJsonOutput().promptFlag(), "withJsonOutput conserva promptFlag");
+
+        boolean unknownRejected = false;
+        try {
+            AgentProfile.named("otro");
+        } catch (IllegalArgumentException expected) {
+            unknownRejected = true;
+        }
+        assertTrue(unknownRejected, "agente desconocido debe lanzar IllegalArgumentException");
+
+        // buildCommandLine pone -p <prompt> al final para agy y rechaza > 100 KB
+        AgentInvocation agyInv = new AgentInvocation(
+                "demo", "p1", "Mi prompt exacto", workDir, "", agy, "gemini-4-hydrogen-medium", "high", "", true, 60, 0);
+        List<String> agyCmd = agyInv.buildCommandLine();
+        assertTrue(agyCmd.size() >= 4, "agyCmd tiene tokens");
+        assertEquals("-p", agyCmd.get(agyCmd.size() - 2), "penultimo arg de agy debe ser -p");
+        assertEquals("Mi prompt exacto", agyCmd.get(agyCmd.size() - 1), "ultimo arg de agy debe ser el prompt");
+        assertTrue(!agyCmd.contains("high"), "agy no debe pasar --effort");
+
+        String hugePrompt = "x".repeat(AgentProfile.MAX_PROMPT_ARG_BYTES + 1);
+        AgentInvocation hugeAgy = new AgentInvocation(
+                "demo", "p1", hugePrompt, workDir, "", agy, "gemini-4-hydrogen-medium", "", "", true, 60, 0);
+        boolean oversizeRejected = false;
+        try {
+            hugeAgy.buildCommandLine();
+        } catch (IllegalArgumentException expected) {
+            oversizeRejected = true;
+        }
+        assertTrue(oversizeRejected, "prompt > 100 KB con promptFlag debe rechazarse antes de lanzar");
+
+        // Parsers AgentUsage: copilot-jsonl, claude-json, agy-json
+        String copilotSample = String.join("\n",
+                "{\"type\":\"assistant.message\",\"data\":{\"model\":\"mai-code-1.1-flash\",\"content\":\"ok\"}}",
+                "{\"type\":\"session.usage_checkpoint\",\"data\":{\"totalNanoAiu\":364984000,\"accountingSnapshot\":{\"totalNanoAiu\":364984000,\"tokenDetails\":{\"input\":{\"tokenCount\":18104},\"cache_read\":{\"tokenCount\":1152},\"output\":{\"tokenCount\":5}}}}}",
+                "{\"type\":\"result\",\"exitCode\":0,\"usage\":{\"premiumRequests\":1}}");
+        AgentUsage uCopilot = AgentUsage.parseText("copilot", copilotSample);
+        assertEquals("copilot", uCopilot.agent(), "copilot agent");
+        assertEquals("mai-code-1.1-flash", uCopilot.model(), "copilot model");
+        assertEquals(18104L, uCopilot.inputTokens(), "copilot input");
+        assertEquals(1152L, uCopilot.cacheReadTokens(), "copilot cacheRead");
+        assertTrue(uCopilot.cacheWriteTokens() == null, "copilot cacheWrite null");
+        assertEquals(5L, uCopilot.outputTokens(), "copilot output");
+        assertTrue(uCopilot.costUsd() == null, "copilot costUsd null");
+        assertTrue(uCopilot.nanoAiu() != null, "copilot nanoAiu present");
+        assertNear(364984000.0, uCopilot.nanoAiu(), 1e-6, "copilot nanoAiu");
+        assertEquals(19261L, uCopilot.totalTokens(), "copilot totalTokens unificado (18104+1152+5)");
+        assertEquals(1, uCopilot.premiumRequests(), "copilot premium");
+        assertEquals(false, uCopilot.agentError(), "copilot no error");
+
+        String claudeOkJson = """
+                {"type":"result","subtype":"success","is_error":false,"num_turns":4,"result":"listo","total_cost_usd":0.02345,"usage":{"input_tokens":15,"cache_creation_input_tokens":500,"cache_read_input_tokens":2200,"output_tokens":120},"modelUsage":{"claude-haiku-5-5":{"costUSD":0.02345}}}
+                """;
+        AgentUsage uClaude = AgentUsage.parseText("claude", claudeOkJson);
+        assertEquals("claude", uClaude.agent(), "claude agent");
+        assertEquals("claude-haiku-5-5", uClaude.model(), "claude model");
+        assertEquals(15L, uClaude.inputTokens(), "claude input");
+        assertEquals(2200L, uClaude.cacheReadTokens(), "claude cacheRead");
+        assertEquals(500L, uClaude.cacheWriteTokens(), "claude cacheWrite");
+        assertEquals(120L, uClaude.outputTokens(), "claude output");
+        assertEquals(4, uClaude.turns(), "claude turns");
+        assertNear(0.02345, uClaude.costUsd(), 1e-9, "claude costUsd");
+        assertTrue(uClaude.nanoAiu() == null, "claude nanoAiu null");
+        assertEquals(2835L, uClaude.totalTokens(), "claude totalTokens");
+        assertEquals(false, uClaude.agentError(), "claude no error");
+        assertEquals("success", uClaude.agentStatus(), "claude status");
+
+        String claudeErrJson = """
+                {"type":"result","subtype":"error_max_turns","is_error":true,"num_turns":10,"total_cost_usd":0.05,"usage":{"input_tokens":10,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":20}}
+                """;
+        AgentUsage uClaudeErr = AgentUsage.parseText("claude", claudeErrJson);
+        assertEquals(true, uClaudeErr.agentError(), "claude is_error true");
+        assertEquals("error_max_turns", uClaudeErr.agentStatus(), "claude error status");
+
+        String agyOkJson = """
+                {"conversation_id":"c1","status":"SUCCESS","response":"ok","duration_seconds":2.1,"num_turns":3,"usage":{"input_tokens":10958,"output_tokens":79,"thinking_tokens":74,"cache_read_tokens":3000,"total_tokens":11037}}
+                """;
+        AgentUsage uAgy = AgentUsage.parseText("agy", agyOkJson);
+        assertEquals("agy", uAgy.agent(), "agy agent");
+        assertEquals(10958L, uAgy.inputTokens(), "agy input");
+        assertEquals(3000L, uAgy.cacheReadTokens(), "agy cacheRead");
+        assertTrue(uAgy.cacheWriteTokens() == null, "agy cacheWrite null");
+        assertEquals(79L, uAgy.outputTokens(), "agy output");
+        assertTrue(uAgy.turns() == null, "agy turns debe ser null (num_turns es siempre 1)");
+        assertTrue(uAgy.costUsd() == null, "agy costUsd null");
+        assertEquals(14037L, uAgy.totalTokens(), "agy totalTokens unificado (10958+3000+79)");
+        assertEquals(false, uAgy.agentError(), "agy SUCCESS no error");
+        assertEquals("SUCCESS", uAgy.agentStatus(), "agy status SUCCESS");
+
+        String agyErrJson = """
+                {"conversation_id":"c2","status":"ERROR","response":"","num_turns":1,"usage":{"input_tokens":100,"output_tokens":0,"cache_read_tokens":0,"total_tokens":100}}
+                """;
+        AgentUsage uAgyErr = AgentUsage.parseText("agy", agyErrJson);
+        assertEquals(true, uAgyErr.agentError(), "agy status ERROR");
+        assertEquals("ERROR", uAgyErr.agentStatus(), "agy status literal");
+
+        // Round-trip BenchRunRecord con campos A0c + lectura de linea antigua + Report con tokens y $
+        Path a0cJsonl = workDir.resolve("a0c-runs.jsonl");
+        BenchRunRecord rClaude = new BenchRunRecord(
+                "t1", 1, true, false, "", 2.5, null, null, "haiku", "",
+                List.of("src/Calc.java"), false,
+                "claude", 15L, 2200L, 500L, 120L, 4, 0.02345, "success", "java-arreglar.md", "0123456789ab");
+        BenchRunRecord.append(a0cJsonl, rClaude);
+        // Linea legacy A0c (version_copilot + agente=agy + total antigo)
+        Files.writeString(a0cJsonl,
+                Files.readString(a0cJsonl, StandardCharsets.UTF_8)
+                        + "{\"tarea\":\"t2\",\"repeticion\":1,\"pasa\":false,\"fallo_entorno\":false,\"segundos\":1.0,\"nanoAiu\":100000000,\"creditos\":0.1,\"premiumRequests\":1,\"modelo\":\"m-old\",\"version_copilot\":\"1.0\",\"agente\":\"agy\",\"tokens_entrada\":1000,\"tokens_cache_lectura\":500,\"tokens_salida\":50,\"turnos\":1}\n",
+                StandardCharsets.UTF_8);
+        List<BenchRunRecord> loadedA0c = BenchRunRecord.loadAll(a0cJsonl);
+        assertEquals(2, loadedA0c.size(), "carga nuevo y legacy");
+        assertEquals("claude", loadedA0c.get(0).agent(), "agente round-trip");
+        assertEquals(15L, loadedA0c.get(0).inputTokens(), "tokens_entrada");
+        assertEquals(2200L, loadedA0c.get(0).cacheReadTokens(), "tokens_cache_lectura");
+        assertEquals(500L, loadedA0c.get(0).cacheWriteTokens(), "tokens_cache_escritura");
+        assertEquals(120L, loadedA0c.get(0).outputTokens(), "tokens_salida");
+        assertEquals(4, loadedA0c.get(0).turns(), "turnos");
+        assertNear(0.02345, loadedA0c.get(0).costUsd(), 1e-9, "coste_usd");
+        assertEquals("success", loadedA0c.get(0).agentStatus(), "estado_agente");
+        assertEquals("java-arreglar.md", loadedA0c.get(0).preamble(), "preambulo");
+        assertEquals("0123456789ab", loadedA0c.get(0).preambleSha(), "preambulo_sha");
+        assertEquals("agy", loadedA0c.get(1).agent(), "legacy A0c agente");
+        assertEquals("1.0", loadedA0c.get(1).agentVersion(), "legacy version_copilot");
+        assertEquals(1550L, loadedA0c.get(1).totalTokens(), "legacy agy totalTokens con formula unificada");
+        assertTrue(loadedA0c.get(1).costUsd() == null, "legacy costUsd null");
+
+        List<BenchTask> twoTasks = List.of(dummyTask("t1"), dummyTask("t2"));
+        BenchReport.ModelSummary sClaude = BenchReport.summarize("haiku-base", twoTasks, List.of(
+                rClaude,
+                new BenchRunRecord("t2", 1, false, false, "", 1.5, null, null, "haiku", "",
+                        List.of(), false, "claude", 10L, 1000L, 0L, 50L, 2, 0.0100, "success", "", "")));
+        BenchReport.ModelSummary sAgy = BenchReport.summarize("hydrogen-base", twoTasks, List.of(
+                new BenchRunRecord("t1", 1, false, false, "", 2.0, null, null, "gemini-4-hydrogen-medium", "",
+                        List.of(), false, "agy", 9500L, 3000L, null, 250L, 1, null, "SUCCESS", "", ""),
+                new BenchRunRecord("t2", 1, false, false, "", 2.0, null, null, "gemini-4-hydrogen-medium", "",
+                        List.of(), false, "agy", 8000L, 2000L, null, 200L, 1, null, "SUCCESS", "", "")));
+        assertNear(1947.5, sClaude.meanTokens(), 1e-9, "meanTokens claude");
+        assertNear(3.0, sClaude.meanTurns(), 1e-9, "meanTurns claude");
+        assertNear(0.016725, sClaude.meanCostUsd(), 1e-9, "meanCostUsd claude");
+        assertNear(0.03345, sClaude.totalCostUsd(), 1e-9, "totalCostUsd claude");
+        assertNear(11475.0, sAgy.meanTokens(), 1e-9, "meanTokens agy unificado");
+        assertTrue(sAgy.meanTurns() == null, "meanTurns agy debe ser null aunque registro antiguo traiga 1");
+        assertTrue(sAgy.meanCostUsd() == null, "agy meanCostUsd null");
+
+        String formatted = BenchReport.formatReport("a0c-unit", List.of(sClaude, sAgy));
+        assertTrue(formatted.contains("Ent.\tCacheL\tCacheE\tSal.\tTokens\tTurnos\tUSD\tTiempo(s)\tEntorno\tSospech."),
+                "cabecera con 4 columnas de tokens, Tokens, Turnos y USD");
+        assertTrue(formatted.contains("\t—\t-\t2.00\t0\t0\n"), "agy muestra em-dash en Turnos");
+        assertTrue(formatted.contains("turnos medios=—"), "TOTAL de agy muestra turnos medios=—");
+        assertTrue(formatted.contains("$0.0167"), "report muestra coste medio $");
+        assertTrue(formatted.contains("tokens medios=1948"), "report muestra tokens medios redondeados");
+
+        BenchReport.ComparisonResult crossCmp = BenchReport.compare(sClaude, sAgy);
+        assertEquals(2, crossCmp.commonTaskCount(), "compare cruza claude vs agy");
+        assertEquals(1, crossCmp.winsA(), "crossCmp winsA");
+        assertEquals(1, crossCmp.ties(), "crossCmp ties");
+        assertTrue(crossCmp.costUsdDiff() == null, "sin USD cuando un lado es agy");
+
+        // Compare con cifras exactas en segundos, tokens y $ (significativo vs sin diferencia)
+        BenchTask tk1 = dummyTask("t1");
+        BenchTask tk2 = dummyTask("t2");
+        BenchTask tk3 = dummyTask("t3");
+        List<BenchTask> threeTasks = List.of(tk1, tk2, tk3);
+        BenchReport.ModelSummary baseC = BenchReport.summarize("base-c", threeTasks, List.of(
+                new BenchRunRecord("t1", 1, true, false, "", 10.0, null, null, "haiku", "2.1", List.of(), false,
+                        "claude", 10L, 1000L, 100L, 90L, 5, 0.10, "success", "", ""),
+                new BenchRunRecord("t2", 1, true, false, "", 20.0, null, null, "haiku", "2.1", List.of(), false,
+                        "claude", 20L, 2000L, 200L, 180L, 5, 0.20, "success", "", ""),
+                new BenchRunRecord("t3", 1, true, false, "", 40.0, null, null, "haiku", "2.1", List.of(), false,
+                        "claude", 40L, 4000L, 400L, 360L, 5, 0.40, "success", "", "")));
+        // En skill-c baja exactamente un 50% en segundos, tokens y $ en las 3 tareas (std=0, EE=0, significativo)
+        BenchReport.ModelSummary skillC = BenchReport.summarize("skill-c", threeTasks, List.of(
+                new BenchRunRecord("t1", 1, true, false, "", 5.0, null, null, "haiku", "2.1", List.of(), false,
+                        "claude", 5L, 500L, 50L, 45L, 3, 0.05, "success", "s.md", "abc"),
+                new BenchRunRecord("t2", 1, true, false, "", 10.0, null, null, "haiku", "2.1", List.of(), false,
+                        "claude", 10L, 1000L, 100L, 90L, 3, 0.10, "success", "s.md", "abc"),
+                new BenchRunRecord("t3", 1, true, false, "", 20.0, null, null, "haiku", "2.1", List.of(), false,
+                        "claude", 20L, 2000L, 200L, 180L, 3, 0.20, "success", "s.md", "abc")));
+        BenchReport.ComparisonResult exactCmp = BenchReport.compare(baseC, skillC);
+        assertNear(-0.5, exactCmp.secondsDiff().meanRelChange(), 1e-9, "seconds rel -50%");
+        assertNear(-0.5, exactCmp.tokensDiff().meanRelChange(), 1e-9, "tokens rel -50%");
+        assertNear(-0.5, exactCmp.costUsdDiff().meanRelChange(), 1e-9, "cost rel -50%");
+        assertEquals(3, exactCmp.secondsDiff().lowerCount(), "baja en 3/3 tareas");
+        assertEquals(true, exactCmp.costUsdDiff().significant(), "costUsdDiff significativo");
+        assertEquals("menor en skill-c", exactCmp.costUsdDiff().verdict(), "veredicto menor en skill-c");
+        String cmpText = BenchReport.formatComparison("a0d-unit", exactCmp);
+        assertTrue(cmpText.contains("Segundos: -50.0% ±0.0%"), "formatComparison Segundos");
+        assertTrue(cmpText.contains("Tokens: -50.0% ±0.0%"), "formatComparison Tokens");
+        assertTrue(cmpText.contains("USD: -50.0% ±0.0%"), "formatComparison USD");
+        assertTrue(cmpText.contains("baja en 3/3 tareas | menor en skill-c"), "formatComparison veredicto coste");
+
+        // Caso sin diferencia en coste: rel = [-0.20, +0.20] -> media 0%
+        BenchReport.ModelSummary noisyC = BenchReport.summarize("noisy-c", List.of(tk1, tk2), List.of(
+                new BenchRunRecord("t1", 1, true, false, "", 8.0, null, null, "haiku", "2.1", List.of(), false,
+                        "claude", 8L, 800L, 80L, 72L, 4, 0.08, "success", "", ""),
+                new BenchRunRecord("t2", 1, true, false, "", 24.0, null, null, "haiku", "2.1", List.of(), false,
+                        "claude", 24L, 2400L, 240L, 216L, 4, 0.24, "success", "", "")));
+        BenchReport.ComparisonResult noisyCmp = BenchReport.compare(
+                BenchReport.summarize("base-2", List.of(tk1, tk2), List.of(
+                        new BenchRunRecord("t1", 1, true, false, "", 10.0, null, null, "haiku", "2.1", List.of(), false,
+                                "claude", 10L, 1000L, 100L, 90L, 5, 0.10, "success", "", ""),
+                        new BenchRunRecord("t2", 1, true, false, "", 20.0, null, null, "haiku", "2.1", List.of(), false,
+                                "claude", 20L, 2000L, 200L, 180L, 5, 0.20, "success", "", ""))),
+                noisyC);
+        assertEquals(false, noisyCmp.costUsdDiff().significant(), "costUsdDiff ruido no significativo");
+        assertEquals("sin diferencia", noisyCmp.costUsdDiff().verdict(), "veredicto sin diferencia");
     }
 
     private static BenchTask dummyTask(String id) {

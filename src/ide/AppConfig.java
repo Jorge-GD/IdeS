@@ -24,6 +24,7 @@ public final class AppConfig {
     private final int chatTurns;
     private final int chatMaxBytes;
     private final Map<String, String> jdks;
+    private final Map<String, String> agentCommands;
 
     private AppConfig(
             Path homeDir,
@@ -38,7 +39,8 @@ public final class AppConfig {
             int handoffMaxBytes,
             int chatTurns,
             int chatMaxBytes,
-            Map<String, String> jdks) {
+            Map<String, String> jdks,
+            Map<String, String> agentCommands) {
         this.homeDir = homeDir;
         this.agentProfile = agentProfile;
         this.agentModel = agentModel;
@@ -52,6 +54,7 @@ public final class AppConfig {
         this.chatTurns = chatTurns;
         this.chatMaxBytes = chatMaxBytes;
         this.jdks = jdks;
+        this.agentCommands = agentCommands;
     }
 
     public static Path resolveHomeDir() {
@@ -99,6 +102,7 @@ public final class AppConfig {
         int cMaxBytes = parsePositiveInt(props.getProperty("chat.maxBytes"), 12000, "chat.maxBytes");
 
         Map<String, String> jdkMap = new LinkedHashMap<>();
+        Map<String, String> agentCmdMap = new LinkedHashMap<>();
         for (String key : props.stringPropertyNames()) {
             if (key.startsWith("jdk.") && key.length() > 4) {
                 String ver = normalizeJavaVersion(key.substring(4));
@@ -106,11 +110,18 @@ public final class AppConfig {
                 if (!ver.isEmpty() && !val.isEmpty()) {
                     jdkMap.put(ver, val);
                 }
+            } else if (key.startsWith("agent.command.") && key.length() > "agent.command.".length()) {
+                String agentName = key.substring("agent.command.".length()).trim().toLowerCase(java.util.Locale.ROOT);
+                String val = trimOrDefault(props.getProperty(key), "");
+                if (!agentName.isEmpty() && !val.isEmpty()) {
+                    agentCmdMap.put(agentName, val);
+                }
             }
         }
 
         return new AppConfig(normalized, profile, model, effort, timeoutSec, retries,
-                hModel, hEffort, hUpdate, maxBytes, turns, cMaxBytes, Collections.unmodifiableMap(jdkMap));
+                hModel, hEffort, hUpdate, maxBytes, turns, cMaxBytes,
+                Collections.unmodifiableMap(jdkMap), Collections.unmodifiableMap(agentCmdMap));
     }
 
     public void ensureInitialized() throws IOException {
@@ -147,6 +158,10 @@ public final class AppConfig {
 
     public Path configFile() {
         return homeDir.resolve("config.properties");
+    }
+
+    public Path claudeSandboxSettingsFile() {
+        return homeDir.resolve("claude-sandbox.json");
     }
 
     public Path globalInstructionsFile() {
@@ -239,6 +254,13 @@ public final class AppConfig {
             throw new IllegalArgumentException("Nombre de " + kind + " inválido: '" + raw + "'");
         }
         return trimmed;
+    }
+
+    public String agentCommandOverride(String agentName) {
+        if (agentName == null || agentName.isBlank()) {
+            return "";
+        }
+        return agentCommands.getOrDefault(agentName.trim().toLowerCase(java.util.Locale.ROOT), "");
     }
 
     public String jdkPath(String version) {

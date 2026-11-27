@@ -7,6 +7,7 @@ import ide.RepoStore;
 
 import java.io.IOException;
 import java.io.PrintStream;
+import java.nio.file.Path;
 import java.util.List;
 
 /**
@@ -94,27 +95,34 @@ public final class BenchCommand {
             PrintStream out,
             PrintStream err) throws IOException, InterruptedException {
         if (args.length < 3) {
-            err.println("Uso: bench run <banco> [--model <m>] [--effort <e>] [--repeat <k>] [--label <etiqueta>]");
+            err.println("Uso: bench run <banco> [--agente copilot|claude|agy] [--model <m>] [--effort <e>] [--repeat <k>] [--label <etiqueta>] [--preambulo <fichero.md>] [--timeout <seg>]");
             return 1;
         }
         String benchName = args[2];
+        String agentName = "copilot";
         String model = "";
         String effort = "";
         int repeat = 1;
         String label = "";
+        Path preambleFile = null;
+        int timeoutSec = 0;
 
         for (int i = 3; i < args.length; i++) {
             switch (args[i]) {
+                case "--agente" -> agentName = nextArg(args, ++i, "--agente");
                 case "--model" -> model = nextArg(args, ++i, "--model");
                 case "--effort" -> effort = nextArg(args, ++i, "--effort");
                 case "--repeat" -> repeat = parsePositiveInt(nextArg(args, ++i, "--repeat"), "--repeat");
                 case "--label" -> label = nextArg(args, ++i, "--label");
+                case "--preambulo" -> preambleFile = Path.of(nextArg(args, ++i, "--preambulo"));
+                case "--timeout" -> timeoutSec = parsePositiveInt(nextArg(args, ++i, "--timeout"), "--timeout");
                 default -> throw new IllegalArgumentException("Opción desconocida en bench run: " + args[i]);
             }
         }
 
         List<BenchRunRecord> records = BenchExecutor.runBank(
-                config, repoStore, git, runner, benchName, model, effort, repeat, label, out);
+                config, repoStore, git, runner, benchName, agentName, model, effort, repeat, label,
+                preambleFile, timeoutSec, out);
         out.println("Completadas " + records.size() + " ejecuciones en el banco '" + benchName + "'.");
         return 0;
     }
@@ -179,7 +187,7 @@ public final class BenchCommand {
         out.println("""
                 Uso: bench <subcomando>
                   bench new <repo> --from-commit <sha> [--bench <banco>] [--id <id>] [--oracle "<cmd>"] [--instruction "<texto>"] [--mode agente] [--timeout <seg>]
-                  bench run <banco> [--model <m>] [--effort <e>] [--repeat <k>] [--label <etiqueta>]
+                  bench run <banco> [--agente copilot|claude|agy] [--model <m>] [--effort <e>] [--repeat <k>] [--label <etiqueta>] [--preambulo <fichero.md>] [--timeout <seg>]
                   bench report <banco> [--compare <a> <b>]""");
     }
 }
