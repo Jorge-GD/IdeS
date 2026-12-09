@@ -9,6 +9,7 @@ import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -83,6 +84,10 @@ public final class AgentRunner {
             onRunDirAllocated.accept(runDir);
         }
 
+        if (invocation.ideOnPath()) {
+            ToolLauncher.install(runDir, ToolLauncher.command(config), CommandLine.isWindows());
+        }
+
         Path errorLog = runDir.resolve("error.txt");
         byte[] stdinBytes = invocation.profile().usesPromptArg()
                 ? null
@@ -93,6 +98,10 @@ public final class AgentRunner {
                 env -> {
                     RepoConfig.applyJavaHome(env, invocation.javaHome());
                     AgentProfile.sanitizeEnvironment(env);
+                    applyExtraEnv(env, invocation.extraEnv());
+                    if (invocation.ideOnPath()) {
+                        ToolLauncher.prependToPath(env, runDir);
+                    }
                 },
                 stdinBytes,
                 stdoutLog,
@@ -136,18 +145,29 @@ public final class AgentRunner {
         );
     }
 
-    private Path allocateRunDir(String repoId, String purpose, int attempt) throws IOException {
-        Path runsDir = config.runsDir(repoId);
-        Files.createDirectories(runsDir);
-        String base = RUN_TS.format(LocalDateTime.now()) + "-" + purpose + (attempt > 1 ? "-r" + attempt : "");
-        Path candidate = runsDir.resolve(base);
-        int seq = 1;
-        while (Files.exists(candidate)) {
-            candidate = runsDir.resolve(base + "-" + seq);
-            seq++;
+    public static void applyExtraEnv(Map<String, String> env, Map<String, String> extraEnv) {
+        if (extraEnv == null || extraEnv.isEmpty()) {
+            return;
         }
-        Files.createDirectories(candidate);
-        return candidate;
+        for (Map.Entry<String, String> entry : extraEnv.entrySet()) {
+            String key = entry.getKey();
+            String value = entry.getValue();
+            if (key == null || value == null) {
+                continue;
+            }
+            if ("JAVA_TOOL_OPTIONS".equals(key)) {
+                String existing = env.get("JAVA_TOOL_OPTIONS");
+                if (existing != null && !existing.isBlank()) {
+                    env.put(key, existing.trim() + " " + value);
+                    continue;
+                }
+            }
+            env.put(key, value);
+        }
+    }
+
+    private Path allocateRunDir(String repoId, String purpose, int attempt) throws IOException {
+        return config.allocateRunDir(repoId, purpose + (attempt > 1 ? "-r" + attempt : ""));
     }
 
     private static void writeMeta(

@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IdeFalso · Revisión antes del push · 3 maquetas</title>
+<link rel="icon" href="data:,">
+<style>
+:root{
+  color-scheme:light;
+  --bg:#ffffff;--panel:#f8fafc;--elev:#f1f5f9;--hover:#e2e8f0;
+  --bd:#d8e0ea;--bd2:#b8c4d4;--fg:#0f172a;--fg2:#475569;
+  --ac:#2563eb;--ac-fg:#1d4ed8;--ac-bg:#eff6ff;
+  --ok:#166534;--ok-bg:#f0fdf4;--ok-bd:#bbf7d0;
+  --warn:#92400e;--warn-bg:#fef3c7;--warn-bd:#fde68a;
+  --err:#be123c;--err-bg:#fff1f2;--err-bd:#fecdd3;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  --mono:"Cascadia Mono",Consolas,ui-monospace,monospace;
+}
+html[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0d1117;--panel:#161b22;--elev:#1f242c;--hover:#29303b;
+  --bd:#30363d;--bd2:#48505a;--fg:#e6edf3;--fg2:#adbac7;
+  --ac:#2563eb;--ac-fg:#79b8ff;--ac-bg:rgba(59,130,246,0.16);
+  --ok:#4ade80;--ok-bg:rgba(63,185,80,0.14);--ok-bd:rgba(74,222,128,0.35);
+  --warn:#fbbf24;--warn-bg:rgba(210,153,34,0.16);--warn-bd:rgba(251,191,36,0.35);
+  --err:#fb7185;--err-bg:rgba(248,81,73,0.16);--err-bd:rgba(251,113,133,0.35);
+}
+*{box-sizing:border-box}
+body{margin:0;padding:24px;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:14px;line-height:21px}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--bd);padding-bottom:12px}
+h1{margin:0;font-size:20px}
+h2{margin:0;font-size:16px}
+.sub{color:var(--fg2);font-size:13px;margin:4px 0 0}
+.btn{cursor:pointer;background:var(--panel);border:1px solid var(--bd2);border-radius:6px;padding:6px 12px;font-size:13px;color:var(--fg);text-decoration:none;display:inline-flex;align-items:center;gap:6px;font-family:inherit}
+.btn:hover{background:var(--hover)}
+.cmp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+@media(max-width:900px){.cmp{grid-template-columns:1fr}}
+.card{border:1px solid var(--bd);border-radius:8px;background:var(--panel);padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card ul{margin:0;padding-left:18px;color:var(--fg2);font-size:13px}
+.card li{margin-bottom:3px}
+table{width:100%;border-collapse:collapse;font-size:13px;border:1px solid var(--bd);table-layout:fixed}
+th,td{padding:8px 10px;border-bottom:1px solid var(--bd);text-align:left;vertical-align:top;overflow-wrap:anywhere}
+th{background:var(--panel);font-weight:600}
+td.k{font-weight:600;background:var(--panel)}
+code,.mono{font-family:var(--mono);font-size:12px}
+.links{display:flex;gap:6px;flex-wrap:wrap}
+.links .btn{padding:3px 9px;font-size:12px}
+.pill{font-family:var(--mono);font-size:11px;font-weight:700;padding:2px 6px;border-radius:4px;border:1px solid var(--bd2);background:var(--elev);white-space:nowrap}
+.pill.ok{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-bd)}
+.pill.warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd)}
+.pill.err{background:var(--err-bg);color:var(--err);border-color:var(--err-bd)}
+.pill.info{background:var(--ac-bg);color:var(--ac-fg);border-color:var(--ac-fg)}
+.pill.gris{background:transparent;color:var(--fg2);border-style:dashed}
+.nota{border:1px dashed var(--bd2);border-radius:8px;padding:10px 14px;color:var(--fg2);font-size:13px}
+.nota ul{margin:4px 0 0;padding-left:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>IdeFalso · Revisión antes del push (PR4a) · 3 maquetas</h1>
+      <p class="sub">Una pantalla nueva, tres formas de ponerla. Datos inventados: repo <code>billing-api</code> (Java/Spring), rama <code>feat/retry-invoice-timeout</code>. Las tres enseñan los mismos 10 estados del contrato, con el aspecto de la ventana de hoy y su disposición (editor al centro, chat a la derecha, panel de abajo). Elige tú; aquí no se recomienda.</p>
+    </div>
+    <button class="btn" id="themeBtn" type="button">Tema oscuro</button>
+  </header>
+
+  <section class="cmp" aria-label="Las tres maquetas">
+    <article class="card">
+      <h2>A · Tarjeta en «Entrega»</h2>
+      <ul>
+        <li>Una tarjeta «Revisión» en la vista «Entrega», entre las 8 comprobaciones y el bloque «Enviar».</li>
+        <li>Lanzar, parar y volver a revisar son botones de la tarjeta.</li>
+        <li>Un clic en <code>fichero:línea</code> abre el editor en esa línea, resaltada como hoy.</li>
+      </ul>
+      <div class="links"><a class="btn" data-m="pr4-a.html" href="pr4-a.html?estado=con-hallazgos">Abrir A</a></div>
+    </article>
+    <article class="card">
+      <h2>B · Hallazgos en el panel de abajo</h2>
+      <ul>
+        <li>Una pestaña «Revisión» junto a «Problemas» y «Salida»; sus filas se parecen a las de los errores.</li>
+        <li>La vista «Entrega» no lleva tarjeta: solo la línea del panel del push.</li>
+        <li>El panel de 184 px se queda corto para 6 hallazgos: aquí se ve a 332 px, con un botón para reducirlo o ampliarlo.</li>
+      </ul>
+      <div class="links"><a class="btn" data-m="pr4-b.html" href="pr4-b.html?estado=con-hallazgos">Abrir B</a></div>
+    </article>
+    <article class="card">
+      <h2>C · Tarjeta + marca en el margen</h2>
+      <ul>
+        <li>La tarjeta de A, y además una marca en el margen del editor en cada línea citada.</li>
+        <li>● en el cambio, ○ fuera del cambio, − línea borrada (se cita de la base). Con la nota del hallazgo bajo la línea y «‹ ›» para pasar de uno a otro.</li>
+        <li>Contador por fichero en el árbol. Sin marcas si la revisión es de otro estado.</li>
+      </ul>
+      <div class="links"><a class="btn" data-m="pr4-c.html" href="pr4-c.html?estado=con-hallazgos">Abrir C (editor)</a><a class="btn" data-m="pr4-c.html" data-q="&vista=entrega" href="pr4-c.html?estado=con-hallazgos&vista=entrega">C (tarjeta)</a></div>
+    </article>
+  </section>
+
+  <section aria-label="Qué cambia en cada una">
+    <h2 style="margin-bottom:8px">Qué cambia en cada una</h2>
+    <table class="tres">
+      <colgroup><col style="width:16%"><col style="width:28%"><col style="width:28%"><col style="width:28%"></colgroup>
+      <thead><tr><th></th><th>A · tarjeta</th><th>B · panel de abajo</th><th>C · tarjeta + margen</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Dónde se ve el resultado</td><td>En el centro, vista «Entrega», sobre «Enviar».</td><td>En el panel de abajo, pestaña «Revisión» con su contador.</td><td>Como A, y en el editor, línea a línea.</td></tr>
+        <tr><td class="k">Cómo se lanza y se para</td><td>Botón en la cabecera de la tarjeta.</td><td>Botón en la barra del panel.</td><td>Como A.</td></tr>
+        <tr><td class="k">Cada hallazgo</td><td>Regla, <code>fichero:línea</code>, qué pasa y la cita, en 3 líneas; «por regla» o «por fichero».</td><td>Fila como las de Problemas: regla, <code>fichero:línea</code>, qué pasa y la cita en la línea de abajo.</td><td>Como A; y en el editor la nota bajo la línea con regla, qué pasa y cita.</td></tr>
+        <tr><td class="k">Al pulsar <code>fichero:línea</code></td><td>Abre el editor en esa línea, resaltada. Para volver: «Entrega».</td><td>Igual que A.</td><td>Igual, y con la marca, la nota y «‹ ›» entre hallazgos. «Tarjeta» vuelve.</td></tr>
+        <tr><td class="k">Línea en el panel del push</td><td>«Ver la tarjeta».</td><td>«Ver en el panel de abajo».</td><td>Como A.</td></tr>
+        <tr><td class="k">Espacio</td><td>La tarjeta con 6 hallazgos mide unos 590 px y el cuerpo de «Entrega» unos 480 px a 1366×768: el de «fuera del cambio» pide bajar. A 1440×900 (unos 610 px) cabe entera.</td><td>El panel sube de 184 a 332 px y el centro se encoge (370 px a 1366×768). Con 6 hallazgos se ven 3 filas sin bajar; a 184 px, una.</td><td>Como A; el editor mantiene su alto y las notas empujan el código hacia abajo.</td></tr>
+        <tr><td class="k">Lo que hay que construir</td><td>Una tarjeta y una línea en <code>entrega.js</code>.</td><td>Una pestaña, una línea en el push y un panel que pueda crecer (hoy mide fijo 184 px).</td><td>A, más una columna de margen, las notas bajo la línea, la línea borrada «fantasma» de la base y los contadores del árbol.</td></tr>
+        <tr><td class="k">Lo que muestra mejor</td><td>El detalle de cada resultado, sus motivos y lo que falta, todo junto y cerca de «Enviar».</td><td>Que es una lista de avisos como los errores, sin tocar la vista «Entrega».</td><td>Dónde está cada cosa en el código, sin salir del editor.</td></tr>
+        <tr><td class="k">Lo que muestra peor</td><td>Los hallazgos viven lejos del código y bajo 8 comprobaciones.</td><td>Mucho texto por fila en poco alto; los estados con motivo largo (parcial, «no vale») se leen apretados.</td><td>Dos sitios que mantener a la par; una línea borrada no tiene dónde marcarse y se dibuja aparte.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section aria-label="Los 10 estados">
+    <h2 style="margin-bottom:8px">Los 10 estados <span class="sub" style="font-size:12px">· enlaces en el tema de arriba; en cada maqueta hay un selector «estado»</span></h2>
+    <table class="est">
+      <colgroup><col style="width:16%"><col style="width:42%"><col style="width:8%"><col style="width:8%"><col style="width:8%"><col style="width:18%"></colgroup>
+      <thead><tr><th>Estado (<code>?estado=</code>)</th><th>Qué enseña</th><th>Tono</th><th>A</th><th>B</th><th>C</th></tr></thead>
+      <tbody>
+        <tr><td><span class="pill">sin-revision</span> 1</td><td>Sin revisión para esta rama, con «Revisar».</td><td>gris</td><td><div class="links"><a class="btn" data-m="pr4-a.html" data-e="sin-revision" href="#">A</a></div></td><td><div class="links"><a class="btn" data-m="pr4-b.html" data-e="sin-revision" href="#">B</a></div></td><td><div class="links"><a class="btn" data-m="pr4-c.html" data-e="sin-revision" href="#">C</a></div></td></tr>
+        <tr><td><span class="pill warn">no-se-puede</span> 2</td><td>No se puede lanzar, con el motivo. Selector <code>motivo</code>: árbol sucio, sin rama, falta <code>revision.model</code>, nada que revisar, perfil sin solo lectura, no cabe, ocupado.</td><td>ámbar</td><td><div class="links"><a class="btn" data-m="pr4-a.html" data-e="no-se-puede" href="#">A</a></div></td><td><div class="links"><a class="btn" data-m="pr4-b.html" data-e="no-se-puede" href="#">B</a></div></td><td><div class="links"><a class="btn" data-m="pr4-c.html" data-e="no-se-puede" href="#">C</a></div></td></tr>
+        <tr><td><span class="pill info">en-curso</span> 3</td><td>Modelo, minutos de 15 y «Parar». El push sigue disponible y se dice que el agente de escritura no puede empezar.</td><td>azul</td><td><div class="links"><a class="btn" data-m="pr4-a.html" data-e="en-curso" href="#">A</a></div></td><td><div class="links"><a class="btn" data-m="pr4-b.html" data-e="en-curso" href="#">B</a></div></td><td><div class="links"><a class="btn" data-m="pr4-c.html" data-e="en-curso" href="#">C</a></div></td></tr>
+        <tr><td><span class="pill warn">con-hallazgos</span> 4</td><td>6 hallazgos: 5 en el cambio (uno con «línea corregida», uno «antes», de la base) y 1 «fuera del cambio»; 2 descartados, modelo, hora, gasto. «Por regla» o «por fichero».</td><td>ámbar</td><td><div class="links"><a class="btn" data-m="pr4-a.html" data-e="con-hallazgos" href="#">A</a></div></td><td><div class="links"><a class="btn" data-m="pr4-b.html" data-e="con-hallazgos" href="#">B</a></div></td><td><div class="links"><a class="btn" data-m="pr4-c.html" data-e="con-hallazgos" href="#">C</a><a class="btn" data-m="pr4-c.html" data-e="con-hallazgos" data-q="&vista=entrega" href="#">C tarjeta</a></div></td></tr>
+        <tr><td><span class="pill">sin-hallazgos</span> 5</td><td>«Sin hallazgos en R1–R8. No es una aprobación: el agente no ejecuta nada.» Sin verde, sin «BIEN».</td><td>gris</td><td><div class="links"><a class="btn" data-m="pr4-a.html" data-e="sin-hallazgos" href="#">A</a></div></td><td><div class="links"><a class="btn" data-m="pr4-b.html" data-e="sin-hallazgos" href="#">B</a></div></td><td><div class="links"><a class="btn" data-m="pr4-c.html" data-e="sin-hallazgos" href="#">C</a></div></td></tr>
+        <tr><td><span class="pill err">no-vale</span> 6</td><td>El motivo, ningún hallazgo y el enlace a la salida del agente. Selector <code>motivo</code>: citas inventadas, tiempo agotado, cuota agotada, el repo cambió y dos de PARADA (usuario, reinicio).</td><td>rojo</td><td><div class="links"><a class="btn" data-m="pr4-a.html" data-e="no-vale" href="#">A</a></div></td><td><div class="links"><a class="btn" data-m="pr4-b.html" data-e="no-vale" href="#">B</a></div></td><td><div class="links"><a class="btn" data-m="pr4-c.html" data-e="no-vale" href="#">C</a></div></td></tr>
+        <tr><td><span class="pill gris">otro-estado</span> 7</td><td>En gris y con borde discontinuo, con su hora, los dos HEAD (<code>a41c9e7 → e77f1a0</code>) y «Revisar otra vez». Las líneas tachadas no se abren.</td><td>gris</td><td><div class="links"><a class="btn" data-m="pr4-a.html" data-e="otro-estado" href="#">A</a></div></td><td><div class="links"><a class="btn" data-m="pr4-b.html" data-e="otro-estado" href="#">B</a></div></td><td><div class="links"><a class="btn" data-m="pr4-c.html" data-e="otro-estado" href="#">C</a></div></td></tr>
+        <tr><td><span class="pill warn">parcial</span> 8</td><td>«Revisados 5 de 8 ficheros» y los 3 que faltan por nombre. Etiqueta PARCIAL junto a la de hallazgos.</td><td>ámbar</td><td><div class="links"><a class="btn" data-m="pr4-a.html" data-e="parcial" href="#">A</a></div></td><td><div class="links"><a class="btn" data-m="pr4-b.html" data-e="parcial" href="#">B</a></div></td><td><div class="links"><a class="btn" data-m="pr4-c.html" data-e="parcial" href="#">C</a></div></td></tr>
+        <tr><td><span class="pill warn">falto</span> 9</td><td>«Al agente le faltó», aparte de los hallazgos y con la etiqueta «no es un hallazgo».</td><td>ámbar</td><td><div class="links"><a class="btn" data-m="pr4-a.html" data-e="falto" href="#">A</a></div></td><td><div class="links"><a class="btn" data-m="pr4-b.html" data-e="falto" href="#">B</a></div></td><td><div class="links"><a class="btn" data-m="pr4-c.html" data-e="falto" href="#">C</a></div></td></tr>
+        <tr><td><span class="pill">linea-push</span> 10</td><td>La línea en el panel del push, con una tabla de sus 9 variantes y el mismo botón «Push a origin» en todas. Selector «línea de».</td><td>—</td><td><div class="links"><a class="btn" data-m="pr4-a.html" data-e="linea-push" href="#">A</a></div></td><td><div class="links"><a class="btn" data-m="pr4-b.html" data-e="linea-push" href="#">B</a></div></td><td><div class="links"><a class="btn" data-m="pr4-c.html" data-e="linea-push" href="#">C</a></div></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="nota" aria-label="Lo que ninguna maqueta hace">
+    <strong>Lo que ninguna de las tres hace (los «nunca» del contrato)</strong>
+    <ul>
+      <li>Nada sale en verde ni como «BIEN». «Sin hallazgos» es gris y dice «No es una aprobación».</li>
+      <li>Una revisión parcial dice «revisados X de Y ficheros» y nombra los que faltan.</li>
+      <li>Una revisión vieja va en gris, con su hora y sus dos HEAD, y sus líneas no se abren.</li>
+      <li>La línea del panel del push no cambia el botón: «Push a origin» queda igual con o sin revisión (estado 10).</li>
+      <li>Los textos del agente se enseñan tal cual, como texto: sin formato ni enlaces.</li>
+      <li>Nada llama a GitHub ni escribe en la PR; «Parar» y «Revisar» solo mueven la maqueta de un estado a otro.</li>
+    </ul>
+    <p style="margin:8px 0 0">Los nombres cortos de las reglas (R1 «Valor fijo en el código», R2 «Bean o arranque»…) son de la maqueta: el contrato solo da el id y lo que busca. Parámetros: <code>?estado=</code>, <code>?motivo=</code>, <code>?tema=claro|oscuro</code>, <code>?vista=entrega|editor</code>, <code>?agrupar=regla|fichero</code>, <code>?scroll=0</code>, <code>?amp=0|1</code> (alto del panel en B).</p>
+  </section>
+</div>
+<script>
+const P = new URLSearchParams(location.search);
+let tema = (P.get("tema") || "claro") === "oscuro" ? "oscuro" : "claro";
+function pintar() {
+  document.documentElement.setAttribute("data-theme", tema === "oscuro" ? "dark" : "light");
+  document.getElementById("themeBtn").textContent = tema === "oscuro" ? "Tema claro" : "Tema oscuro";
+  document.querySelectorAll("a[data-m]").forEach((a) => {
+    const e = a.getAttribute("data-e") || "con-hallazgos";
+    a.href = `${a.getAttribute("data-m")}?estado=${e}${a.getAttribute("data-q") || ""}&tema=${tema}`;
+  });
+}
+document.getElementById("themeBtn").addEventListener("click", () => { tema = tema === "oscuro" ? "claro" : "oscuro"; pintar(); });
+pintar();
+</script>
+</body>
+</html>

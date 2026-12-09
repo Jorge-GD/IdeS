@@ -115,6 +115,33 @@ public final class BenchJson {
             return this;
         }
 
+        public Builder field(String key, Boolean value) {
+            if (value == null) {
+                return fieldNull(key);
+            }
+            return field(key, value.booleanValue());
+        }
+
+        public Builder fieldCounts(String key, Map<String, Integer> counts) {
+            if (counts == null) {
+                return fieldNull(key);
+            }
+            writeKey(key);
+            sb.append('{');
+            boolean first = true;
+            for (Map.Entry<String, Integer> e : counts.entrySet()) {
+                if (!first) {
+                    sb.append(',');
+                }
+                first = false;
+                sb.append('"');
+                appendEscaped(sb, e.getKey());
+                sb.append("\":").append(e.getValue());
+            }
+            sb.append('}');
+            return this;
+        }
+
         public Builder fieldNull(String key) {
             writeKey(key);
             sb.append("null");

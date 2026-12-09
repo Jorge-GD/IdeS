@@ -38,7 +38,13 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public final class TaskSessionManager {
 
-    private static final int MAX_RETAINED_RUNS = 50;
+    private final AppConfig config;
+    private final TaskRegistry registry;
+    private final TaskRunner taskRunner;
+    private final SystemStatusService statusService;
+    private final AtomicLong seq = new AtomicLong();
+    private final RunRetention<TaskRun> runs = new RunRetention<>(r -> r.done);
+    private final ConcurrentHashMap<String, TaskRun> queuedBuilds = new ConcurrentHashMap<>();
 
     public record TaskLaunch(
             String runId,
@@ -115,15 +121,6 @@ public final class TaskSessionManager {
         }
     }
 
-    private final AppConfig config;
-    private final TaskRegistry registry;
-    private final TaskRunner taskRunner;
-    private final SystemStatusService statusService;
-    private final AtomicLong seq = new AtomicLong();
-    private final ConcurrentHashMap<String, TaskRun> runsById = new ConcurrentHashMap<>();
-    private final ConcurrentLinkedDeque<String> runOrder = new ConcurrentLinkedDeque<>();
-    private final ConcurrentHashMap<String, TaskRun> queuedBuilds = new ConcurrentHashMap<>();
-
     public TaskSessionManager(AppConfig config, TaskRegistry registry, TaskRunner taskRunner) {
         this(config, registry, taskRunner, new SystemStatusService(registry));
     }
@@ -184,7 +181,7 @@ public final class TaskSessionManager {
     }
 
     public TaskOutputSnapshot readOutput(String runId, long offset, int maxBytes) throws IOException {
-        TaskRun run = runsById.get(runId);
+        TaskRun run = runs.get(runId);
         if (run == null) {
             throw new NoSuchFileException("Ejecucion de tarea no encontrada: " + runId);
         }
@@ -209,7 +206,7 @@ public final class TaskSessionManager {
         List<Long> killedPids = new ArrayList<>();
         try {
             if (runId != null && !runId.isBlank()) {
-                TaskRun run = runsById.get(runId.trim());
+                TaskRun run = runs.get(runId.trim());
                 if (run == null) {
                     throw new NoSuchFileException("Ejecucion de tarea no encontrada: " + runId);
                 }
@@ -227,7 +224,7 @@ public final class TaskSessionManager {
             }
             RepoConfig.validateId(repoId);
 
-            for (TaskRun run : runsById.values()) {
+            for (TaskRun run : runs.values()) {
                 if (!run.done && run.repoId.equals(repoId) && run.taskName.equals(taskName)) {
                     stopTaskRun(run, killedPids);
                 }
@@ -247,7 +244,7 @@ public final class TaskSessionManager {
 
     public void shutdownAll() {
         List<Long> killedPids = new ArrayList<>();
-        for (TaskRun run : runsById.values()) {
+        for (TaskRun run : runs.values()) {
             if (!run.done) {
                 try {
                     stopTaskRun(run, killedPids);
@@ -421,19 +418,6 @@ public final class TaskSessionManager {
     }
 
     private void registerRun(TaskRun run) {
-        runsById.put(run.runId, run);
-        runOrder.addLast(run.runId);
-        while (runOrder.size() > MAX_RETAINED_RUNS) {
-            String oldest = runOrder.pollFirst();
-            if (oldest != null) {
-                TaskRun candidate = runsById.get(oldest);
-                if (candidate != null && candidate.done) {
-                    runsById.remove(oldest, candidate);
-                } else if (candidate != null) {
-                    runOrder.addLast(oldest);
-                    break;
-                }
-            }
-        }
+        runs.register(run.runId, run);
     }
 }

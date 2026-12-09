@@ -9,33 +9,23 @@ import ide.ChatStore;
 import ide.CommandLine;
 import ide.GitClient;
 import ide.HandoffStore;
-import ide.JvmLock;
-import ide.ProcessInspector;
 import ide.RepoConfig;
 import ide.RepoStore;
-import ide.TaskDefinition;
 import ide.TaskRegistry;
 import ide.TaskRunner;
-import ide.nav.DefinitionCandidate;
-import ide.nav.FieldSymbol;
-import ide.nav.FileOutline;
-import ide.nav.JavaLevelResolver;
-import ide.nav.MethodSymbol;
-import ide.nav.TypeSymbol;
-import ide.nav.Usage;
 
+import java.io.BufferedWriter;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.OutputStreamWriter;
 import java.io.PrintStream;
+import java.io.Writer;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
-import java.nio.file.Path;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -47,12 +37,19 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Servidor HTTP local de IdeFalso en 127.0.0.1 con seguridad de Host/Origin/token y API JSON.
+ * Servidor HTTP local de IdeFalso en 127.0.0.1 con seguridad de Host/Origin/token y tabla declarativa de rutas.
  */
 public final class IdeServer {
 
-    private static final int MAX_BODY_BYTES = 5 * 1024 * 1024;
-    private static final int MAX_ASK_BODY_BYTES = 2 * 1024 * 1024;
+    static final int MAX_BODY_BYTES = 5 * 1024 * 1024;
+    static final int MAX_SONAR_BODY_BYTES = 15 * 1024 * 1024;
+    static final int MAX_ASK_BODY_BYTES = 2 * 1024 * 1024;
+    private static final int MAX_QUERY_LENGTH = 16 * 1024;
+    private static final int MAX_QUERY_PARAMS = 64;
+    private static final String CSP_POLICY =
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+                    + "img-src 'self' data:; connect-src 'self'; object-src 'none'; "
+                    + "frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
     private static final class PayloadTooLargeException extends RuntimeException {
         PayloadTooLargeException(String message) {
@@ -60,68 +57,142 @@ public final class IdeServer {
         }
     }
 
+    @FunctionalInterface
+    private interface RouteHandler {
+        void handle(HttpExchange exchange, Map<String, List<String>> query, String pathParam) throws Exception;
+    }
+
+    private record Route(
+            String method,
+            String docPath,
+            String exactPath,
+            String prefix,
+            String suffix,
+            RouteHandler handler) {
+
+        static Route exact(String method, String path, RouteHandler handler) {
+            return new Route(method, path, path, null, null, handler);
+        }
+
+        static Route withRunId(String method, String docPath, String prefix, String suffix, RouteHandler handler) {
+            return new Route(method, docPath, null, prefix, suffix, handler);
+        }
+
+        boolean matches(String reqMethod, String reqPath) {
+            if (!method.equalsIgnoreCase(reqMethod)) {
+                return false;
+            }
+            if (exactPath != null) {
+                return exactPath.equals(reqPath);
+            }
+            return reqPath.startsWith(prefix) && reqPath.endsWith(suffix);
+        }
+
+        String extractParam(String reqPath) {
+            return exactPath != null ? "" : extractRunId(reqPath, prefix, suffix);
+        }
+    }
+
     private final AppConfig config;
-    private final RepoStore repoStore;
-    private final GitClient git;
-    private final RepoFileService fileService;
-    private final NavService navService;
     private final AgentSessionManager agentManager;
     private final TaskSessionManager taskManager;
-    private final SystemStatusService statusService;
     private final HttpRequestSecurity security;
+    private final List<Route> apiRoutes;
     private final AtomicBoolean shutdownDone = new AtomicBoolean(false);
     private volatile int port;
     private volatile HttpServer server;
 
     public IdeServer(AppConfig config) {
         this.config = config;
-        this.repoStore = new RepoStore(config);
-        this.git = new GitClient();
-        this.fileService = new RepoFileService();
-        this.navService = new NavService(config);
+        RepoStore repoStore = new RepoStore(config);
+        GitClient git = new GitClient();
+        RepoFileService fileService = new RepoFileService();
+        NavService navService = new NavService(config);
+        GitWorkspaceService gitWorkspaceService = new GitWorkspaceService(config, git);
         this.agentManager = new AgentSessionManager(
                 config,
                 new HandoffStore(config),
                 new ChatStore(config),
                 git,
-                new AgentRunner(config)
+                new AgentRunner(config),
+                gitWorkspaceService
         );
         TaskRegistry registry = new TaskRegistry(config);
-        this.statusService = new SystemStatusService(registry);
+        SystemStatusService statusService = new SystemStatusService(registry);
         this.taskManager = new TaskSessionManager(config, registry, new TaskRunner(config, registry), statusService);
         this.security = HttpRequestSecurity.generate();
+
+        WorkspaceEndpoints workspace = new WorkspaceEndpoints(
+                config, repoStore, git, fileService, navService, agentManager, gitWorkspaceService, statusService);
+        ExecutionEndpoints execution = new ExecutionEndpoints(
+                repoStore, agentManager, taskManager, statusService);
+
+        this.apiRoutes = buildApiRoutes(workspace, execution);
+    }
+
+    private static List<Route> buildApiRoutes(WorkspaceEndpoints ws, ExecutionEndpoints ex) {
+        return List.of(
+                Route.exact("GET", "/api/repos", (e, q, _) -> ws.handleRepos(e)),
+                Route.exact("GET", "/api/skills", (e, q, _) -> ws.handleSkills(e)),
+                Route.exact("GET", "/api/files/tree", (e, q, _) -> ws.handleFilesTree(e, q)),
+                Route.exact("GET", "/api/files/read", (e, q, _) -> ws.handleFilesRead(e, q)),
+                Route.exact("PUT", "/api/files/write", (e, q, _) -> ws.handleFilesWrite(e, q)),
+                Route.exact("DELETE", "/api/files/delete", (e, q, _) -> ws.handleFilesDelete(e, q)),
+                Route.exact("GET", "/api/files/search", (e, q, _) -> ws.handleFilesSearch(e, q)),
+                Route.exact("GET", "/api/nav/outline", (e, q, _) -> ws.handleNavOutline(e, q)),
+                Route.exact("GET", "/api/nav/definition", (e, q, _) -> ws.handleNavDefinition(e, q)),
+                Route.exact("GET", "/api/nav/symbols", (e, q, _) -> ws.handleNavSymbols(e, q)),
+                Route.exact("GET", "/api/nav/usages", (e, q, _) -> ws.handleNavUsages(e, q)),
+                Route.exact("GET", "/api/nav/mapa", (e, q, _) -> ws.handleNavMapa(e, q)),
+                Route.exact("GET", "/api/git/status", (e, q, _) -> ws.handleGitStatus(e, q)),
+                Route.exact("GET", "/api/git/diff", (e, q, _) -> ws.handleGitDiff(e, q)),
+                Route.exact("POST", "/api/git/snapshot", (e, q, _) -> ws.handleGitSnapshot(e, q)),
+                Route.exact("POST", "/api/git/accept", (e, q, _) -> ws.handleGitAccept(e, q)),
+                Route.exact("POST", "/api/git/discard", (e, q, _) -> ws.handleGitDiscard(e, q)),
+                Route.exact("GET", "/api/git/veredicto", (e, q, _) -> ws.handleGitVeredicto(e, q)),
+                Route.exact("POST", "/api/git/verificar", (e, q, _) -> ws.handleGitVerificar(e, q)),
+                Route.exact("GET", "/api/pr/prepush", (e, q, _) -> ws.handlePrPrepush(e, q)),
+                Route.exact("GET", "/api/pr/checks", (e, q, _) -> ws.handlePrChecks(e, q)),
+                Route.exact("GET", "/api/pr/envio", (e, q, _) -> ws.handlePrEnvio(e, q)),
+                Route.exact("POST", "/api/pr/commit", (e, q, _) -> ws.handlePrCommit(e, q)),
+                Route.exact("POST", "/api/pr/push", (e, q, _) -> ws.handlePrPush(e, q)),
+                Route.exact("POST", "/api/pr/crear", (e, q, _) -> ws.handlePrCrear(e, q)),
+                Route.exact("POST", "/api/sonar/cargar", (e, q, _) -> ws.handleSonarCargar(e, q)),
+                Route.exact("GET", "/api/sonar", (e, q, _) -> ws.handleSonarGet(e, q)),
+                Route.exact("POST", "/api/agent/ask", (e, q, _) -> ex.handleAgentAsk(e, q)),
+                Route.withRunId("GET", "/api/agent/runs/<runId>/output", "/api/agent/runs/", "/output",
+                        (e, q, id) -> ex.handleAgentOutput(e, id, q)),
+                Route.withRunId("POST", "/api/agent/runs/<runId>/cancel", "/api/agent/runs/", "/cancel",
+                        (e, q, id) -> ex.handleAgentCancel(e, id)),
+                Route.exact("GET", "/api/agent/escritura", (e, q, _) -> ex.handleAgentEscritura(e, q)),
+                Route.exact("GET", "/api/agent/ultimo", (e, q, _) -> ex.handleAgentUltimo(e, q)),
+                Route.exact("DELETE", "/api/agent/ultimo", (e, q, _) -> ex.handleAgentUltimoOlvidar(e, q)),
+                Route.exact("GET", "/api/agent/context", (e, q, _) -> ex.handleAgentContext(e, q)),
+                Route.exact("PUT", "/api/agent/doc", (e, q, _) -> ex.handleAgentDocSave(e, q)),
+                Route.exact("POST", "/api/agent/chat/new", (e, q, _) -> ex.handleAgentChatNew(e, q)),
+                Route.exact("GET", "/api/handoff/pending", (e, q, _) -> ex.handleHandoffPending(e, q)),
+                Route.exact("POST", "/api/handoff/update", (e, q, _) -> ex.handleHandoffUpdate(e, q)),
+                Route.exact("POST", "/api/handoff/pending/apply", (e, q, _) -> ex.handleHandoffApply(e, q)),
+                Route.exact("POST", "/api/handoff/pending/discard", (e, q, _) -> ex.handleHandoffDiscard(e, q)),
+                Route.exact("GET", "/api/tasks", (e, q, _) -> ex.handleTasksList(e, q)),
+                Route.exact("POST", "/api/tasks/run", (e, q, _) -> ex.handleTasksRun(e, q)),
+                Route.withRunId("GET", "/api/tasks/runs/<runId>/output", "/api/tasks/runs/", "/output",
+                        (e, q, id) -> ex.handleTasksOutput(e, id, q)),
+                Route.exact("POST", "/api/tasks/stop", (e, q, _) -> ex.handleTasksStop(e, q)),
+                Route.exact("GET", "/api/guardian/status", (e, q, _) -> ex.handleGuardianStatus(e)),
+                Route.exact("GET", "/api/guardian/port", (e, q, _) -> ex.handleGuardianPort(e, q)),
+                Route.exact("GET", "/api/status", (e, q, _) -> ex.handleStatus(e))
+        );
     }
 
     public static List<String> registeredRoutes() {
-        return List.of(
-                "GET /",
-                "GET /web/<archivo>",
-                "GET /api/repos",
-                "GET /api/files/tree",
-                "GET /api/files/read",
-                "PUT /api/files/write",
-                "GET /api/files/search",
-                "GET /api/nav/outline",
-                "GET /api/nav/definition",
-                "GET /api/nav/symbols",
-                "GET /api/nav/usages",
-                "POST /api/agent/ask",
-                "GET /api/agent/runs/<runId>/output",
-                "POST /api/agent/runs/<runId>/cancel",
-                "GET /api/agent/context",
-                "POST /api/agent/chat/new",
-                "GET /api/handoff/pending",
-                "POST /api/handoff/update",
-                "POST /api/handoff/pending/apply",
-                "POST /api/handoff/pending/discard",
-                "GET /api/tasks",
-                "POST /api/tasks/run",
-                "GET /api/tasks/runs/<runId>/output",
-                "POST /api/tasks/stop",
-                "GET /api/guardian/status",
-                "GET /api/guardian/port",
-                "GET /api/status"
-        );
+        List<String> out = new ArrayList<>();
+        out.add("GET /");
+        out.add("GET /web/<archivo>");
+        for (Route r : buildApiRoutes(null, null)) {
+            out.add(r.method() + " " + r.docPath());
+        }
+        return List.copyOf(out);
     }
 
     public int runBlocking(boolean openBrowser, PrintStream out, PrintStream err)
@@ -216,17 +287,7 @@ public final class IdeServer {
 
             String path = exchange.getRequestURI().getPath();
             if ("GET".equalsIgnoreCase(method) && "/".equals(path)) {
-                if (auth == HttpRequestSecurity.AuthOutcome.AUTHENTICATED_VIA_QUERY) {
-                    String redirectTarget = buildCleanRedirectTarget(query);
-                    exchange.getResponseHeaders().set("Location", redirectTarget);
-                    sendBytes(exchange, 302, "text/plain; charset=utf-8", new byte[0]);
-                    return;
-                }
-                WebAssetStore.Asset html = WebAssetStore.load("index.html")
-                        .orElseThrow(() -> new NoSuchFileException("No se encontro index.html"));
-                exchange.getResponseHeaders().set("Content-Security-Policy",
-                        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'");
-                sendBytes(exchange, 200, html.contentType(), html.bytes());
+                handleIndex(exchange, auth, query);
                 return;
             }
             if ("GET".equalsIgnoreCase(method) && path.startsWith("/web/")) {
@@ -234,506 +295,61 @@ public final class IdeServer {
                 return;
             }
 
-            if ("GET".equalsIgnoreCase(method) && "/api/repos".equals(path)) {
-                handleRepos(exchange);
-                return;
-            }
-            if ("GET".equalsIgnoreCase(method) && "/api/files/tree".equals(path)) {
-                handleFilesTree(exchange, query);
-                return;
-            }
-            if ("GET".equalsIgnoreCase(method) && "/api/files/read".equals(path)) {
-                handleFilesRead(exchange, query);
-                return;
-            }
-            if ("PUT".equalsIgnoreCase(method) && "/api/files/write".equals(path)) {
-                handleFilesWrite(exchange, query);
-                return;
-            }
-            if ("GET".equalsIgnoreCase(method) && "/api/files/search".equals(path)) {
-                handleFilesSearch(exchange, query);
-                return;
-            }
-            if ("GET".equalsIgnoreCase(method) && "/api/nav/outline".equals(path)) {
-                handleNavOutline(exchange, query);
-                return;
-            }
-            if ("GET".equalsIgnoreCase(method) && "/api/nav/definition".equals(path)) {
-                handleNavDefinition(exchange, query);
-                return;
-            }
-            if ("GET".equalsIgnoreCase(method) && "/api/nav/symbols".equals(path)) {
-                handleNavSymbols(exchange, query);
-                return;
-            }
-            if ("GET".equalsIgnoreCase(method) && "/api/nav/usages".equals(path)) {
-                handleNavUsages(exchange, query);
-                return;
-            }
-            if ("POST".equalsIgnoreCase(method) && "/api/agent/ask".equals(path)) {
-                handleAgentAsk(exchange, query);
-                return;
-            }
-            if ("GET".equalsIgnoreCase(method)
-                    && path.startsWith("/api/agent/runs/")
-                    && path.endsWith("/output")) {
-                String runId = extractRunId(path, "/api/agent/runs/", "/output");
-                handleAgentOutput(exchange, runId, query);
-                return;
-            }
-            if ("POST".equalsIgnoreCase(method)
-                    && path.startsWith("/api/agent/runs/")
-                    && path.endsWith("/cancel")) {
-                String runId = extractRunId(path, "/api/agent/runs/", "/cancel");
-                handleAgentCancel(exchange, runId);
-                return;
-            }
-            if ("GET".equalsIgnoreCase(method) && "/api/agent/context".equals(path)) {
-                handleAgentContext(exchange, query);
-                return;
-            }
-            if ("POST".equalsIgnoreCase(method) && "/api/agent/chat/new".equals(path)) {
-                handleAgentChatNew(exchange, query);
-                return;
-            }
-            if ("GET".equalsIgnoreCase(method) && "/api/handoff/pending".equals(path)) {
-                handleHandoffPending(exchange, query);
-                return;
-            }
-            if ("POST".equalsIgnoreCase(method) && "/api/handoff/update".equals(path)) {
-                handleHandoffUpdate(exchange, query);
-                return;
-            }
-            if ("POST".equalsIgnoreCase(method) && "/api/handoff/pending/apply".equals(path)) {
-                handleHandoffApply(exchange, query);
-                return;
-            }
-            if ("POST".equalsIgnoreCase(method) && "/api/handoff/pending/discard".equals(path)) {
-                handleHandoffDiscard(exchange, query);
-                return;
-            }
-            if ("GET".equalsIgnoreCase(method) && "/api/tasks".equals(path)) {
-                handleTasksList(exchange, query);
-                return;
-            }
-            if ("POST".equalsIgnoreCase(method) && "/api/tasks/run".equals(path)) {
-                handleTasksRun(exchange, query);
-                return;
-            }
-            if ("GET".equalsIgnoreCase(method)
-                    && path.startsWith("/api/tasks/runs/")
-                    && path.endsWith("/output")) {
-                String runId = extractRunId(path, "/api/tasks/runs/", "/output");
-                handleTasksOutput(exchange, runId, query);
-                return;
-            }
-            if ("POST".equalsIgnoreCase(method) && "/api/tasks/stop".equals(path)) {
-                handleTasksStop(exchange, query);
-                return;
-            }
-            if ("GET".equalsIgnoreCase(method) && "/api/guardian/status".equals(path)) {
-                handleGuardianStatus(exchange);
-                return;
-            }
-            if ("GET".equalsIgnoreCase(method) && "/api/guardian/port".equals(path)) {
-                handleGuardianPort(exchange, query);
-                return;
-            }
-            if ("GET".equalsIgnoreCase(method) && "/api/status".equals(path)) {
-                handleStatus(exchange);
-                return;
+            for (Route route : apiRoutes) {
+                if (route.matches(method, path)) {
+                    route.handler().handle(exchange, query, route.extractParam(path));
+                    return;
+                }
             }
 
             sendError(exchange, 404, "Ruta no encontrada: " + method + " " + path);
         } catch (RepoPathGuard.PathSecurityException e) {
-            sendError(exchange, 403, e.getMessage());
-        } catch (AgentSessionManager.BusyException e) {
-            sendError(exchange, 409, e.getMessage());
+            sendErrorIfOpen(exchange, 403, e.getMessage());
+        } catch (AgentSessionManager.BusyException | ide.EscrituraLock.BusyException | ide.FotoStore.FotoException e) {
+            sendErrorIfOpen(exchange, 409, e.getMessage());
         } catch (RepoFileService.FileConflictException e) {
-            String json = new JsonWriter()
-                    .beginObject()
-                    .field("error", e.getMessage())
-                    .field("status", 409)
-                    .field("actualMtime", e.actualMtime())
-                    .endObject()
-                    .toString();
-            sendJson(exchange, 409, json);
+            if (exchange.getResponseCode() == -1) {
+                String json = new JsonWriter()
+                        .beginObject()
+                        .field("error", e.getMessage())
+                        .field("status", 409)
+                        .field("actualMtime", e.actualMtime())
+                        .endObject()
+                        .toString();
+                sendJson(exchange, 409, json);
+            }
         } catch (PayloadTooLargeException e) {
-            exchange.getResponseHeaders().set("Connection", "close");
-            sendError(exchange, 413, e.getMessage());
+            if (exchange.getResponseCode() == -1) {
+                exchange.getResponseHeaders().set("Connection", "close");
+                sendError(exchange, 413, e.getMessage());
+            }
         } catch (RepoFileService.UnsupportedMediaException e) {
-            sendError(exchange, 415, e.getMessage());
+            sendErrorIfOpen(exchange, 415, e.getMessage());
         } catch (NoSuchFileException | NoSuchElementException e) {
-            sendError(exchange, 404, e.getMessage());
+            sendErrorIfOpen(exchange, 404, e.getMessage());
         } catch (IllegalArgumentException e) {
-            sendError(exchange, 400, e.getMessage());
+            sendErrorIfOpen(exchange, 400, e.getMessage());
         } catch (Exception e) {
-            sendError(exchange, 500, e.getMessage() == null ? "Error interno" : e.getMessage());
+            sendErrorIfOpen(exchange, 500, e.getMessage() == null ? "Error interno" : e.getMessage());
         } finally {
             exchange.close();
         }
     }
 
-    private void handleRepos(HttpExchange exchange) throws IOException {
-        List<RepoConfig> repos = repoStore.listAll();
-        JsonWriter jw = new JsonWriter().beginObject().name("repos").beginArray();
-        for (RepoConfig repo : repos) {
-            Path handoff = config.handoffFile(repo.id());
-            long bytes = Files.isRegularFile(handoff) ? Files.size(handoff) : 0L;
-            String updatedAt = Files.isRegularFile(handoff)
-                    ? Files.getLastModifiedTime(handoff).toInstant().toString()
-                    : Instant.EPOCH.toString();
-            String branch = "";
-            if (Files.isDirectory(repo.path())) {
-                try {
-                    branch = git.currentBranch(repo.path());
-                } catch (Exception ignored) {
-                    branch = "";
-                }
-            }
-            int jdk = JavaLevelResolver.resolve(repo.path(), repo, config);
-            String model = firstNonBlank(repo.model(), config.agentModel(), config.agentCommand());
-            jw.beginObject()
-                    .field("id", repo.id())
-                    .field("path", repo.path().toString())
-                    .field("javaHome", repo.javaHome())
-                    .field("jdk", jdk)
-                    .field("branch", branch)
-                    .field("model", model)
-                    .field("handoffBytes", bytes)
-                    .field("handoffUpdatedAt", updatedAt)
-                    .field("pendingHandoff", agentManager.hasPendingProposal(repo.id()))
-                    .endObject();
+    private void handleIndex(
+            HttpExchange exchange,
+            HttpRequestSecurity.AuthOutcome auth,
+            Map<String, List<String>> query) throws IOException {
+        if (auth == HttpRequestSecurity.AuthOutcome.AUTHENTICATED_VIA_QUERY) {
+            String redirectTarget = buildCleanRedirectTarget(query);
+            exchange.getResponseHeaders().set("Location", redirectTarget);
+            sendBytes(exchange, 302, "text/plain; charset=utf-8", new byte[0]);
+            return;
         }
-        jw.endArray().endObject();
-        sendJson(exchange, 200, jw.toString());
-    }
-
-    private void handleFilesTree(HttpExchange exchange, Map<String, List<String>> query) throws IOException {
-        RepoConfig repo = requireRepo(query);
-        String relDir = firstParam(query, "path");
-        List<RepoFileService.TreeEntry> entries = fileService.listTree(repo.path(), relDir);
-        JsonWriter jw = new JsonWriter()
-                .beginObject()
-                .field("repo", repo.id())
-                .field("path", relDir == null ? "" : relDir)
-                .name("entries").beginArray();
-        for (RepoFileService.TreeEntry entry : entries) {
-            jw.beginObject()
-                    .field("name", entry.name())
-                    .field("path", entry.path())
-                    .field("dir", entry.dir())
-                    .field("size", entry.size())
-                    .field("mtime", entry.mtime())
-                    .endObject();
-        }
-        jw.endArray().endObject();
-        sendJson(exchange, 200, jw.toString());
-    }
-
-    private void handleFilesRead(HttpExchange exchange, Map<String, List<String>> query) throws IOException {
-        RepoConfig repo = requireRepo(query);
-        String relPath = firstParam(query, "path");
-        RepoFileService.FileContent file = fileService.readFile(repo.path(), relPath);
-        String json = new JsonWriter()
-                .beginObject()
-                .field("repo", repo.id())
-                .field("path", file.path())
-                .field("mtime", file.mtime())
-                .field("size", file.size())
-                .field("encoding", file.encoding())
-                .field("eol", file.eol())
-                .field("lines", file.lines())
-                .field("content", file.content())
-                .endObject()
-                .toString();
-        sendJson(exchange, 200, json);
-    }
-
-    private void handleFilesWrite(HttpExchange exchange, Map<String, List<String>> query) throws IOException {
-        RepoConfig repo = requireRepo(query);
-        String relPath = firstParam(query, "path");
-        String expectedRaw = firstParam(query, "expectedMtime");
-        Long expectedMtime = null;
-        if (expectedRaw != null && !expectedRaw.isBlank()) {
-            try {
-                expectedMtime = Long.parseLong(expectedRaw.trim());
-            } catch (NumberFormatException e) {
-                throw new IllegalArgumentException("expectedMtime invalido: " + expectedRaw);
-            }
-        }
-        String encoding = firstParam(query, "encoding");
-        String eol = firstParam(query, "eol");
-        boolean force = parseBooleanParam(firstParam(query, "force"), false);
-        String content = readBodyText(exchange, MAX_BODY_BYTES);
-
-        RepoFileService.WriteResult res = fileService.writeFile(
-                repo.path(), relPath, content, expectedMtime, encoding, eol, force);
-        String json = new JsonWriter()
-                .beginObject()
-                .field("ok", true)
-                .field("repo", repo.id())
-                .field("path", res.path())
-                .field("mtime", res.mtime())
-                .field("size", res.size())
-                .field("encoding", res.encoding())
-                .field("eol", res.eol())
-                .endObject()
-                .toString();
-        sendJson(exchange, 200, json);
-    }
-
-    private void handleFilesSearch(HttpExchange exchange, Map<String, List<String>> query) throws IOException {
-        RepoConfig repo = requireRepo(query);
-        String q = firstParam(query, "q");
-        String mode = firstParam(query, "mode");
-        if (mode == null || mode.isBlank()) {
-            mode = "name";
-        }
-        int limit = parseIntParam(firstParam(query, "limit"), 100, "limit");
-        RepoFileService.SearchResult res = switch (mode) {
-            case "name" -> fileService.searchByName(repo.path(), q, limit);
-            case "text" -> fileService.searchByText(repo.path(), q, limit);
-            default -> throw new IllegalArgumentException("mode invalido (use name o text): " + mode);
-        };
-        JsonWriter jw = new JsonWriter()
-                .beginObject()
-                .field("repo", repo.id())
-                .field("mode", mode)
-                .field("query", q)
-                .field("truncated", res.truncated())
-                .name("matches").beginArray();
-        for (RepoFileService.SearchMatch m : res.matches()) {
-            jw.beginObject()
-                    .field("path", m.path())
-                    .field("line", m.line())
-                    .field("snippet", m.snippet())
-                    .endObject();
-        }
-        jw.endArray().endObject();
-        sendJson(exchange, 200, jw.toString());
-    }
-
-    private void handleNavOutline(HttpExchange exchange, Map<String, List<String>> query) throws IOException {
-        RepoConfig repo = requireRepo(query);
-        String file = firstParam(query, "file");
-        FileOutline outline = navService.outline(repo, file);
-        JsonWriter jw = new JsonWriter()
-                .beginObject()
-                .field("repo", repo.id())
-                .field("file", NavService.normalizePath(outline.file()))
-                .field("packageName", outline.packageName())
-                .name("types").beginArray();
-        for (TypeSymbol t : outline.types()) {
-            writeTypeJson(jw, t);
-        }
-        jw.endArray().name("methods").beginArray();
-        for (MethodSymbol m : outline.methods()) {
-            writeMethodJson(jw, m);
-        }
-        jw.endArray().name("fields").beginArray();
-        for (FieldSymbol f : outline.fields()) {
-            jw.beginObject()
-                    .field("name", f.name())
-                    .field("ownerQualifiedName", f.ownerQualifiedName())
-                    .field("type", f.type())
-                    .name("annotations").stringArray(f.annotations())
-                    .field("file", NavService.normalizePath(f.file()))
-                    .field("line", f.line())
-                    .endObject();
-        }
-        jw.endArray().endObject();
-        sendJson(exchange, 200, jw.toString());
-    }
-
-    private void handleNavDefinition(HttpExchange exchange, Map<String, List<String>> query) throws IOException {
-        RepoConfig repo = requireRepo(query);
-        String file = firstParam(query, "file");
-        int line = parseIntParam(firstParam(query, "line"), -1, "line");
-        int column = parseIntParam(firstParam(query, "column"), -1, "column");
-        List<DefinitionCandidate> candidates = navService.definitionAt(repo, file, line, column);
-        JsonWriter jw = new JsonWriter()
-                .beginObject()
-                .field("repo", repo.id())
-                .field("file", file == null ? "" : file)
-                .field("line", line)
-                .field("column", column)
-                .name("candidates").beginArray();
-        for (DefinitionCandidate c : candidates) {
-            jw.beginObject()
-                    .field("file", NavService.normalizePath(c.file()))
-                    .field("line", c.line())
-                    .field("qualifiedName", c.qualifiedName())
-                    .field("kind", c.kind().name())
-                    .field("signature", c.signature())
-                    .endObject();
-        }
-        jw.endArray().endObject();
-        sendJson(exchange, 200, jw.toString());
-    }
-
-    private void handleNavSymbols(HttpExchange exchange, Map<String, List<String>> query) throws IOException {
-        RepoConfig repo = requireRepo(query);
-        String q = firstParam(query, "q");
-        String kind = firstParam(query, "kind");
-        int limit = parseIntParam(firstParam(query, "limit"), 100, "limit");
-        NavService.SymbolsResult res = navService.searchSymbols(repo, q, kind, limit);
-        JsonWriter jw = new JsonWriter()
-                .beginObject()
-                .field("repo", repo.id())
-                .field("query", q)
-                .name("types").beginArray();
-        for (TypeSymbol t : res.types()) {
-            writeTypeJson(jw, t);
-        }
-        jw.endArray().name("methods").beginArray();
-        for (MethodSymbol m : res.methods()) {
-            writeMethodJson(jw, m);
-        }
-        jw.endArray().endObject();
-        sendJson(exchange, 200, jw.toString());
-    }
-
-    private void handleNavUsages(HttpExchange exchange, Map<String, List<String>> query) throws IOException {
-        RepoConfig repo = requireRepo(query);
-        String name = firstParam(query, "name");
-        int limit = parseIntParam(firstParam(query, "limit"), 200, "limit");
-        List<Usage> usages = navService.usages(repo, name, limit);
-        JsonWriter jw = new JsonWriter()
-                .beginObject()
-                .field("repo", repo.id())
-                .field("name", name.trim())
-                .name("usages").beginArray();
-        for (Usage u : usages) {
-            jw.beginObject()
-                    .field("file", NavService.normalizePath(u.file()))
-                    .field("line", u.line())
-                    .field("column", u.column())
-                    .field("snippet", u.snippet())
-                    .endObject();
-        }
-        jw.endArray().endObject();
-        sendJson(exchange, 200, jw.toString());
-    }
-
-    private static void writeTypeJson(JsonWriter jw, TypeSymbol t) {
-        jw.beginObject()
-                .field("simpleName", t.simpleName())
-                .field("qualifiedName", t.qualifiedName())
-                .field("kind", t.kind().name())
-                .field("packageName", t.packageName())
-                .field("enclosingType", t.enclosingType())
-                .name("annotations").stringArray(t.annotations())
-                .field("file", NavService.normalizePath(t.file()))
-                .field("line", t.line())
-                .field("endLine", t.endLine())
-                .endObject();
-    }
-
-    private static void writeMethodJson(JsonWriter jw, MethodSymbol m) {
-        jw.beginObject()
-                .field("name", m.name())
-                .field("ownerQualifiedName", m.ownerQualifiedName())
-                .field("signature", m.signature())
-                .field("returnType", m.returnType())
-                .name("parameters").stringArray(m.parameters())
-                .name("annotations").stringArray(m.annotations())
-                .field("file", NavService.normalizePath(m.file()))
-                .field("startLine", m.startLine())
-                .field("endLine", m.endLine())
-                .endObject();
-    }
-
-    private void handleAgentAsk(HttpExchange exchange, Map<String, List<String>> query) throws IOException {
-        RepoConfig repo = requireRepo(query);
-        boolean write = parseBooleanParam(firstParam(query, "write"), false);
-        String model = firstParam(query, "model");
-        String effort = firstParam(query, "effort");
-        boolean noUpdate = parseBooleanParam(firstParam(query, "noUpdate"), false);
-        String taskText = readBodyText(exchange, MAX_ASK_BODY_BYTES);
-
-        AgentSessionManager.AskLaunch launched = agentManager.startAsk(
-                repo, taskText, write, model, effort, noUpdate);
-        String json = new JsonWriter()
-                .beginObject()
-                .field("runId", launched.runId())
-                .field("repo", launched.repoId())
-                .field("status", "running")
-                .field("redactions", launched.redactions())
-                .endObject()
-                .toString();
-        sendJson(exchange, 202, json);
-    }
-
-    private void handleAgentOutput(HttpExchange exchange, String runId, Map<String, List<String>> query)
-            throws IOException {
-        long offset = parseLongParam(firstParam(query, "offset"), 0L, "offset");
-        int maxBytes = parseIntParam(firstParam(query, "maxBytes"), LogTailReader.DEFAULT_MAX_BYTES, "maxBytes");
-        AgentSessionManager.OutputSnapshot snap = agentManager.readOutput(runId, offset, maxBytes);
-        LogTailReader.Chunk c = snap.chunk();
-        String json = new JsonWriter()
-                .beginObject()
-                .field("runId", snap.runId())
-                .field("repo", snap.repoId())
-                .field("status", snap.status())
-                .field("done", snap.done())
-                .field("exitCode", snap.exitCode())
-                .field("timedOut", snap.timedOut())
-                .field("offset", c.offset())
-                .field("nextOffset", c.nextOffset())
-                .field("totalBytes", c.totalBytes())
-                .field("hasMore", c.hasMore())
-                .field("text", c.text())
-                .field("replyRedactions", snap.replyRedactions())
-                .field("handoffStatus", snap.handoffStatus())
-                .field("handoffPending", snap.handoffPending())
-                .field("handoffError", snap.handoffError())
-                .endObject()
-                .toString();
-        sendJson(exchange, 200, json);
-    }
-
-    private void handleAgentCancel(HttpExchange exchange, String runId) throws IOException {
-        AgentSessionManager.CancelResult res = agentManager.cancelRun(runId);
-        JsonWriter jw = new JsonWriter()
-                .beginObject()
-                .field("ok", true)
-                .field("runId", res.runId())
-                .field("repo", res.repoId())
-                .field("cancelled", res.cancelled())
-                .name("pids").beginArray();
-        for (long pid : res.pids()) {
-            jw.numberValue(pid);
-        }
-        jw.endArray().endObject();
-        sendJson(exchange, 200, jw.toString());
-    }
-
-    private void handleAgentContext(HttpExchange exchange, Map<String, List<String>> query) throws IOException {
-        RepoConfig repo = requireRepo(query);
-        AgentSessionManager.ContextSnapshot ctx = agentManager.readContext(repo);
-        JsonWriter jw = new JsonWriter()
-                .beginObject()
-                .field("repo", ctx.repoId())
-                .field("model", ctx.model())
-                .field("globalInstructions", ctx.globalInstructions())
-                .field("globalUpdatedAt", ctx.globalUpdatedAt())
-                .field("repoInstructions", ctx.repoInstructions())
-                .field("repoInstructionsUpdatedAt", ctx.repoInstructionsUpdatedAt())
-                .field("handoff", ctx.handoff())
-                .field("handoffUpdatedAt", ctx.handoffUpdatedAt())
-                .name("chat").beginArray();
-        for (ChatStore.Turn t : ctx.chat()) {
-            jw.beginObject()
-                    .field("timestamp", t.timestamp())
-                    .field("user", t.user())
-                    .field("assistant", t.assistant())
-                    .endObject();
-        }
-        jw.endArray()
-                .field("pendingHandoff", ctx.pendingHandoff())
-                .endObject();
-        sendJson(exchange, 200, jw.toString());
+        WebAssetStore.Asset html = WebAssetStore.load("index.html")
+                .orElseThrow(() -> new NoSuchFileException("No se encontro index.html"));
+        exchange.getResponseHeaders().set("Content-Security-Policy", CSP_POLICY);
+        sendBytes(exchange, 200, html.contentType(), html.bytes());
     }
 
     private void handleWebAsset(HttpExchange exchange, String rawAsset) throws IOException {
@@ -767,291 +383,7 @@ public final class IdeServer {
         return sb.toString();
     }
 
-    private static String firstNonBlank(String... values) {
-        for (String v : values) {
-            if (v != null && !v.isBlank()) {
-                return v.trim();
-            }
-        }
-        return "";
-    }
-
-    private void handleAgentChatNew(HttpExchange exchange, Map<String, List<String>> query) throws IOException {
-        RepoConfig repo = requireRepo(query);
-        Path archived = agentManager.resetChat(repo.id());
-        String json = new JsonWriter()
-                .beginObject()
-                .field("ok", true)
-                .field("repo", repo.id())
-                .field("archivedFile", archived == null ? "" : archived.getFileName().toString())
-                .endObject()
-                .toString();
-        sendJson(exchange, 200, json);
-    }
-
-    private void handleHandoffPending(HttpExchange exchange, Map<String, List<String>> query) throws IOException {
-        RepoConfig repo = requireRepo(query);
-        AgentSessionManager.PendingProposal p = agentManager.getPendingProposal(repo.id());
-        if (p == null) {
-            String json = new JsonWriter()
-                    .beginObject()
-                    .field("repo", repo.id())
-                    .field("pending", false)
-                    .field("runId", "")
-                    .field("replacedPrevious", false)
-                    .field("notice", "")
-                    .field("diff", "")
-                    .field("removedTrampas", 0)
-                    .field("removedDecisiones", 0)
-                    .endObject()
-                    .toString();
-            sendJson(exchange, 200, json);
-            return;
-        }
-        String json = new JsonWriter()
-                .beginObject()
-                .field("repo", p.repoId())
-                .field("pending", true)
-                .field("runId", p.runId())
-                .field("replacedPrevious", p.replacedPrevious())
-                .field("notice", p.notice())
-                .field("diff", p.diff())
-                .field("removedTrampas", p.removedTrampas())
-                .field("removedDecisiones", p.removedDecisiones())
-                .endObject()
-                .toString();
-        sendJson(exchange, 200, json);
-    }
-
-    private void handleHandoffUpdate(HttpExchange exchange, Map<String, List<String>> query) throws IOException {
-        RepoConfig repo = requireRepo(query);
-        AgentSessionManager.AskLaunch launched = agentManager.startHandoffUpdate(repo);
-        String json = new JsonWriter()
-                .beginObject()
-                .field("runId", launched.runId())
-                .field("repo", launched.repoId())
-                .field("status", "running")
-                .endObject()
-                .toString();
-        sendJson(exchange, 202, json);
-    }
-
-    private void handleHandoffApply(HttpExchange exchange, Map<String, List<String>> query) throws IOException {
-        RepoConfig repo = requireRepo(query);
-        agentManager.applyPending(repo.id());
-        String json = new JsonWriter()
-                .beginObject()
-                .field("ok", true)
-                .field("repo", repo.id())
-                .field("applied", true)
-                .endObject()
-                .toString();
-        sendJson(exchange, 200, json);
-    }
-
-    private void handleHandoffDiscard(HttpExchange exchange, Map<String, List<String>> query) throws IOException {
-        RepoConfig repo = requireRepo(query);
-        boolean discarded = agentManager.discardPending(repo.id());
-        String json = new JsonWriter()
-                .beginObject()
-                .field("ok", true)
-                .field("repo", repo.id())
-                .field("discarded", discarded)
-                .endObject()
-                .toString();
-        sendJson(exchange, 200, json);
-    }
-
-    private void handleTasksList(HttpExchange exchange, Map<String, List<String>> query) throws IOException {
-        RepoConfig repo = requireRepo(query);
-        List<TaskDefinition> tasks = taskManager.listTasks(repo.id());
-        JsonWriter jw = new JsonWriter()
-                .beginObject()
-                .field("repo", repo.id())
-                .name("tasks").beginArray();
-        for (TaskDefinition t : tasks) {
-            jw.beginObject()
-                    .field("name", t.name())
-                    .field("kind", t.kind())
-                    .field("port", t.port())
-                    .field("dir", t.dir())
-                    .name("defaultArgs").stringArray(t.defaultArgs())
-                    .name("envKeys").stringArray(List.copyOf(t.env().keySet()))
-                    .field("filter", t.filter())
-                    .name("steps").stringArray(t.steps())
-                    .field("cmd", t.cmd())
-                    .endObject();
-        }
-        jw.endArray().endObject();
-        sendJson(exchange, 200, jw.toString());
-    }
-
-    private void handleTasksRun(HttpExchange exchange, Map<String, List<String>> query)
-            throws IOException, InterruptedException {
-        RepoConfig repo = requireRepo(query);
-        String task = firstParam(query, "task");
-        List<String> args = query.getOrDefault("arg", List.of());
-        boolean noWait = parseBooleanParam(firstParam(query, "noWait"), false);
-        boolean portAuto = parseBooleanParam(firstParam(query, "portAuto"), false);
-
-        TaskSessionManager.TaskLaunch launch = taskManager.startTask(repo, task, args, noWait, portAuto);
-        String json = new JsonWriter()
-                .beginObject()
-                .field("runId", launch.runId())
-                .field("repo", launch.repoId())
-                .field("task", launch.task())
-                .field("kind", launch.kind())
-                .field("status", launch.status())
-                .field("queued", launch.queued())
-                .field("message", launch.message())
-                .field("lockHolder", launch.lockHolder())
-                .endObject()
-                .toString();
-        sendJson(exchange, 202, json);
-    }
-
-    private void handleTasksOutput(HttpExchange exchange, String runId, Map<String, List<String>> query)
-            throws IOException {
-        long offset = parseLongParam(firstParam(query, "offset"), 0L, "offset");
-        int maxBytes = parseIntParam(firstParam(query, "maxBytes"), LogTailReader.DEFAULT_MAX_BYTES, "maxBytes");
-        TaskSessionManager.TaskOutputSnapshot snap = taskManager.readOutput(runId, offset, maxBytes);
-        LogTailReader.Chunk c = snap.chunk();
-        String json = new JsonWriter()
-                .beginObject()
-                .field("runId", snap.runId())
-                .field("repo", snap.repoId())
-                .field("task", snap.task())
-                .field("kind", snap.kind())
-                .field("status", snap.status())
-                .field("done", snap.done())
-                .field("queued", snap.queued())
-                .field("pid", snap.pid())
-                .field("port", snap.port())
-                .field("exitCode", snap.exitCode())
-                .field("message", snap.message())
-                .field("offset", c.offset())
-                .field("nextOffset", c.nextOffset())
-                .field("totalBytes", c.totalBytes())
-                .field("hasMore", c.hasMore())
-                .field("text", c.text())
-                .endObject()
-                .toString();
-        sendJson(exchange, 200, json);
-    }
-
-    private void handleTasksStop(HttpExchange exchange, Map<String, List<String>> query) throws IOException {
-        String runId = firstParam(query, "runId");
-        String repoId = firstParam(query, "repo");
-        String task = firstParam(query, "task");
-        TaskSessionManager.StopResult res = taskManager.stop(runId, repoId, task);
-        JsonWriter jw = new JsonWriter()
-                .beginObject()
-                .field("ok", true)
-                .field("stopped", res.stopped())
-                .name("pids").beginArray();
-        for (long pid : res.pids()) {
-            jw.numberValue(pid);
-        }
-        jw.endArray().endObject();
-        sendJson(exchange, 200, jw.toString());
-    }
-
-    private void handleGuardianStatus(HttpExchange exchange) throws IOException {
-        TaskSessionManager.GuardianStatus st = taskManager.guardianStatus();
-        JsonWriter jw = new JsonWriter().beginObject();
-        if (st.lock().isPresent()) {
-            JvmLock.LockInfo l = st.lock().get();
-            jw.name("lock").beginObject()
-                    .field("pid", l.pid())
-                    .field("repo", l.repo())
-                    .field("task", l.task())
-                    .field("startedAt", l.startedAt().toString())
-                    .endObject();
-        } else {
-            jw.fieldNull("lock");
-        }
-        jw.name("queue").beginArray();
-        for (TaskSessionManager.QueuedBuild q : st.queue()) {
-            jw.beginObject()
-                    .field("runId", q.runId())
-                    .field("repo", q.repo())
-                    .field("task", q.task())
-                    .field("waitingFor", q.waitingFor())
-                    .endObject();
-        }
-        jw.endArray().name("runningTasks").beginArray();
-        for (TaskRegistry.RunningTask t : st.runningTasks()) {
-            writeRunningTaskJson(jw, t);
-        }
-        jw.endArray().name("services").beginArray();
-        for (TaskRegistry.RunningTask s : st.services()) {
-            writeRunningTaskJson(jw, s);
-        }
-        jw.endArray().name("externalMavenBuilds").beginArray();
-        for (ProcessInspector.ExternalProcess p : st.externalMavenBuilds()) {
-            writeExternalProcJson(jw, p);
-        }
-        jw.endArray().name("externalJavaProcesses").beginArray();
-        for (ProcessInspector.ExternalProcess p : st.externalJavaProcesses()) {
-            writeExternalProcJson(jw, p);
-        }
-        jw.endArray().endObject();
-        sendJson(exchange, 200, jw.toString());
-    }
-
-    private void handleGuardianPort(HttpExchange exchange, Map<String, List<String>> query) throws IOException {
-        int portNum = parseIntParam(firstParam(query, "port"), -1, "port");
-        TaskSessionManager.PortCheckResult res = taskManager.inspectPort(portNum);
-        String json = new JsonWriter()
-                .beginObject()
-                .field("port", res.port())
-                .field("occupied", res.occupied())
-                .field("ownerType", res.ownerType())
-                .field("owner", res.owner())
-                .field("pid", res.pid())
-                .field("proposedPort", res.proposedPort())
-                .endObject()
-                .toString();
-        sendJson(exchange, 200, json);
-    }
-
-    private static void writeRunningTaskJson(JsonWriter jw, TaskRegistry.RunningTask t) {
-        jw.beginObject()
-                .field("repo", t.repo())
-                .field("task", t.task())
-                .field("kind", t.kind())
-                .field("pid", t.pid())
-                .field("port", t.port())
-                .field("startedAt", t.startedAt().toString())
-                .field("command", t.command())
-                .endObject();
-    }
-
-    private static void writeExternalProcJson(JsonWriter jw, ProcessInspector.ExternalProcess p) {
-        jw.beginObject()
-                .field("pid", p.pid())
-                .field("startedAt", p.startedAt().toString())
-                .field("commandLine", p.commandLine())
-                .endObject();
-    }
-
-    private void handleStatus(HttpExchange exchange) throws IOException {
-        SystemStatusService.StatusSnapshot snap = statusService.snapshot();
-        String json = new JsonWriter()
-                .beginObject()
-                .field("ramFreeBytes", snap.ramFreeBytes())
-                .field("ramTotalBytes", snap.ramTotalBytes())
-                .field("heapUsedBytes", snap.heapUsedBytes())
-                .field("heapMaxBytes", snap.heapMaxBytes())
-                .field("managedActiveCount", snap.managedActiveCount())
-                .field("externalJavaCount", snap.externalJavaCount())
-                .field("activeJvms", snap.activeJvms())
-                .endObject()
-                .toString();
-        sendJson(exchange, 200, json);
-    }
-
-    private RepoConfig requireRepo(Map<String, List<String>> query) throws IOException {
+    static RepoConfig requireRepo(RepoStore repoStore, Map<String, List<String>> query) throws IOException {
         String id = firstParam(query, "repo");
         if (id == null || id.isBlank()) {
             throw new IllegalArgumentException("Falta el parametro 'repo'");
@@ -1064,9 +396,16 @@ public final class IdeServer {
         if (rawQuery == null || rawQuery.isEmpty()) {
             return params;
         }
+        if (rawQuery.length() > MAX_QUERY_LENGTH) {
+            throw new IllegalArgumentException("Query demasiado larga");
+        }
+        int count = 0;
         for (String pair : rawQuery.split("&")) {
             if (pair.isEmpty()) {
                 continue;
+            }
+            if (++count > MAX_QUERY_PARAMS) {
+                throw new IllegalArgumentException("Demasiados parametros en query");
             }
             int eq = pair.indexOf('=');
             String rawKey = eq >= 0 ? pair.substring(0, eq) : pair;
@@ -1078,19 +417,19 @@ public final class IdeServer {
         return params;
     }
 
-    private static String firstParam(Map<String, List<String>> query, String key) {
+    static String firstParam(Map<String, List<String>> query, String key) {
         List<String> values = query.get(key);
         return (values == null || values.isEmpty()) ? null : values.get(0);
     }
 
-    private static boolean parseBooleanParam(String raw, boolean fallback) {
+    static boolean parseBooleanParam(String raw, boolean fallback) {
         if (raw == null || raw.isBlank()) {
             return fallback;
         }
         return "true".equalsIgnoreCase(raw.trim()) || "1".equals(raw.trim());
     }
 
-    private static int parseIntParam(String raw, int fallback, String name) {
+    static int parseIntParam(String raw, int fallback, String name) {
         if (raw == null || raw.isBlank()) {
             return fallback;
         }
@@ -1101,7 +440,7 @@ public final class IdeServer {
         }
     }
 
-    private static long parseLongParam(String raw, long fallback, String name) {
+    static long parseLongParam(String raw, long fallback, String name) {
         if (raw == null || raw.isBlank()) {
             return fallback;
         }
@@ -1113,14 +452,19 @@ public final class IdeServer {
     }
 
     private static String extractRunId(String path, String prefix, String suffix) {
-        String id = path.substring(prefix.length(), path.length() - suffix.length());
-        if (id.isBlank() || id.indexOf('/') >= 0) {
+        String rawId = path.substring(prefix.length(), path.length() - suffix.length());
+        String decoded = URLDecoder.decode(rawId, StandardCharsets.UTF_8);
+        if (decoded.isBlank() || decoded.indexOf('/') >= 0 || decoded.indexOf('\\') >= 0 || decoded.contains("..")) {
             throw new IllegalArgumentException("runId invalido");
         }
-        return URLDecoder.decode(id, StandardCharsets.UTF_8);
+        return decoded;
     }
 
-    private static String readBodyText(HttpExchange exchange, int maxBytes) throws IOException {
+    static String readBodyText(HttpExchange exchange, int maxBytes) throws IOException {
+        return new String(readBodyBytes(exchange, maxBytes), StandardCharsets.UTF_8);
+    }
+
+    static byte[] readBodyBytes(HttpExchange exchange, int maxBytes) throws IOException {
         String contentLengthHeader = exchange.getRequestHeaders().getFirst("Content-Length");
         if (contentLengthHeader != null && !contentLengthHeader.isBlank()) {
             try {
@@ -1138,7 +482,13 @@ public final class IdeServer {
                 throw new PayloadTooLargeException(
                         "Cuerpo demasiado grande (max " + (maxBytes / (1024 * 1024)) + " MB)");
             }
-            return new String(data, StandardCharsets.UTF_8);
+            return data;
+        }
+    }
+
+    private static void sendErrorIfOpen(HttpExchange exchange, int status, String message) throws IOException {
+        if (exchange.getResponseCode() == -1) {
+            sendError(exchange, status, message);
         }
     }
 
@@ -1152,16 +502,34 @@ public final class IdeServer {
         sendJson(exchange, status, json);
     }
 
-    private static void sendJson(HttpExchange exchange, int status, String json) throws IOException {
+    static void sendJson(HttpExchange exchange, int status, String json) throws IOException {
         sendBytes(exchange, status, "application/json; charset=utf-8", json.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Cuerpo JSON que se escribe por trozos, para respuestas que no caben enteras en la memoria de la ventana. */
+    interface JsonBody {
+        void writeTo(Writer out) throws IOException;
+    }
+
+    static void sendJsonStream(HttpExchange exchange, int status, JsonBody body) throws IOException {
+        setResponseHeaders(exchange.getResponseHeaders(), "application/json; charset=utf-8");
+        exchange.sendResponseHeaders(status, 0);
+        try (Writer out = new BufferedWriter(new OutputStreamWriter(exchange.getResponseBody(), StandardCharsets.UTF_8))) {
+            body.writeTo(out);
+        }
+    }
+
+    private static void setResponseHeaders(Headers respHeaders, String contentType) {
+        respHeaders.set("Content-Type", contentType);
+        respHeaders.set("X-Content-Type-Options", "nosniff");
+        respHeaders.set("X-Frame-Options", "DENY");
+        respHeaders.set("Referrer-Policy", "no-referrer");
+        respHeaders.set("Cache-Control", "no-store");
     }
 
     private static void sendBytes(HttpExchange exchange, int status, String contentType, byte[] payload)
             throws IOException {
-        Headers respHeaders = exchange.getResponseHeaders();
-        respHeaders.set("Content-Type", contentType);
-        respHeaders.set("X-Content-Type-Options", "nosniff");
-        respHeaders.set("Cache-Control", "no-store");
+        setResponseHeaders(exchange.getResponseHeaders(), contentType);
         if (payload.length == 0) {
             exchange.sendResponseHeaders(status, -1);
             return;

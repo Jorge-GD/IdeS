@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 public record AgentInvocation(
         String repoId,
@@ -17,7 +18,48 @@ public record AgentInvocation(
         String agent,
         boolean writeAllowed,
         int timeoutSec,
-        int retries) {
+        int retries,
+        boolean ideOnPath,
+        Map<String, String> extraEnv) {
+
+    public AgentInvocation {
+        extraEnv = extraEnv == null ? Map.of() : Map.copyOf(extraEnv);
+    }
+
+    public AgentInvocation(
+            String repoId,
+            String purpose,
+            String prompt,
+            Path workingDir,
+            String javaHome,
+            AgentProfile profile,
+            String model,
+            String effort,
+            String agent,
+            boolean writeAllowed,
+            int timeoutSec,
+            int retries,
+            boolean ideOnPath) {
+        this(repoId, purpose, prompt, workingDir, javaHome, profile, model, effort, agent,
+                writeAllowed, timeoutSec, retries, ideOnPath, Map.of());
+    }
+
+    public AgentInvocation(
+            String repoId,
+            String purpose,
+            String prompt,
+            Path workingDir,
+            String javaHome,
+            AgentProfile profile,
+            String model,
+            String effort,
+            String agent,
+            boolean writeAllowed,
+            int timeoutSec,
+            int retries) {
+        this(repoId, purpose, prompt, workingDir, javaHome, profile, model, effort, agent,
+                writeAllowed, timeoutSec, retries, false, Map.of());
+    }
 
     public List<String> buildCommandLine() {
         List<String> baseTokens = CommandLine.splitCommand(profile.command());

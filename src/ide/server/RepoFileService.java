@@ -185,6 +185,11 @@ public final class RepoFileService {
             }
             existingBytes = null;
             existing = null;
+        } else if (!force && expectedMtime != null && expectedMtime > 0L) {
+            throw new FileConflictException(
+                    "El fichero fue eliminado en disco (esperado=" + expectedMtime + ")",
+                    0L
+            );
         }
 
         String effectiveEncoding = normalizeEncodingName(
@@ -225,6 +230,22 @@ public final class RepoFileService {
         );
     }
 
+    public boolean deleteFile(Path repoRoot, String relPath) throws IOException {
+        if (relPath == null || relPath.isBlank()) {
+            throw new IllegalArgumentException("Ruta requerida");
+        }
+        Path realRoot = repoRoot.toRealPath();
+        Path target = RepoPathGuard.resolveInside(repoRoot, relPath, false);
+        String normRel = normalizeRel(realRoot, target);
+        if (normRel.isEmpty() || normRel.equals(".git") || normRel.startsWith(".git/")) {
+            throw new RepoPathGuard.PathSecurityException("Ruta protegida: " + relPath);
+        }
+        if (Files.isDirectory(target)) {
+            throw new IllegalArgumentException("No se pueden borrar directorios desde el editor: " + normRel);
+        }
+        return Files.deleteIfExists(target);
+    }
+
     public SearchResult searchByName(Path repoRoot, String query, int requestedLimit) throws IOException {
         if (query == null || query.isBlank()) {
             throw new IllegalArgumentException("Falta el parametro de busqueda 'q'");
@@ -249,7 +270,7 @@ public final class RepoFileService {
 
             @Override
             public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
-                if (attrs.isRegularFile() && RepoPathGuard.isInsideRealRoot(realRoot, file)) {
+                if (attrs.isRegularFile() && (!Files.isSymbolicLink(file) || RepoPathGuard.isInsideRealRoot(realRoot, file))) {
                     String rel = normalizeRel(realRoot, file);
                     if (rel.toLowerCase(Locale.ROOT).contains(needle)) {
                         if (matches.size() >= limit) {
@@ -291,7 +312,7 @@ public final class RepoFileService {
             @Override
             public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
                 if (!attrs.isRegularFile() || attrs.size() > MAX_SEARCH_FILE_BYTES
-                        || !RepoPathGuard.isInsideRealRoot(realRoot, file)) {
+                        || (Files.isSymbolicLink(file) && !RepoPathGuard.isInsideRealRoot(realRoot, file))) {
                     return FileVisitResult.CONTINUE;
                 }
                 try {

@@ -1,0 +1,1244 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IdeFalso · Revisión antes del push · maqueta C (tarjeta + marca en el margen)</title>
+<link rel="icon" href="data:,">
+<style>
+:root{
+  color-scheme:light;
+  --bg:#ffffff;--panel:#f8fafc;--elev:#f1f5f9;--hover:#e2e8f0;
+  --bd:#d8e0ea;--bd2:#b8c4d4;--bd-in:#707d8f;--fg:#0f172a;--fg2:#475569;--fg3:#4f5d6e;
+  --ac:#2563eb;--ac-hover:#1d4ed8;--ac-fg:#1d4ed8;--ac-ring:#2563eb;--ac-bg:#eff6ff;
+  --ok:#166534;--ok-bg:#f0fdf4;--ok-bd:#bbf7d0;
+  --warn:#92400e;--warn-bg:#fef3c7;--warn-bd:#fde68a;--warn-dot:#b45309;
+  --err:#be123c;--err-bg:#fff1f2;--err-bd:#fecdd3;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  --mono:"Cascadia Mono",Consolas,ui-monospace,monospace;
+}
+html[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0d1117;--panel:#161b22;--elev:#1f242c;--hover:#29303b;
+  --bd:#30363d;--bd2:#48505a;--bd-in:#768390;--fg:#e6edf3;--fg2:#adbac7;--fg3:#9ba5b1;
+  --ac:#2563eb;--ac-hover:#1d4ed8;--ac-fg:#79b8ff;--ac-ring:#60a5fa;--ac-bg:rgba(59,130,246,0.16);
+  --ok:#4ade80;--ok-bg:rgba(63,185,80,0.14);--ok-bd:rgba(74,222,128,0.35);
+  --warn:#fbbf24;--warn-bg:rgba(210,153,34,0.16);--warn-bd:rgba(251,191,36,0.35);--warn-dot:#fbbf24;
+  --err:#fb7185;--err-bg:rgba(248,81,73,0.16);--err-bd:rgba(251,113,133,0.35);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:13px;line-height:20px}
+code,pre,kbd,.mono{font-family:var(--mono)}
+button,input,textarea,select{font-family:inherit;font-size:13px;color:inherit}
+::placeholder{color:var(--fg3);opacity:1}
+:where(button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--ac-ring);outline-offset:-2px}
+.ref:focus-visible{outline-offset:1px}
+button{cursor:pointer;background:transparent;border:1px solid var(--bd2);border-radius:4px;padding:0 8px;height:28px;display:inline-flex;align-items:center;justify-content:center;gap:4px;line-height:20px;white-space:nowrap}
+button:hover{background:var(--hover)}
+button:disabled{opacity:0.55;cursor:default}
+.btn-sm{height:24px;font-size:12px;padding:0 8px}
+.btn-icon{width:24px;height:24px;padding:0;font-size:13px}
+.btn-ghost{border-color:transparent;color:var(--fg2)}
+.btn-ghost:hover,.tab:hover,.pal-trigger:hover,.rail-btn:hover,.sec-tog:hover,.titem:hover,.ichip:hover,.crumb-sym:hover,button.st-warn:hover,.st-btn:hover{background:var(--hover);color:var(--fg)}
+.btn-p{background:var(--ac);color:#ffffff;border-color:var(--ac);font-weight:600}
+.btn-p:hover{background:var(--ac-hover);border-color:var(--ac-hover);color:#ffffff}
+.btn-danger{background:var(--err-bg);color:var(--err);border-color:var(--err-bd)}
+.btn-danger:hover{background:var(--err);color:#ffffff}
+.hidden{display:none!important}
+
+.shell{display:flex;flex-direction:column;height:100vh;width:100vw;overflow:hidden;position:relative}
+.topbar{height:40px;flex-shrink:0;background:var(--panel);border-bottom:1px solid var(--bd);display:flex;align-items:center;justify-content:space-between;padding:0 12px;gap:8px;min-width:0}
+.tabs{display:flex;align-items:center;gap:4px;min-width:0;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{height:28px;max-width:180px;padding:0 8px;gap:8px;border:none;border-radius:4px;color:var(--fg2);flex-shrink:0;font-size:13px}
+.tab.active{color:var(--fg);font-weight:600;box-shadow:inset 0 -2px 0 var(--ac-ring);border-radius:4px 4px 0 0}
+.tab-name,.model-lbl,.crumb-dir,.pal-l,.sec-tog span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.jdk,.kbd,.titem-ext{font-size:12px;color:var(--fg3);flex-shrink:0}
+.jdk{font-family:var(--mono)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--warn-dot);flex-shrink:0;display:inline-block}
+.top-r{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.pal-trigger{height:28px;padding:0 8px;gap:8px;border:1px solid var(--bd-in);background:var(--bg);color:var(--fg2);font-size:12px;flex-shrink:0}
+.head-sel{height:24px;max-width:150px;padding:0 4px;font-family:var(--mono);font-size:12px;color:var(--fg);background:var(--bg);border:1px solid var(--bd-in);border-radius:4px}
+.chk-lbl{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--fg2);cursor:pointer;min-height:24px}
+
+/* Disposicion tipo VS Code (izquierda | centro-con-panel-inferior | chat altura completa) */
+.main{flex:1;min-height:0;min-width:0;display:flex;position:relative;overflow:hidden;border-bottom:1px solid var(--bd)}
+.rail{width:24px;flex-shrink:0;background:var(--panel);border-right:1px solid var(--bd);display:flex;flex-direction:column;align-items:center;padding-top:4px}
+.rail-btn{width:24px;height:32px;border:none;border-radius:0;padding:0;color:var(--fg2)}
+.scrim{position:absolute;inset:0;background:rgba(15,23,42,0.28);z-index:14}
+.pane-l{width:216px;flex-shrink:0;background:var(--panel);border-right:1px solid var(--bd);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.pane-l.drawer{position:absolute;top:0;bottom:0;left:0;z-index:15;border-right:1px solid var(--bd2)}
+.center-col{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--bg);overflow:hidden}
+.pane-chat{width:340px;flex-shrink:0;background:var(--bg);border-left:1px solid var(--bd);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.pane-chat.collapsed{display:none}
+@media(min-width:1420px){
+  .pane-l{width:232px}
+  .pane-chat{width:380px}
+}
+
+/* Barra lateral izquierda */
+.sec{display:flex;flex-direction:column;border-bottom:1px solid var(--bd);flex-shrink:0}
+.sec.grow{flex:1;min-height:0}
+.sec:last-child{border-bottom:none}
+.sec-h{height:32px;display:flex;align-items:center;justify-content:space-between;padding:0 8px;gap:4px;flex-shrink:0}
+.sec-tog{flex:1;min-width:0;height:24px;justify-content:flex-start;border:none;padding:0 4px;font-size:12px;font-weight:600;color:var(--fg2)}
+.sec-b{padding:0 8px 8px;display:flex;flex-direction:column;gap:8px;min-height:0}
+.sec.grow .sec-b{flex:1;padding:0 0 8px;gap:4px}
+.search-wrap{padding:0 8px 4px}
+.in-txt{width:100%;height:28px;padding:0 8px;background:var(--bg);border:1px solid var(--bd-in);border-radius:4px;font-size:12px}
+.tree{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column}
+.titem{width:100%;height:28px;padding:0 8px;border:none;border-radius:0;justify-content:space-between;gap:6px;font-size:12px;color:var(--fg2);flex-shrink:0}
+.titem.active,.op-item.active,.pal-item.sel{background:var(--elev);color:var(--fg);font-weight:600;box-shadow:inset 2px 0 0 var(--ac-ring)}
+.titem-l{display:flex;align-items:center;gap:4px;min-width:0;overflow:hidden}
+.titem-name,.crumb-file{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.git-badge{display:inline-block;margin-left:auto;padding:0 5px;border-radius:4px;font:600 10px/15px var(--mono);background:var(--elev);color:var(--fg2);flex-shrink:0}
+.git-badge.git-M{background:var(--warn-bg);color:var(--warn)}
+.git-badge.git-A,.git-badge.git-\?{background:var(--ok-bg);color:var(--ok)}
+.git-badge.git-D{background:var(--err-bg);color:var(--err)}
+.task-row{display:flex;gap:4px;flex-wrap:wrap}
+.task-row button{flex:1;min-width:56px;height:28px;font-size:12px;background:var(--bg)}
+.task-msg{font-size:12px;color:var(--fg2);margin:0;word-break:break-word}
+.g-list{display:flex;flex-direction:column;gap:4px;font-size:12px}
+.g-row{min-height:24px;line-height:20px;color:var(--fg2);padding:0 4px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.g-row.warn{background:var(--warn-bg);color:var(--warn);border-radius:4px;padding:4px 8px}
+.g-row.warn button,.disk-bar button{background:var(--bg);color:var(--fg);border-color:var(--bd-in)}
+.g-row.warn button:hover,.disk-bar button:hover{background:var(--hover)}
+.st-ok{color:var(--ok);font-weight:600}
+
+/* Editor / Diff / Mapa central */
+.ed-pane{flex:1;min-height:0;min-width:0;display:flex;flex-direction:column;background:var(--bg);overflow:hidden;position:relative}
+.ed-head,.center-head{height:32px;flex-shrink:0;padding:0 8px;border-bottom:1px solid var(--bd);background:var(--panel);display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.ed-head{padding:0 8px 0 12px}
+.crumbs{display:flex;align-items:center;gap:4px;min-width:0;font-family:var(--mono);font-size:12px;overflow:hidden}
+.crumb-dir,.crumb-sep{color:var(--fg3)}
+.crumb-sep{flex-shrink:0}
+.crumb-file{font-weight:600;color:var(--fg);flex-shrink:0}
+.crumb-sym{height:24px;padding:0 4px;border:none;font-family:var(--mono);font-size:12px;color:var(--fg2);flex-shrink:0}
+.ed-acts{display:flex;align-items:center;gap:4px;flex-shrink:0;min-width:0}
+.disk-bar{min-height:32px;flex-shrink:0;padding:4px 12px;background:var(--warn-bg);color:var(--warn);border-bottom:1px solid var(--bd);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;flex-wrap:wrap}
+.outline-pop{position:absolute;top:32px;left:12px;z-index:12;width:280px;max-height:280px;overflow-y:auto;background:var(--bg);border:1px solid var(--bd2);border-radius:4px;padding:4px 0}
+.op-item{width:100%;height:28px;padding:0 12px;border:none;border-radius:0;justify-content:space-between;font-size:12px;color:var(--fg)}
+.op-item:hover,.pal-item:hover{background:var(--elev)}
+.code-wrap{flex:1;min-height:0;overflow:auto;padding:8px 0;font-family:var(--mono);font-size:13px;line-height:20px;background:var(--bg)}
+.cline{display:flex;min-width:max-content}
+.cline.hl{background:var(--ac-bg);box-shadow:inset 2px 0 0 var(--ac-ring)}
+.ln{width:44px;flex-shrink:0;text-align:right;padding-right:8px;color:var(--fg3);user-select:none;border-right:1px solid var(--bd)}
+.lc{padding:0 8px;white-space:pre;flex:1}
+.code-wrap.wrap .cline{min-width:0}
+.code-wrap.wrap .lc{white-space:pre-wrap;word-break:break-word}
+.tok-kw{color:var(--ac-fg)}.tok-ann{color:var(--warn)}.tok-str{color:var(--ok)}.tok-cm{color:var(--fg3)}.tok-id{cursor:text}
+.code-edit{flex:1;width:100%;min-height:0;border:none;padding:8px 12px;background:var(--bg);color:var(--fg);font-family:var(--mono);font-size:13px;line-height:20px;resize:none}
+
+.diff-wrap,.mapa-wrap{flex:1;min-height:0;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+.diff-bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:6px 12px;border-bottom:1px solid var(--bd);background:var(--panel);flex-shrink:0}
+.diff-bar-l,.diff-bar-r{display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap}
+.diff-files{display:flex;flex-wrap:wrap;gap:4px;padding:6px 12px;border-bottom:1px solid var(--bd);background:var(--bg);flex-shrink:0}
+.diff-file-chip{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:4px;border:1px solid var(--bd2);background:var(--panel);font-family:var(--mono);font-size:12px;color:var(--fg2)}
+.diff-file-chip.active{border-color:var(--ac-ring);color:var(--fg);font-weight:600;background:var(--ac-bg)}
+.diff-file-chip.delta{box-shadow:inset 2px 0 0 var(--warn-dot)}
+.diff-table-wrap{flex:1;min-height:0;overflow:auto;background:var(--bg)}
+.diff-sbs{width:100%;border-collapse:collapse;font:12px/18px var(--mono);table-layout:fixed}
+.diff-col-ln{width:36px}
+.diff-col-tx{width:auto}
+.diff-ln{width:36px;text-align:right;padding:1px 6px;color:var(--fg3);user-select:none;border-right:1px solid var(--bd)}
+.diff-tx{padding:1px 6px;white-space:pre-wrap;word-break:break-word;vertical-align:top}
+.diff-del{background:var(--err-bg)}
+.diff-add{background:var(--ok-bg)}
+.diff-empty{background:var(--panel)}
+.diff-row-hunk td{background:var(--elev);color:var(--fg2);padding:4px 8px;font-weight:600;border-top:1px solid var(--bd);border-bottom:1px solid var(--bd)}
+.btn-sm.has-delta{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd)}
+
+.mapa-in{width:160px}
+.mapa-grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:10px;overflow:auto}
+.mapa-path-wrap{flex:1;min-height:0;padding:10px;overflow:auto}
+.mapa-col{border:1px solid var(--bd);border-radius:6px;padding:8px;overflow:auto;min-width:0}
+.mapa-col h4{margin:6px 0;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg2)}
+.mapa-item{display:flex;align-items:center;gap:4px;padding:3px 0;border-bottom:1px dashed var(--bd)}
+.mapa-jump{flex:1;min-width:0;text-align:left;background:none;border:none;color:inherit;cursor:pointer;font:12px/1.35 var(--mono);padding:2px 4px;border-radius:4px;white-space:normal;word-break:break-word;height:auto;justify-content:flex-start}
+.mapa-jump:hover{background:var(--hover)}.mapa-loc{display:block;font-size:11px;color:var(--fg3)}
+.mapa-empty,.empty-box{padding:14px;color:var(--fg2);font-size:13px}
+
+/* Panel inferior (Problemas / Salida) */
+.bottom-panel{flex-shrink:0;border-top:1px solid var(--bd);background:var(--panel);display:flex;flex-direction:column;height:184px;min-height:28px;min-width:0}
+.bottom-panel.collapsed{height:28px}
+.bp-bar{height:28px;flex-shrink:0;padding:0 8px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid var(--bd);background:var(--panel);min-width:0}
+.bottom-panel.collapsed .bp-bar{border-bottom:none}
+.bp-tabs{display:flex;align-items:center;gap:4px;flex-shrink:0}
+.bp-tab{height:24px;padding:0 8px;border:none;border-radius:4px;font-size:12px;font-weight:600;color:var(--fg2);gap:6px}
+.bp-tab.active{color:var(--fg);background:var(--bg);box-shadow:inset 0 -2px 0 var(--ac-ring)}
+.bp-badge{font-family:var(--mono);font-size:11px;padding:0 5px;border-radius:4px;background:var(--elev);color:var(--fg2)}
+.bp-badge.st-err{background:var(--err-bg);color:var(--err)}
+.bp-badge.st-warn{background:var(--warn-bg);color:var(--warn)}
+.bp-badge.st-verde{background:var(--ok-bg);color:var(--ok)}
+.bp-r{display:flex;align-items:center;gap:8px;min-width:0}
+.bp-sum{font-family:var(--mono);font-size:11px;color:var(--fg2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.bp-body{flex:1;min-height:0;overflow:auto;background:var(--bg);padding:8px 12px}
+.bottom-panel.collapsed .bp-body{display:none}
+.prob-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid var(--bd)}
+.v-chip{height:24px;padding:0 8px;border-radius:4px;font-family:var(--mono);font-size:11px;font-weight:700;border:1px solid var(--bd2);display:inline-flex;align-items:center;gap:4px;background:var(--elev);color:var(--fg2)}
+.v-chip.st-verde{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-bd)}
+.v-chip.st-warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd)}
+.v-chip.st-err{background:var(--err-bg);color:var(--err);border-color:var(--err-bd)}
+.prob-msg{font-weight:600;font-size:12px}
+.prob-msg.st-verde{color:var(--ok)}
+.prob-msg.st-warn{color:var(--warn)}
+.prob-msg.st-err{color:var(--err)}
+.prob-counts,.prob-time{font-family:var(--mono);font-size:11px;color:var(--fg2)}
+.v-stale{font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn-bd)}
+.prob-list{display:flex;flex-direction:column;gap:4px}
+.prob-row{display:flex;align-items:baseline;gap:8px;font-size:12px;line-height:18px;flex-wrap:wrap}
+.v-code{font-family:var(--mono);font-size:11px;font-weight:600;padding:0 5px;border-radius:4px;background:var(--panel);border:1px solid var(--bd2);color:var(--fg);white-space:nowrap}
+.v-code.st-err{background:var(--err-bg);color:var(--err);border-color:var(--err-bd)}
+.v-code.st-warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd)}
+.v-errline{font-family:var(--mono);font-size:11px;color:var(--fg2);word-break:break-word}
+.task-log-bar{display:flex;gap:6px;margin-bottom:6px;align-items:center}
+.out-pre{margin:0;font-family:var(--mono);font-size:11px;line-height:16px;color:var(--fg2);white-space:pre-wrap;word-break:break-word}
+
+/* Chat derecho */
+.chat-head{flex-shrink:0;padding:4px 8px;border-bottom:1px solid var(--bd);background:var(--panel);display:flex;flex-direction:column;gap:4px;min-width:0}
+.chat-head-row{display:flex;align-items:center;justify-content:space-between;gap:4px;min-width:0}
+.chat-head-sels{gap:6px}
+.chat-head-sels .head-sel{flex:1 1 0;min-width:0;max-width:none}
+.chips,.head-r{display:flex;align-items:center;gap:4px;min-width:0}
+.chips{flex-wrap:wrap;flex:1}
+.head-r{flex-shrink:0}
+.chat-opts .head-sel{max-width:190px}
+.ichip{height:22px;padding:0 5px;font-family:var(--sans);font-size:11px;color:var(--fg2);background:var(--bg);border:1px solid var(--bd2);border-radius:4px;flex-shrink:0;gap:4px}
+.ichip.active{color:var(--fg);font-weight:600;box-shadow:inset 0 -2px 0 var(--ac-ring)}
+.foto-warn{flex-shrink:0;padding:6px 8px;border-bottom:1px solid var(--warn-bd);background:var(--warn-bg);color:var(--warn);display:flex;align-items:flex-start;justify-content:space-between;gap:6px;font-size:12px;line-height:17px}
+.foto-warn-tx{min-width:0;word-break:break-word;flex:1}
+.model-lbl{font-family:var(--mono);font-size:11px;color:var(--fg2);max-width:110px}
+.chat{flex:1;min-height:0;overflow-y:auto;padding:12px;display:flex;flex-direction:column;align-items:center}
+.chat-inner{width:100%;max-width:720px;display:flex;flex-direction:column;gap:12px}
+.chat-empty{font-size:13px;color:var(--fg2);padding:16px 0}
+.msg{font-size:13px;line-height:20px}
+.msg.user{background:var(--elev);border-radius:4px;padding:8px 12px}
+.msg.agent{padding:4px 0}
+.msg-role{font-size:12px;font-weight:600;color:var(--fg2);margin-bottom:4px;display:flex;align-items:center;gap:8px}
+.msg-body{margin:0;white-space:pre-wrap;word-break:break-word}
+.stream-pre{margin:4px 0 0;padding:8px;background:var(--panel);border:1px solid var(--bd);border-radius:4px;font-size:12px;line-height:18px;max-height:220px;overflow:auto;white-space:pre-wrap;word-break:break-word}
+.ref{color:var(--ac-fg);font-family:var(--mono);font-size:12px;text-decoration:underline;border:none;border-radius:0;padding:0;height:auto;display:inline;line-height:inherit;background:transparent}
+.ref:hover{background:var(--ac-bg)}
+.turn-metrics{margin-top:4px;font-family:var(--mono);font-size:11px;color:var(--fg2)}
+.hcard{margin-top:8px;border:1px solid var(--bd2);border-radius:4px;background:var(--panel);padding:8px}
+.hcard.done{padding:4px 8px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-color:var(--bd)}
+.hcard-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font-size:12px}
+.hcard-t{font-weight:600;color:var(--fg)}
+.hcard-warn{margin:0 0 8px;padding:4px 8px;border-radius:4px;background:var(--warn-bg);color:var(--warn);font-size:12px}
+.hcard-note{margin:0 0 8px;font-size:12px;color:var(--fg2)}
+.tag{font-size:11px;padding:0 6px;border-radius:4px;background:var(--elev);color:var(--fg2);border:1px solid var(--bd2);white-space:nowrap;font-family:var(--mono)}
+.tag-warn{background:var(--warn-bg);color:var(--warn);border-color:transparent;font-weight:600}
+.tag-ok{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-bd)}
+.tag-err{background:var(--err-bg);color:var(--err);border-color:var(--err-bd);font-weight:600}
+.diff-box{margin:0 0 8px;background:var(--bg);border:1px solid var(--bd);border-radius:4px;font-family:var(--mono);font-size:12px;line-height:20px;overflow-x:auto}
+.dline{display:flex;padding:0 4px;white-space:pre;min-width:max-content}
+.dline.del{background:var(--err-bg);color:var(--err)}
+.dline.add{background:var(--ok-bg);color:var(--ok)}
+.dline.ctx{color:var(--fg2)}
+.dln{width:28px;flex-shrink:0;text-align:right;padding-right:4px;color:var(--fg3);user-select:none}
+.dsg{width:12px;flex-shrink:0;user-select:none}
+.hcard-f{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.hcard-acts{display:flex;align-items:center;gap:8px}
+.sticky-h{height:32px;flex-shrink:0;padding:0 12px;border-top:1px solid var(--bd);background:var(--panel);display:flex;align-items:center;justify-content:center}
+.sticky-h-in{width:100%;max-width:720px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--fg2)}
+.chat-in{padding:4px 12px 8px;border-top:1px solid var(--bd);background:var(--panel);display:flex;justify-content:center;flex-shrink:0}
+.chat-in-col{width:100%;max-width:720px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.chat-opts{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:24px;flex-wrap:wrap}
+.chat-opts-l,.chat-opts-r{display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap}
+.chat-err{font-size:12px;color:var(--err);background:var(--err-bg);padding:2px 8px;border-radius:4px;word-break:break-word}
+.chat-in-box{width:100%;display:flex;align-items:flex-end;gap:8px;flex-shrink:0}
+.chat-ta{flex:1;min-width:0;min-height:40px;max-height:112px;padding:8px 10px;background:var(--bg);border:1px solid var(--bd-in);border-radius:4px;font-size:13px;line-height:20px;resize:none;overflow-y:auto}
+/* R5-12: la columna de botones mide siempre lo mismo (cabe «Lanzar sin test»), así la caja de la tarea no encoge con la etiqueta ni con «Cancelar»; con «Cancelar» los dos botones se reparten los 40 px. */
+.chat-in-acts{flex:0 0 108px;width:108px;height:40px;display:flex;flex-direction:column;gap:2px}
+.send-btn{flex:1 1 0;width:100%;min-height:0;height:auto;padding:0 6px;line-height:16px}
+.send-btn.btn-warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd);font-weight:600}
+.send-btn.btn-warn:hover{background:var(--warn-bg);border-color:var(--warn);color:var(--warn)}
+
+/* A1c: «Test que decide» bajo la caja de la tarea (maqueta a1-a). Su aviso va dentro de su fila: la caja no se toca (T1). */
+.test-gate{display:flex;flex-direction:column;gap:4px;padding:5px 7px;border:1px solid var(--bd);border-radius:4px;background:var(--bg);font-size:11.5px;min-width:0;flex-shrink:0}
+.test-gate.is-warn{border-color:var(--warn-bd);background:var(--warn-bg)}
+.test-gate-row{display:flex;align-items:center;gap:6px;min-width:0}
+.test-gate-lbl{font-weight:600;color:var(--fg2);flex-shrink:0}
+.test-gate-in{flex:1;min-width:0;height:22px;padding:0 6px;font-family:var(--mono);font-size:11px;background:var(--panel);border:1px solid var(--bd-in);border-radius:4px;color:var(--fg)}
+.test-gate-warn{color:var(--warn);font-size:11px;line-height:15px;word-break:break-word}
+.prob-fix{margin-left:auto;flex-shrink:0}
+.arreglo-card{margin-top:0}
+.arreglo-card.st-ok{border-color:var(--ok-bd)}
+.arreglo-card.st-err{border-color:var(--err-bd)}
+.arreglo-card.st-warn{border-color:var(--warn-bd)}
+.arreglo-card .hcard-t::first-letter{text-transform:uppercase}
+.arreglo-fallos{display:flex;flex-direction:column;gap:4px;margin:0 0 8px;max-height:160px;overflow-y:auto}
+.arreglo-fallo{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:12px;line-height:18px;min-width:0}
+.arreglo-fallo .v-errline{white-space:pre-wrap;min-width:0}
+
+/* Barra de estado */
+.status{height:24px;flex-shrink:0;background:var(--elev);padding:0 12px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;color:var(--fg2);overflow:hidden}
+.st-grp{display:flex;align-items:center;gap:10px;white-space:nowrap;min-width:0;overflow:hidden}
+button.st-warn,.st-btn{height:20px;padding:0 6px;border:1px solid transparent;border-radius:4px;font-size:11px;font-family:var(--mono);font-weight:600}
+.st-btn.st-verde{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-bd)}
+.st-btn.st-warn,button.st-warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd)}
+.st-btn.st-err{background:var(--err-bg);color:var(--err);border-color:var(--err-bd)}
+.st-btn.st-neutral{background:var(--panel);color:var(--fg2);border-color:var(--bd2)}
+
+/* Paleta Ctrl+K */
+.overlay{position:absolute;inset:0;background:rgba(15,23,42,0.36);display:flex;justify-content:center;align-items:flex-start;padding-top:64px;z-index:25}
+.palette{width:560px;max-width:92vw;background:var(--bg);border:1px solid var(--bd-in);border-radius:4px;overflow:hidden}
+.pal-in{width:100%;height:40px;padding:0 12px;border:none;border-bottom:1px solid var(--bd);background:var(--bg);font-size:13px}
+.pal-list{max-height:280px;overflow-y:auto;padding:4px 0}
+.pal-item{width:100%;height:32px;padding:0 12px;border:none;border-radius:0;justify-content:space-between;gap:12px;font-size:12px;color:var(--fg)}
+.pal-r{font-family:var(--mono);font-size:12px;color:var(--fg2);white-space:nowrap;flex-shrink:0}
+.pal-empty{padding:12px;font-size:12px;color:var(--fg2)}
+
+/* Vista Entrega (maqueta pr-b, primera pieza) */
+.act-rail{width:48px;flex-shrink:0;background:var(--elev);border-right:1px solid var(--bd);display:flex;flex-direction:column;align-items:center;padding:6px 0;gap:4px}
+.act-btn{width:44px;height:40px;padding:0;border:none;border-radius:4px;color:var(--fg2);flex-direction:column;gap:2px;font-size:10px;line-height:11px}
+.act-btn:hover{background:var(--hover);color:var(--fg)}
+.act-btn.active{background:var(--bg);color:var(--fg);font-weight:600;box-shadow:inset 2px 0 0 var(--ac-ring)}
+.act-ico{font-size:14px;line-height:14px}
+.side-wrap{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden}
+.sec-title{font-size:12px;font-weight:700;color:var(--fg2);text-transform:uppercase;letter-spacing:0.03em}
+.steps-list{display:flex;flex-direction:column;padding:6px;gap:4px;flex:1;min-height:0;overflow-y:auto}
+.step-item{width:100%;height:auto;min-height:40px;padding:6px 8px;border:1px solid transparent;border-radius:6px;justify-content:space-between;align-items:center;gap:6px;text-align:left;background:transparent}
+.step-item:hover{background:var(--hover)}
+.step-item.active{background:var(--bg);border-color:var(--bd2);box-shadow:inset 3px 0 0 var(--ac-ring);font-weight:600}
+.step-l{display:flex;flex-direction:column;min-width:0;flex:1}
+.step-name{font-size:12.5px;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.step-sub{font-size:11px;color:var(--fg2);white-space:normal;overflow-wrap:anywhere}
+.step-badge{font-family:var(--mono);font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:4px;flex-shrink:0;border:1px solid var(--bd2);background:var(--elev);color:var(--fg2)}
+.step-badge.ok{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-bd)}
+.step-badge.warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd)}
+.step-badge.err{background:var(--err-bg);color:var(--err);border-color:var(--err-bd)}
+.entrega-wrap{flex:1;min-height:0;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+.entrega-body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:12px;display:flex;flex-direction:column;gap:10px}
+.pr-card{border:1px solid var(--bd);border-radius:6px;background:var(--panel);padding:10px 12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.pr-card-h{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pr-card-t{font-size:13px;font-weight:700;color:var(--fg)}
+.chk-list{display:flex;flex-direction:column;gap:5px}
+.chk-row{display:flex;align-items:center;gap:8px;font-size:12px;line-height:18px;padding:5px 8px;border-radius:4px;background:var(--bg);border:1px solid var(--bd);min-width:0;flex-wrap:wrap}
+.chk-row.is-err{border-color:var(--err-bd);background:var(--err-bg)}
+.chk-row.is-warn{border-color:var(--warn-bd);background:var(--warn-bg)}
+.chk-st{font-family:var(--mono);font-size:10.5px;font-weight:700;padding:0 5px;border-radius:3px;flex-shrink:0;line-height:18px}
+.chk-st.ok{background:var(--ok-bg);color:var(--ok);border:1px solid var(--ok-bd)}
+.chk-st.err{background:var(--err-bg);color:var(--err);border:1px solid var(--err-bd)}
+.chk-st.warn{background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn-bd)}
+.chk-id{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--fg);flex-shrink:0}
+.chk-det{color:var(--fg2);min-width:0;word-break:break-word;flex:1 1 200px}
+.entrega-ref{white-space:nowrap;flex-shrink:0}
+.banner-box{padding:8px 10px;border-radius:6px;font-size:12px;line-height:18px;border:1px solid var(--bd);display:flex;flex-direction:column;gap:6px;background:var(--warn-bg);border-color:var(--warn-bd);color:var(--warn)}
+.pr-pre{margin:0;padding:8px;background:var(--bg);border:1px solid var(--bd);border-radius:4px;font-family:var(--mono);font-size:11.5px;line-height:16px;color:var(--fg);white-space:pre-wrap;word-break:break-word;max-height:180px;overflow-y:auto}
+
+/* Vista Entrega, segunda pieza: Enviar, PR y checks, Sonar */
+.chk-nm{font-weight:600;color:var(--fg);flex-shrink:0}
+.banner-box.info{background:var(--ac-bg);border-color:var(--ac-ring);color:var(--fg)}
+.banner-box.err{background:var(--err-bg);border-color:var(--err-bd);color:var(--err)}
+.entrega-wrap.dragging{outline:2px dashed var(--ac-ring);outline-offset:-4px}
+.env-sec{display:flex;flex-direction:column;gap:6px;padding-top:8px;border-top:1px solid var(--bd);min-width:0}
+.env-sec:focus{outline:none}
+.env-sec.env-foco{border-top-color:var(--ac-ring);box-shadow:inset 3px 0 0 var(--ac-ring);padding-left:8px}
+.env-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.env-t{font-size:12px;font-weight:700;color:var(--fg)}
+.env-dim{font-size:12px;color:var(--fg2)}
+.env-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.env-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.env-grow{flex:1 1 220px;min-width:0;width:auto}
+textarea.env-body{height:auto;padding:6px 8px;font-family:var(--mono);font-size:12px;line-height:17px;resize:vertical}
+.env-msg{font-size:12px;line-height:18px;padding:4px 8px;border-radius:4px;border:1px solid var(--bd);background:var(--bg);color:var(--fg2);min-width:0;word-break:break-word}
+.env-msg.ok{background:var(--ok-bg);border-color:var(--ok-bd);color:var(--ok)}
+.env-msg.err{background:var(--err-bg);border-color:var(--err-bd);color:var(--err)}
+.env-out summary{cursor:pointer}
+.env-mal-row{font-size:12px;line-height:18px}
+.file-list{display:flex;flex-direction:column;max-height:120px;overflow-y:auto;background:var(--bg);border:1px solid var(--bd);border-radius:4px;padding:4px 8px}
+.file-row{display:flex;align-items:center;gap:6px;font-size:12px;min-height:22px;cursor:pointer}
+.commit-list{display:flex;flex-direction:column;gap:2px;font-size:12px;background:var(--bg);border:1px solid var(--bd);border-radius:4px;padding:6px 8px;max-height:96px;overflow-y:auto;word-break:break-word}
+.commit-h{font-family:var(--mono);color:var(--ac-fg)}
+.confirm-card{border:2px solid var(--warn-dot);background:var(--panel);border-radius:6px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.chk-att{gap:6px}
+.chk-att.rojo{border-color:var(--err-bd)}
+.chk-att.pendiente,.chk-att.sin_clasificar{border-color:var(--warn-bd)}
+.chk-rest{font-size:12px;color:var(--fg2);padding:2px 4px}
+.chk-rest summary{cursor:pointer}
+.chk-rest-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;line-height:18px;padding:2px 0 0 14px}
+.chk-rest-row .mono{min-width:0;overflow-wrap:anywhere}
+.log-box{background:var(--bg);border:1px solid var(--bd);border-radius:4px;padding:6px 10px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.log-pre{margin:0;font-family:var(--mono);font-size:11.5px;line-height:16px;color:var(--fg2);white-space:pre-wrap;word-break:break-word}
+.log-hl{background:var(--err-bg);color:var(--err);font-weight:600;padding:0 3px;border-radius:2px}
+.sonar-drop{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:18px 14px;border:2px dashed var(--bd2);border-radius:6px;color:var(--fg2);font-size:13px}
+.sonar-filters{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.sonar-filters .head-sel{max-width:210px}
+.sonar-list{display:flex;flex-direction:column;gap:2px;min-width:0}
+.sg-h{width:100%;height:auto;min-height:26px;padding:3px 6px;border:1px solid transparent;border-radius:4px;justify-content:flex-start;gap:8px;text-align:left;background:transparent;font-size:12px;min-width:0}
+.sg-h:hover{background:var(--hover)}
+.sg.open>.sg-h{background:var(--elev);border-color:var(--bd)}
+.sg-caret{width:10px;flex-shrink:0;color:var(--fg2)}
+.sg-k{font-family:var(--mono);min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sg-n{font-family:var(--mono);font-weight:700;flex-shrink:0}
+.sg-bad{font-size:11px;font-weight:700;padding:0 6px;border-radius:4px;background:var(--err-bg);color:var(--err);border:1px solid var(--err-bd);flex-shrink:0}
+.sg-rows{display:flex;flex-direction:column;gap:2px;padding:4px 0 6px 18px}
+.srow{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:12px;line-height:18px;padding:2px 6px;border-radius:4px;min-width:0}
+.srow.bad{background:var(--err-bg)}
+.srow-msg{flex:1 1 240px;min-width:0;word-break:break-word}
+.srow-why{flex-basis:100%;color:var(--err);font-size:11.5px}
+.srow-ref:disabled{color:var(--fg3);text-decoration:line-through;cursor:default}
+.sev{font-family:var(--mono);font-size:10px;font-weight:700;padding:0 5px;border-radius:3px;flex-shrink:0;background:var(--elev);color:var(--fg2);border:1px solid var(--bd2)}
+.sev-blocker,.sev-critical{background:var(--err-bg);color:var(--err);border-color:var(--err-bd)}
+.sev-major{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd)}
+.sonar-rules summary{cursor:pointer;font-weight:700;font-size:13px}
+.sonar-rules .sonar-table{margin-top:8px}
+.sonar-table{width:100%;border-collapse:collapse;font-size:12px}
+.sonar-table th{text-align:left;font-size:11px;color:var(--fg2);border-bottom:1px solid var(--bd);padding:4px 6px;background:var(--panel)}
+.sonar-table td{padding:4px 6px;border-bottom:1px solid var(--bd);word-break:break-word}
+.seg{display:inline-flex;border:1px solid var(--bd2);border-radius:4px;overflow:hidden;background:var(--bg);flex-shrink:0}
+.seg-btn{height:24px;border:none;border-radius:0;padding:0 9px;font-size:12px;color:var(--fg2)}
+.seg-btn.active{background:var(--ac-bg);color:var(--ac-fg);font-weight:600}
+
+
+/* ===== PR4a: lo nuevo de la maqueta (solo tokens de arriba; nada de fuera) ===== */
+.v-chip.st-info{background:var(--ac-bg);color:var(--ac-fg);border-color:var(--ac-ring)}
+.v-chip.st-gris{background:transparent;color:var(--fg3);border-color:var(--bd2);border-style:dashed}
+.v-chip.st-off{background:var(--elev);color:var(--fg2);border-color:var(--bd2)}
+
+/* controles de la maqueta (no son de la ventana) */
+.mq-ctl{display:flex;align-items:center;gap:6px;padding:0 6px;height:30px;border:1px dashed var(--bd-in);border-radius:4px;background:var(--bg);flex-shrink:0}
+.mq-ctl>span{font-size:10px;line-height:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg3)}
+.mq-ctl .head-sel{max-width:170px}
+.mq-ctl .head-sel.mq-estado{max-width:272px}
+.mq-nota{border:1px dashed var(--bd-in);border-radius:6px;padding:8px 10px;background:var(--bg);display:flex;flex-direction:column;gap:6px;font-size:12px;line-height:18px;min-width:0}
+.mq-nota-t{font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg3);font-weight:700}
+.mq-tab{width:100%;border-collapse:collapse;font-size:11.5px;table-layout:fixed}
+.mq-tab th{text-align:left;font-size:10.5px;color:var(--fg2);border-bottom:1px solid var(--bd);padding:3px 6px;background:var(--panel)}
+.mq-tab td{padding:2px 6px;border-bottom:1px solid var(--bd);vertical-align:middle;overflow-wrap:anywhere}
+.mq-tab col.c1{width:27%}.mq-tab col.c2{width:55%}.mq-tab col.c3{width:18%}
+.mq-btn-igual{height:20px;font-size:11px;padding:0 6px;background:var(--ac);color:#fff;border-color:var(--ac);font-weight:600;pointer-events:none}
+
+/* tarjeta «Revisión» (A y C) */
+.rv-card{gap:8px}
+.rv-card.t-warn{border-color:var(--warn-bd)}
+.rv-card.t-err{border-color:var(--err-bd)}
+.rv-card.t-info{border-color:var(--ac-ring)}
+.rv-card.t-neutral{border-color:var(--bd2)}
+.rv-card.t-gris{border-style:dashed;border-color:var(--bd2);background:var(--panel)}
+.rv-card.t-gris .rv-hall,.rv-card.t-gris .rv-box{background:transparent}
+.rv-card.t-gris .rv-que,.rv-card.t-gris .rv-cita,.rv-card.t-gris .rv-meta,.rv-card.t-gris .pr-card-t{color:var(--fg3)}
+.rv-card.t-gris .v-code{background:transparent;color:var(--fg3);border-color:var(--bd2)}
+.rv-head-l{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.rv-head-r{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.rv-meta{font-family:var(--mono);font-size:11px;line-height:16px;color:var(--fg2);display:flex;flex-wrap:wrap;gap:2px 12px;min-width:0}
+.rv-meta span{white-space:nowrap}
+.rv-lead{margin:0;font-size:12px;line-height:18px;color:var(--fg2)}
+.rv-box{padding:6px 10px;border-radius:4px;border:1px solid var(--bd);background:var(--bg);font-size:12px;line-height:18px;display:flex;flex-direction:column;gap:3px;min-width:0;overflow-wrap:anywhere}
+.rv-box.neutral{background:var(--elev);border-color:var(--bd2)}
+.rv-box.warn{background:var(--warn-bg);border-color:var(--warn-bd);color:var(--warn)}
+.rv-box.err{background:var(--err-bg);border-color:var(--err-bd);color:var(--err)}
+.rv-box.info{background:var(--ac-bg);border-color:var(--ac-ring);color:var(--fg)}
+.rv-box strong{font-weight:700}
+.rv-dim{color:var(--fg2);font-size:11.5px;line-height:17px}
+.rv-box.warn .rv-dim,.rv-box.err .rv-dim{color:inherit;opacity:.9}
+.rv-bar{height:6px;border-radius:3px;background:var(--elev);border:1px solid var(--bd2);overflow:hidden;margin:3px 0}
+.rv-bar>i{display:block;height:100%;background:var(--ac-ring)}
+.rv-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rv-grp{display:flex;flex-direction:column;gap:4px;min-width:0}
+.rv-grp-h{font-size:11.5px;font-weight:700;color:var(--fg);display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding-top:2px}
+.rv-grp-h .mono{font-weight:600;overflow-wrap:anywhere}
+.rv-grp-h.aparte{padding-top:6px;border-top:1px solid var(--bd)}
+.rv-hall{border:1px solid var(--bd);border-left:3px solid var(--warn-dot);border-radius:4px;background:var(--bg);padding:3px 8px 4px;display:flex;flex-direction:column;gap:1px;min-width:0}
+.rv-hall.fuera{border-left-color:var(--bd-in);border-left-style:dashed}
+.rv-card.t-gris .rv-hall{border-left-color:var(--bd2)}
+.rv-hall-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.rv-hall-top .ref{max-width:100%;overflow-wrap:anywhere;white-space:normal;text-align:left}
+.rv-ref-off{font-family:var(--mono);font-size:12px;color:var(--fg3);text-decoration:line-through;overflow-wrap:anywhere}
+.rv-cita{font-family:var(--mono);font-size:11px;line-height:15px;color:var(--fg2);background:var(--panel);border-left:2px solid var(--bd2);padding:1px 6px;overflow-wrap:anywhere}
+.rv-que{font-size:12px;line-height:17px;min-width:0;overflow-wrap:anywhere}
+.rv-rn{font-size:12px;color:var(--fg)}
+.rv-falta{border:1px dashed var(--bd-in);border-radius:4px;padding:6px 10px;background:var(--bg);display:flex;flex-direction:column;gap:3px;font-size:12px;line-height:18px;min-width:0}
+.rv-falta-t{font-weight:700;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.rv-falta p{margin:0;overflow-wrap:anywhere}
+.rv-files{margin:2px 0 0;padding:0 0 0 16px;font-family:var(--mono);font-size:11.5px;line-height:17px;overflow-wrap:anywhere}
+.rv-sal{margin:4px 0 0}
+.rv-sal summary{cursor:pointer;font-size:12px;color:var(--ac-fg)}
+.rv-sal pre{margin:4px 0 0;padding:6px 8px;background:var(--bg);border:1px solid var(--bd);border-radius:4px;font-family:var(--mono);font-size:11px;line-height:15px;color:var(--fg2);white-space:pre-wrap;overflow-wrap:anywhere;color:var(--fg)}
+
+/* línea en el panel del push */
+.rv-pl{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:4px 8px;border-radius:4px;border:1px dashed var(--bd2);background:var(--bg);font-size:12px;line-height:18px;min-width:0}
+.rv-pl-l{font-weight:700;color:var(--fg2)}
+.rv-pl-t{min-width:0;overflow-wrap:anywhere;flex:1 1 200px}
+.rv-pl.gris{color:var(--fg3)}
+.rv-pl.gris .rv-pl-t{color:var(--fg3)}
+.rv-pl .ref{font-size:12px}
+.rv-pl-foco{outline:2px solid var(--ac-ring);outline-offset:2px}
+
+/* B: panel de abajo */
+.bottom-panel.amp{height:332px}
+.rv-bp-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid var(--bd)}
+.rv-bp-head .rv-meta{flex:1 1 240px}
+.rv-bp .prob-row{align-items:center;gap:6px}
+.rv-bp .rv-row{display:flex;flex-direction:column;gap:1px;padding:3px 0 4px;border-bottom:1px dashed var(--bd)}
+.rv-bp .rv-row.fuera .v-code{border-style:dashed}
+.rv-bp .rv-row .v-errline{padding-left:2px}
+.rv-bp .rv-sec-h{font-size:11px;font-weight:700;color:var(--fg2);text-transform:uppercase;letter-spacing:.03em;padding:6px 0 2px}
+.rv-bp .rv-box{margin-bottom:6px}
+.rv-bp.gris{color:var(--fg3)}
+.rv-bp.gris .v-code,.rv-bp.gris .rv-que,.rv-bp.gris .v-errline{color:var(--fg3)}
+.bp-badge.st-info{background:var(--ac-bg);color:var(--ac-fg)}
+.bp-badge.st-gris{background:transparent;color:var(--fg3);border:1px dashed var(--bd2)}
+
+/* C: marcas en el margen del editor */
+.cline.rv-hit{background:var(--warn-bg);box-shadow:inset 2px 0 0 var(--warn-dot)}
+.cline.rv-hit-out{background:var(--elev);box-shadow:inset 2px 0 0 var(--bd-in)}
+.cline.rv-sel{outline:1px solid var(--ac-ring);outline-offset:-1px}
+.cline.hl{background:var(--ac-bg);box-shadow:inset 2px 0 0 var(--ac-ring)}
+.cline.rv-ghost{background:var(--err-bg);color:var(--err)}
+.cline.rv-ghost .lc{text-decoration:line-through;opacity:.9}
+.cline.rv-ghost .ln{color:var(--err)}
+.cline .ln.rv-add{box-shadow:inset -3px 0 0 var(--ok)}
+.rv-mk{width:20px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:14px;line-height:20px;user-select:none;color:var(--fg3)}
+.rv-mk.hit{color:var(--warn-dot)}
+.rv-mk.out{color:var(--fg3)}
+.rv-mk.del{color:var(--err)}
+.rv-note{margin:2px 12px 6px 76px;border:1px solid var(--warn-bd);border-left:3px solid var(--warn-dot);border-radius:4px;background:var(--panel);padding:4px 8px;display:flex;flex-direction:column;gap:2px;font-family:var(--sans);font-size:12px;line-height:17px;max-width:640px;white-space:normal}
+.rv-note.out{border-color:var(--bd);border-left:3px dashed var(--bd-in)}
+.rv-note-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.rv-note .rv-cita{font-size:11px}
+.rv-edbar{min-height:32px;flex-shrink:0;padding:4px 12px;background:var(--warn-bg);color:var(--warn);border-bottom:1px solid var(--warn-bd);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;flex-wrap:wrap}
+.rv-edbar.neutral{background:var(--elev);color:var(--fg2);border-bottom-color:var(--bd)}
+.rv-edbar .ed-acts{gap:6px}
+.rv-edbar button{background:var(--bg);color:var(--fg);border-color:var(--bd-in)}
+.rv-n{display:inline-block;padding:0 5px;border-radius:4px;font:600 10px/15px var(--mono);background:var(--warn-bg);color:var(--warn);flex-shrink:0}
+.titem-r{display:flex;align-items:center;gap:4px;flex-shrink:0}
+.crumb-file-btn{font-family:var(--mono)}
+.rv-chat-note{font-size:11px;color:var(--fg3)}
+.st-bar-gap{display:inline-flex;gap:8px;align-items:center}
+
+.rv-bp .rv-que{line-height:17px}
+.rv-bp .rv-row{padding:2px 0 3px}
+.rv-bp .rv-row .prob-row{line-height:18px}
+.rv-bp .rv-sec-h{padding:4px 0 1px}
+
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="topbar">
+    <nav class="tabs" aria-label="Repositorios">
+      <button class="tab active" type="button"><span class="tab-name">billing-api</span><span class="jdk">JDK 21</span><span class="dot" title="Cambios locales"></span></button>
+      <button class="tab" type="button"><span class="tab-name">invoice-events</span><span class="jdk">JDK 21</span></button>
+    </nav>
+    <div class="top-r" id="topR"></div>
+  </header>
+
+  <div class="main">
+    <nav class="act-rail" id="actRail" aria-label="Vistas laterales"></nav>
+    <aside class="pane-l" id="paneLeft" aria-label="Explorador y entrega"></aside>
+
+    <div class="center-col">
+      <section class="ed-pane" id="edPane" aria-label="Centro"></section>
+      <section class="bottom-panel" id="bottom" aria-label="Panel inferior"></section>
+    </div>
+
+    <aside class="pane-chat" id="chatPane" aria-label="Agente">
+      <div class="chat-head">
+        <div class="chat-head-row">
+          <div class="chips"><button class="ichip active" type="button">Agente #1</button><button class="ichip" type="button">+ Nuevo</button></div>
+          <button class="btn-icon btn-ghost" type="button" aria-label="Plegar chat">×</button>
+        </div>
+        <div class="chat-head-row chat-head-sels">
+          <select class="head-sel" aria-label="Modelo"><option>claude-sonnet-4.5</option></select>
+          <select class="head-sel" aria-label="Esfuerzo"><option>medium</option></select>
+        </div>
+      </div>
+      <div class="chat"><div class="chat-inner">
+        <div class="msg user"><div class="msg-role">Tú</div><p class="msg-body">Añade reintentos al envío de facturas con un timeout.</p></div>
+        <div class="msg agent"><div class="msg-role">Agente</div><p class="msg-body">Hecho. InvoiceRetryService reintenta hasta 3 veces el envío al gateway con un timeout de 30 s. Pasa InvoiceRetryServiceTest#retriesUntilMaxAttempts.</p><div class="turn-metrics">38 s · claude-sonnet-4.5 · medium</div></div>
+        <div class="msg user"><div class="msg-role">Tú</div><p class="msg-body">Limpia también las exportaciones antiguas y haz el paso de exportación reiniciable.</p></div>
+        <div class="msg agent"><div class="msg-role">Agente</div><p class="msg-body">Hecho: InvoiceCleanupJob borra exportaciones .csv antiguas y InvoiceExportStep se puede reiniciar.</p><div class="turn-metrics">52 s · claude-sonnet-4.5 · medium</div></div>
+      </div></div>
+      <div class="chat-in"><div class="chat-in-col">
+        <div class="chat-opts"><div class="chat-opts-l"><label class="chk-lbl"><input type="checkbox"><span>Escritura</span></label></div><div class="chat-opts-r"><button class="btn-ghost btn-sm" type="button">Cerrar tarea</button><button class="btn-ghost btn-sm" type="button">Nuevo chat</button></div></div>
+        <div class="chat-in-box"><textarea class="chat-ta" rows="1" placeholder="Instrucción para el agente…" aria-label="Instrucción para el agente"></textarea><div class="chat-in-acts"><button class="send-btn" type="button">Enviar</button></div></div>
+      </div></div>
+    </aside>
+  </div>
+
+  <footer class="status">
+    <div class="st-grp" id="statusLeft"></div>
+    <div class="st-grp"><span>RAM 1,1 GB</span><span>JVM 21</span><span class="mono">Ln 1, Col 1</span></div>
+  </footer>
+</div>
+<script>window.__VARIANT__ = "c";</script>
+<script>
+(function () {
+"use strict";
+const VARIANT = window.__VARIANT__;               // "a" | "b" | "c"
+const $ = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const P = new URLSearchParams(location.search);
+
+// ------------------------------------------------------------------ datos inventados (repo Java/Spring ficticio)
+const REPO = { nombre: "billing-api", rama: "feat/retry-invoice-timeout", base: "main", head: "a41c9e7", headAhora: "e77f1a0", mergeBase: "5b02d8f", remoto: "origin" };
+const META = { modelo: "claude-opus-4.5", esfuerzo: "high", hora: "14:32", hace: "hace 3 min", llamadas: 1, dur: "6 min 40 s", gasto: "0,64 $", ficheros: 8, carpeta: ".idefalso/revision/20261209-143212/intento-1" };
+const RAIZ = "src/main/java/com/acme/billing/";
+const RAIZ_T = "src/test/java/com/acme/billing/";
+
+const REGLAS = {
+  R1: "Valor fijo en el código", R2: "Bean o arranque", R3: "Test que no puede fallar", R4: "Borrar o mover",
+  R5: "Lógica sin explicar", R6: "Error que se pierde", R7: "Transacción o Batch", R8: "Otro fallo"
+};
+
+// fichero → texto de HEAD alrededor de la línea citada. «added»: líneas añadidas en el diff.
+const FILES = {
+  ret: { path: RAIZ + "retry/InvoiceRetryService.java", from: 41, added: [43, 44, 55, 56, 57],
+    ghost: { after: 52, base: 51, text: "        if (invoice.isPaid()) return RetryResult.skipped(invoice.id());" },
+    lines: [
+      "    private static final Logger log = LoggerFactory.getLogger(\"retry\");",
+      "    private static final int MAX_ATTEMPTS = 3;",
+      "",
+      "    private static final Duration GATEWAY_TIMEOUT = Duration.ofSeconds(30);",
+      "",
+      "    private final GatewayClient gatewayClient;",
+      "",
+      "    public InvoiceRetryService(GatewayClient gatewayClient) {",
+      "        this.gatewayClient = gatewayClient;",
+      "    }",
+      "",
+      "    public RetryResult retry(Invoice invoice) {",
+      "        for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {",
+      "            try {",
+      "                return gatewayClient.send(invoice, GATEWAY_TIMEOUT);",
+      "            } catch (GatewayTimeoutException e) {",
+      "                log.warn(\"timeout sending {} (attempt {})\", invoice.id(), attempt);",
+      "            }",
+      "        }",
+      "        return RetryResult.failed(invoice.id());",
+      "    }",
+      "}"
+    ] },
+  cln: { path: RAIZ + "batch/InvoiceCleanupJob.java", from: 50, added: [59, 60],
+    lines: [
+      "    @Scheduled(cron = \"${billing.cleanup.cron}\")",
+      "    public void cleanExports() throws IOException {",
+      "        Path dir = properties.exportDir();",
+      "        if (!Files.isDirectory(dir)) {",
+      "            log.info(\"export dir {} missing, nothing to clean\", dir);",
+      "            return;",
+      "        }",
+      "        try (Stream<Path> files = Files.list(dir)) {",
+      "            files",
+      "                .filter(p -> p.toString().endsWith(\".csv\"))",
+      "                .filter(p -> !p.getFileName().toString().startsWith(\"keep-\"))",
+      "                .forEach(this::delete);",
+      "        }",
+      "    }"
+    ] },
+  tst: { path: RAIZ_T + "retry/InvoiceRetryServiceTest.java", from: 28, added: [37, 38, 39, 40, 41, 42, 43],
+    lines: [
+      "@SpringBootTest(webEnvironment = WebEnvironment.NONE)",
+      "class InvoiceRetryServiceTest {",
+      "",
+      "    @MockBean",
+      "    private GatewayClient gatewayClient;",
+      "",
+      "    @Autowired",
+      "    private InvoiceRetryService service;",
+      "",
+      "    @Test",
+      "    void retriesUntilMaxAttempts() {",
+      "        when(gatewayClient.send(any(), any())).thenThrow(new GatewayTimeoutException());",
+      "        RetryResult result = service.retry(invoice());",
+      "        verify(gatewayClient, times(3)).send(any(), any());",
+      "        assertThat(result).isNotNull();",
+      "    }",
+      "}"
+    ] },
+  exp: { path: RAIZ + "batch/InvoiceExportStep.java", from: 20, added: [27],
+    lines: [
+      "    @Bean",
+      "    public Step exportInvoices(JobRepository repository, PlatformTransactionManager tx) {",
+      "        return new StepBuilder(\"exportInvoices\", repository)",
+      "                .<Invoice, InvoiceRow>chunk(200, tx)",
+      "                .reader(reader)",
+      "                .processor(processor)",
+      "                .writer(writer)",
+      "                .allowStartIfComplete(true)",
+      "                .build();",
+      "    }"
+    ] },
+  leg: { path: RAIZ + "config/LegacyGatewayConfig.java", from: 12, added: [],
+    lines: [
+      "@Configuration",
+      "@ConditionalOnProperty(name = \"billing.gateway.legacy\", havingValue = \"true\")",
+      "public class LegacyGatewayConfig {",
+      "",
+      "    @Bean",
+      "    public GatewayClient legacyGatewayClient(LegacyProperties props) {",
+      "        return new LegacyGatewayClient(props.url());",
+      "    }",
+      "}"
+    ] }
+};
+const ORDEN_FICHEROS = ["cln", "exp", "ret", "leg", "tst"];
+
+// lo que devuelve la comprobación sin modelo: citas ya comprobadas
+const H = {
+  h1: { k: "ret", regla: "R1", lado: "nuevo", linea: 44, enCambio: true,
+    cita: "private static final Duration GATEWAY_TIMEOUT = Duration.ofSeconds(30);",
+    que: "GATEWAY_TIMEOUT pasa a 30 s fijos. Antes salía de billing.gateway.timeout y en pre estaba a 120 s." },
+  h2: { k: "cln", regla: "R4", lado: "nuevo", linea: 60, indicada: 70, corregida: true, enCambio: true,
+    cita: ".filter(p -> !p.getFileName().toString().startsWith(\"keep-\"))",
+    que: "El filtro pasa de borrar solo .tmp a borrar todos los .csv que no empiecen por keep-: en pre se borrarían los informes." },
+  h3: { k: "tst", regla: "R3", lado: "nuevo", linea: 39, enCambio: true,
+    cita: "when(gatewayClient.send(any(), any())).thenThrow(new GatewayTimeoutException());",
+    que: "El test simula el fallo del gateway con un mock: no usa el timeout nuevo y pasaría igual con el valor anterior." },
+  h4: { k: "ret", regla: "R5", lado: "antes", linea: 51, enCambio: true,
+    cita: "if (invoice.isPaid()) return RetryResult.skipped(invoice.id());",
+    que: "Se borra la salida para facturas ya pagadas: ahora también se reintenta su envío. Ningún asunto de commit lo explica." },
+  h5: { k: "exp", regla: "R7", lado: "nuevo", linea: 27, enCambio: true,
+    cita: ".allowStartIfComplete(true)",
+    que: "Con allowStartIfComplete(true), reiniciar el job vuelve a exportar las facturas ya exportadas." },
+  h6: { k: "leg", regla: "R2", lado: "nuevo", linea: 13, enCambio: false,
+    cita: "@ConditionalOnProperty(name = \"billing.gateway.legacy\", havingValue = \"true\")",
+    que: "BillingConfig ya no crea un GatewayClient por defecto. Con billing.gateway.legacy=false (como pre) no queda ninguno y InvoiceRetryService no arranca." }
+};
+Object.keys(H).forEach((id) => { H[id].id = id; H[id].fichero = FILES[H[id].k].path; });
+const EN_CAMBIO = ["h1", "h2", "h3", "h4", "h5"].map((i) => H[i]);
+const FUERA = [H.h6];
+const DIFF_FICHEROS = [
+  "src/main/java/com/acme/billing/batch/InvoiceCleanupJob.java", "src/main/java/com/acme/billing/batch/InvoiceExportStep.java",
+  "src/main/java/com/acme/billing/config/BillingConfig.java", "src/main/java/com/acme/billing/retry/InvoiceRetryService.java",
+  "src/main/resources/application-pre.yml", "src/main/resources/application.yml",
+  "src/test/java/com/acme/billing/batch/InvoiceCleanupJobTest.java", "src/test/java/com/acme/billing/retry/InvoiceRetryServiceTest.java"
+];
+
+const ESTADOS = [
+  ["sin-revision", "1 · Sin revisión"], ["no-se-puede", "2 · No se puede lanzar"], ["en-curso", "3 · En curso"],
+  ["con-hallazgos", "4 · Con hallazgos"], ["sin-hallazgos", "5 · Sin hallazgos"], ["no-vale", "6 · No vale"],
+  ["otro-estado", "7 · De otro estado"], ["parcial", "8 · Parcial"], ["falto", "9 · Al agente le faltó"],
+  ["linea-push", "10 · Línea en el panel del push"]
+];
+const MOT_NO_SE_PUEDE = {
+  "arbol-sucio": ["árbol sucio", "árbol sucio: haz commit o descarta antes de revisar; la revisión mira lo que sube el push", "Sin commit: InvoiceRetryService.java y application-pre.yml."],
+  "sin-rama": ["sin rama", "sin rama", "HEAD está suelta. El push también lo pide: crea una rama."],
+  "falta-modelo": ["falta revision.model", "falta revision.model", "Hay que ponerlo en config.properties; no hereda el modelo del chat."],
+  "nada": ["nada que revisar", "nada que revisar: la rama no tiene cambios sobre main", ""],
+  "perfil": ["perfil sin solo lectura", "el perfil de solo lectura no niega write y shell", "Se mira antes de llamar al agente: así no se lanza con permisos de más."],
+  "no-cabe": ["no cabe", "el cambio no cabe en una revisión", "Ningún fichero entra en el tope de 200 000 caracteres del diff."],
+  "ocupado": ["ocupado", "ocupado", "Hay otra revisión o una tarea de escritura en curso (HTTP 409). La primera sigue."]
+};
+const MOT_NO_VALE = {
+  citas: { chip: "NO VALE", txt: "Más de la mitad de las citas (2 de 3) no están en el código. También en el reintento.", llamadas: 2, ayuda: "Dos llamadas: la segunda llevaba el motivo de la primera.",
+    salida: "<<<REVISION\n{\"hallazgos\":[{\"regla\":\"R1\",\"fichero\":\"src/main/java/com/acme/billing/retry/InvoiceRetryService.java\",\"lado\":\"nuevo\",\"linea\":44,\"cita\":\"@Value(\\\"${billing.gateway.timeout}\\\")\",...\n  (2 de 3 citas no están en HEAD)\nREVISION>>>" },
+  tiempo: { chip: "NO VALE", txt: "tiempo agotado (15 min)", llamadas: 1, ayuda: "Se mató el árbol de procesos del agente. No se reintenta por tiempo.", salida: "(sin salida: el proceso se mató a los 900 s)" },
+  cuota: { chip: "NO VALE", txt: "cuota agotada", llamadas: 1, ayuda: "Fallo del entorno: no se reintenta.", salida: "Error: monthly quota exceeded. Try again next billing cycle." },
+  "repo-cambio": { chip: "NO VALE", txt: "el repo cambió durante la revisión", llamadas: 1, ayuda: "IdeFalso no deshace nada: el cambio sigue ahí. Ficheros:", ficheros: ["src/main/resources/application-pre.yml"], salida: "<<<REVISION\n{\"hallazgos\":[],\"falta\":\"\"}\nREVISION>>>\n(el agente tocó application-pre.yml)" },
+  parada: { chip: "PARADA", txt: "la paró el usuario", llamadas: 1, ayuda: "Sin resultado. El cerrojo de escritura quedó libre.", salida: "(cortada a los 4 min)" },
+  reinicio: { chip: "PARADA", txt: "el servidor se reinició", llamadas: 1, ayuda: "Sin resultado: la revisión estaba en curso cuando se reinició IdeFalso.", salida: "(sin salida)" }
+};
+const MOT_LABEL = {
+  "arbol-sucio": "árbol sucio", "sin-rama": "sin rama", "falta-modelo": "falta revision.model", nada: "nada que revisar", perfil: "perfil sin solo lectura", "no-cabe": "no cabe", ocupado: "ocupado",
+  citas: "citas inventadas", tiempo: "tiempo agotado", cuota: "cuota agotada", "repo-cambio": "el repo cambió", parada: "PARADA: usuario", reinicio: "PARADA: reinicio"
+};
+const FALTA_TXT = "No encontré el perfil pre de application.yml ni el contrato del gateway, así que no puedo decir si el timeout fijo rompe algo allí. Un test que arranque el contexto completo con el perfil pre me habría servido.";
+const SIN_REVISAR = ["src/main/resources/application.yml", "src/test/java/com/acme/billing/batch/InvoiceCleanupJobTest.java", "src/test/java/com/acme/billing/retry/InvoiceRetryServiceTest.java"];
+
+// ------------------------------------------------------------------ estado de la maqueta
+const OSC = (P.get("tema") || P.get("theme") || "claro");
+const S = {
+  estado: ESTADOS.some((e) => e[0] === P.get("estado")) ? P.get("estado") : "con-hallazgos",
+  motivo: P.get("motivo"),
+  tema: (OSC === "oscuro" || OSC === "dark") ? "oscuro" : "claro",
+  vista: P.get("vista"),
+  agrupar: P.get("agrupar") === "fichero" ? "fichero" : "regla",
+  linea: P.get("linea") || "con-hallazgos",
+  fichero: P.get("fichero"),
+  lineaSel: Number(P.get("l")) || null,
+  tab: P.get("tab") || (VARIANT === "b" ? "revision" : "problemas"),
+  amp: false,
+  scroll: P.get("scroll") !== "0",
+  chat: true
+};
+const ampPorDefecto = () => (P.has("amp") ? P.get("amp") === "1" : VARIANT === "b" && S.estado !== "linea-push");
+S.amp = ampPorDefecto();
+function vistaPorDefecto() { return VARIANT === "c" && S.estado === "con-hallazgos" ? "editor" : "entrega"; }
+if (S.vista !== "entrega" && S.vista !== "editor") S.vista = vistaPorDefecto();
+if (S.vista === "editor" && !S.fichero) { S.fichero = "ret"; S.lineaSel = S.lineaSel || 44; }
+
+function sync() {
+  const q = new URLSearchParams();
+  q.set("estado", S.estado);
+  if (S.motivo) q.set("motivo", S.motivo);
+  if (S.estado === "linea-push") q.set("linea", S.linea);
+  q.set("tema", S.tema);
+  q.set("vista", S.vista);
+  if (S.vista === "editor") { q.set("fichero", S.fichero); if (S.lineaSel) q.set("l", S.lineaSel); }
+  if (S.agrupar === "fichero") q.set("agrupar", "fichero");
+  try { history.replaceState(null, "", "?" + q.toString()); } catch (_) { /* file:// */ }
+}
+
+// ------------------------------------------------------------------ modelo de vista por estado (único para A, B y C)
+function motivoDe(e) {
+  const tabla = e === "no-se-puede" ? MOT_NO_SE_PUEDE : MOT_NO_VALE;
+  return tabla[S.motivo] ? S.motivo : Object.keys(tabla)[0];
+}
+
+function modelo() {
+  const e = S.estado === "linea-push" ? S.linea : S.estado;
+  const m = { e, tone: "neutral", chip: { t: "", c: "" }, chips2: [], acc: null, hall: [], fuera: [], desc: 0, total: 8, parcial: null, falta: "", marcas: false, gris: false, linea: null, badge: { t: "", c: "" } };
+  const arbol = e === "no-se-puede" && motivoDe(e) === "arbol-sucio";
+  m.arbolSucio = arbol;
+  m.sinRama = e === "no-se-puede" && motivoDe(e) === "sin-rama";
+  const cuenta = (n) => `${n} hallazgo${n === 1 ? "" : "s"}`;
+  switch (e) {
+    case "sin-revision":
+      m.chip = { t: "SIN REVISIÓN", c: "" };
+      m.acc = { act: "lanzar", t: "Revisar", cls: "btn-p" };
+      m.linea = { chip: ["SIN REVISIÓN", ""], txt: "No hay revisión de esta rama. No frena el push.", ver: "Revisar", tono: "" };
+      m.badge = { t: "–", c: "" };
+      break;
+    case "no-se-puede": {
+      const mo = MOT_NO_SE_PUEDE[motivoDe(e)];
+      m.tone = "warn"; m.chip = { t: "NO SE PUEDE LANZAR", c: "st-warn" }; m.mot = mo;
+      m.acc = { act: "lanzar", t: "Revisar", cls: "", off: true };
+      m.linea = { chip: ["NO SE PUEDE", "st-warn"], txt: `No se puede revisar: ${mo[0]}.`, ver: "Ver", tono: "warn" };
+      m.badge = { t: "–", c: "" };
+      break;
+    }
+    case "en-curso":
+      m.tone = "info"; m.chip = { t: "EN CURSO", c: "st-info" };
+      m.acc = { act: "parar", t: "Parar", cls: "btn-danger" };
+      m.linea = { chip: ["EN CURSO", "st-info"], txt: "Revisando desde hace 4 min. El push sigue disponible.", ver: "Ver", tono: "info" };
+      m.badge = { t: "…", c: "st-info" };
+      break;
+    case "con-hallazgos":
+      m.tone = "warn"; m.hall = EN_CAMBIO; m.fuera = FUERA; m.desc = 2; m.marcas = true;
+      m.chip = { t: `CON HALLAZGOS · ${EN_CAMBIO.length + FUERA.length}`, c: "st-warn" };
+      m.acc = { act: "lanzar", t: "Revisar otra vez", cls: "" };
+      m.linea = { chip: [`${EN_CAMBIO.length + FUERA.length} HALLAZGOS`, "st-warn"], txt: "Los vio un modelo (14:32, HEAD a41c9e7). Solo avisa: el push no cambia.", ver: "Ver", tono: "warn" };
+      m.badge = { t: String(EN_CAMBIO.length + FUERA.length), c: "st-warn" };
+      break;
+    case "sin-hallazgos":
+      m.chip = { t: "SIN HALLAZGOS", c: "" };
+      m.acc = { act: "lanzar", t: "Revisar otra vez", cls: "" };
+      m.linea = { chip: ["SIN HALLAZGOS", ""], txt: "Sin hallazgos en R1–R8. No es una aprobación.", ver: "Ver", tono: "" };
+      m.badge = { t: "0", c: "" };
+      break;
+    case "no-vale": {
+      const mo = MOT_NO_VALE[motivoDe(e)];
+      m.tone = "err"; m.chip = { t: mo.chip, c: "st-err" }; m.mot = mo;
+      m.acc = { act: "lanzar", t: "Revisar otra vez", cls: "" };
+      m.linea = { chip: [mo.chip, "st-err"], txt: `${mo.chip === "PARADA" ? "Revisión parada" : "La revisión no vale"}: ${mo.txt.replace(/\.$/, "")}. Sin resultado.`, ver: "Ver", tono: "err" };
+      m.badge = { t: "!", c: "st-err" };
+      break;
+    }
+    case "otro-estado":
+      m.tone = "gris"; m.gris = true; m.hall = EN_CAMBIO; m.fuera = FUERA; m.desc = 2;
+      m.chip = { t: "DE OTRO ESTADO", c: "st-gris" };
+      m.acc = { act: "lanzar", t: "Revisar otra vez", cls: "btn-p" };
+      m.linea = { chip: ["DE OTRO ESTADO", "st-gris"], txt: `Es de a41c9e7 y la rama está en e77f1a0. No cuenta.`, ver: "Ver", tono: "gris" };
+      m.badge = { t: "viejo", c: "st-gris" };
+      break;
+    case "parcial": {
+      const h = [H.h1, H.h2, H.h4, H.h5];
+      m.tone = "warn"; m.hall = h; m.desc = 0; m.marcas = true;
+      m.parcial = { rev: 5, tot: 8, sin: SIN_REVISAR };
+      m.chip = { t: `CON HALLAZGOS · ${h.length}`, c: "st-warn" };
+      m.chips2 = [{ t: "PARCIAL · 5 de 8 ficheros", c: "st-warn" }];
+      m.acc = { act: "lanzar", t: "Revisar otra vez", cls: "" };
+      m.linea = { chip: ["PARCIAL", "st-warn"], txt: `Solo 5 de 8 ficheros; ${cuenta(h.length)}. Faltan 3: no es una revisión entera.`, ver: "Ver", tono: "warn" };
+      m.badge = { t: `${h.length}·5/8`, c: "st-warn" };
+      break;
+    }
+    case "falto": {
+      const h = [H.h1, H.h5];
+      m.tone = "warn"; m.hall = h; m.falta = FALTA_TXT; m.marcas = true;
+      m.chip = { t: `CON HALLAZGOS · ${h.length}`, c: "st-warn" };
+      m.acc = { act: "lanzar", t: "Revisar otra vez", cls: "" };
+      m.linea = { chip: [`${h.length} HALLAZGOS`, "st-warn"], txt: "Y al agente le faltó contexto para revisar mejor. Solo avisa.", ver: "Ver", tono: "warn" };
+      m.badge = { t: String(h.length), c: "st-warn" };
+      break;
+    }
+    default: break;
+  }
+  return m;
+}
+
+// ------------------------------------------------------------------ trozos de HTML
+const corto = (p) => p.split("/").pop();
+function tag(txt, cls, title) { return `<span class="tag ${cls || ""}"${title ? ` title="${esc(title)}"` : ""}>${esc(txt)}</span>`; }
+
+function metaLineaF(m, extra) {
+  const x = META;
+  const partes = [
+    `<span>modelo ${esc(x.modelo)}</span>`, `<span>esfuerzo ${esc(x.esfuerzo)}</span>`,
+    `<span>${esc(x.hora)} (${esc(x.hace)})</span>`, `<span>${x.llamadas} llamada${x.llamadas > 1 ? "s" : ""}</span>`,
+    `<span>${esc(x.dur)}</span>`, `<span>gasto ${esc(x.gasto)}</span>`
+  ];
+  if (m.e === "no-vale") {
+    const mo = m.mot; partes[3] = `<span>${mo.llamadas} llamada${mo.llamadas > 1 ? "s" : ""}</span>`; partes[5] = "<span>gasto sin medir</span>";
+  }
+  return `<div class="rv-meta">${partes.join("")}${extra || ""}</div>`;
+}
+const metaHead = () => `<div class="rv-meta"><span>${esc(REPO.rama)} → ${esc(REPO.base)}</span><span>HEAD ${REPO.head}</span><span>merge-base ${REPO.mergeBase}</span></div>`;
+
+function chips(m) {
+  return `<span class="v-chip ${m.chip.c}">${esc(m.chip.t)}</span>` + m.chips2.map((c) => `<span class="v-chip ${c.c}">${esc(c.t)}</span>`).join("");
+}
+function accion(m) {
+  if (!m.acc) return "";
+  const a = m.acc;
+  return `<button class="btn-sm ${a.cls}" type="button" data-act="${a.act}"${a.off ? ` disabled title="${esc(m.mot[1])}"` : ""}>${esc(a.t)}</button>`;
+}
+
+function refHtml(h, m) {
+  const label = `${corto(h.fichero)}:${h.linea}`;
+  if (m.gris) return `<span class="rv-ref-off" title="La rama cambió: la línea puede haberse movido. Revisa otra vez.">${esc(label)}</span>`;
+  return `<button class="ref" type="button" data-act="ref" data-k="${h.k}" data-l="${h.linea}" title="${esc(h.fichero)}:${h.linea} · abre el editor en esa línea">${esc(label)}</button>`;
+}
+function tagsHall(h, fuera) {
+  let t = h.lado === "antes" ? tag("antes · borrada en la base", "", "Línea borrada: se cita de la base (merge-base), no de HEAD") : "";
+  if (h.corregida) t += tag(`línea corregida: dijo ${h.indicada}, está en la ${h.linea}`, "tag-warn", "El agente se equivocó de línea; un script la movió a donde está la cita");
+  if (fuera) t += tag("fuera del cambio", "", "El fichero no está en el diff, o ninguna línea cambiada queda a 3 líneas o menos");
+  return t;
+}
+
+// lista de la tarjeta (A y C): plana, ordenada por regla o por fichero; sin cabeceras para que quepan
+const ordenar = (lista) => lista.slice().sort((a, b) => (S.agrupar === "fichero" ? ORDEN_FICHEROS.indexOf(a.k) - ORDEN_FICHEROS.indexOf(b.k) : a.regla.localeCompare(b.regla)) || a.linea - b.linea);
+function reglaHtml(h) { return `<span class="v-code st-warn" title="${esc(h.regla)}">${h.regla}</span><strong class="rv-rn">${esc(REGLAS[h.regla])}</strong>`; }
+function hallCard(h, m, fuera) {
+  const ref = refHtml(h, m);
+  const top = S.agrupar === "fichero" ? `${ref}${reglaHtml(h)}${tagsHall(h, fuera)}` : `${reglaHtml(h)}${ref}${tagsHall(h, fuera)}`;
+  return `<div class="rv-hall${fuera ? " fuera" : ""}" data-h="${h.id}"><div class="rv-hall-top">${top}</div>` +
+    `<div class="rv-que">${esc(h.que)}</div>` +
+    `<div class="rv-cita" title="Cita literal, comprobada por un script en ${h.lado === "antes" ? "la base" : "HEAD"}">${esc(h.cita)}</div></div>`;
+}
+function herramientas(m) {
+  const seg = `<div class="seg" role="group" aria-label="Ordenar hallazgos"><button class="seg-btn ${S.agrupar === "regla" ? "active" : ""}" type="button" data-act="agrupar" data-v="regla">Por regla</button><button class="seg-btn ${S.agrupar === "fichero" ? "active" : ""}" type="button" data-act="agrupar" data-v="fichero">Por fichero</button></div>`;
+  const total = m.hall.length + m.fuera.length;
+  const t = `${total} hallazgo${total === 1 ? "" : "s"}${m.fuera.length ? ` (${m.hall.length} en el cambio, ${m.fuera.length} fuera)` : ""}`;
+  const d = m.desc ? ` · <span title="Citas que no están en el código: se quitan y se cuentan">${m.desc} descartados: su cita no está en el código</span>` : "";
+  return `<div class="rv-tools">${seg}<span class="rv-dim">${t}${d}</span></div>`;
+}
+function listaCard(m) {
+  let html = herramientas(m) + `<div class="rv-grp">${ordenar(m.hall).map((h) => hallCard(h, m, false)).join("")}</div>`;
+  if (m.fuera.length) {
+    html += `<div class="rv-grp"><div class="rv-grp-h aparte">Fuera del cambio ${tag(String(m.fuera.length), "")}<span class="rv-dim">el fichero no está en el diff o ninguna línea cambiada queda cerca</span></div>` +
+      m.fuera.map((h) => hallCard(h, m, true)).join("") + `</div>`;
+  }
+  return html;
+}
+function listaGris(m) {
+  const todos = m.hall.concat(m.fuera);
+  return `<div class="rv-tools"><span class="rv-dim">${todos.length} hallazgos de aquella revisión, solo para consultar. No se pueden abrir: las líneas pueden haberse movido.</span></div>` +
+    `<div class="rv-grp">${ordenar(todos).map((h) => hallCard(h, m, !h.enCambio)).join("")}</div>`;
+}
+
+// lista del panel de abajo (B): como las filas de Problemas
+function hallFila(h, m, fuera) {
+  return `<div class="rv-row${fuera ? " fuera" : ""}" data-h="${h.id}"><div class="prob-row">` +
+    `<span class="v-code st-warn" title="${esc(REGLAS[h.regla])}">${h.regla}</span>${refHtml(h, m)}${tagsHall(h, fuera)}<span class="rv-que">${esc(h.que)}</span></div>` +
+    `<div class="v-errline">${esc(h.cita)}</div></div>`;
+}
+function listaFilas(m) {
+  let html = ordenar(m.hall).map((h) => hallFila(h, m, false)).join("");
+  if (m.fuera.length) html += `<div class="rv-sec-h">Fuera del cambio (${m.fuera.length})</div>` + m.fuera.map((h) => hallFila(h, m, true)).join("");
+  return html;
+}
+
+function faltaHtml(m) {
+  return m.falta ? `<div class="rv-falta"><div class="rv-falta-t">Al agente le faltó ${tag("no es un hallazgo", "")}</div><p>${esc(m.falta)}</p></div>` : "";
+}
+
+// cuerpo común (tarjeta y panel); «lista» pone la lista según la variante
+function cuerpo(m, lista, sinMeta) {
+  const x = META;
+  const metaLinea = (mm) => (sinMeta ? "" : metaLineaF(mm));
+  switch (m.e) {
+    case "sin-revision":
+      return `<p class="rv-lead">Un agente en solo lectura lee lo que sube el push (${REPO.base}...HEAD) y busca fallos de la lista R1–R8. Cada hallazgo trae fichero:línea y una cita que un script comprueba. Avisa; no frena el push.</p>` +
+        `<div class="rv-meta"><span>8 ficheros · 3 commits</span><span>modelo ${x.modelo}</span><span>esfuerzo ${x.esfuerzo}</span><span>tarda minutos y gasta créditos</span></div>`;
+    case "no-se-puede":
+      return `<div class="rv-box warn"><div><strong>No se puede lanzar:</strong> ${esc(m.mot[1])}</div>${m.mot[2] ? `<div class="rv-dim">${esc(m.mot[2])}</div>` : ""}</div>` +
+        `<div class="rv-dim">El agente no se ha llamado y la última revisión guardada no cambia.</div>`;
+    case "en-curso":
+      return `<div class="rv-box info"><div><strong>Revisando ${REPO.base}...HEAD</strong> · 8 ficheros</div><div class="rv-bar" role="progressbar" aria-valuenow="4" aria-valuemin="0" aria-valuemax="15" aria-label="Minutos de 15"><i style="width:27%"></i></div>` +
+        `<div class="rv-meta"><span>modelo ${x.modelo}</span><span>esfuerzo ${x.esfuerzo}</span><span>4 min de 15 de tope</span><span>llamada 1 de 2 como máximo</span></div></div>` +
+        `<div class="rv-dim">El push sigue disponible. La revisión solo lee. Mientras corre, el agente de escritura no puede empezar.</div>`;
+    case "sin-hallazgos":
+      return `<div class="rv-box neutral"><div><strong>Sin hallazgos en R1–R8. No es una aprobación: el agente no ejecuta nada.</strong></div>` +
+        `<div class="rv-dim">Revisó 8 de 8 ficheros; 0 descartados. No mira tests en rojo, cobertura ni estilo: eso lo comprueban los scripts.</div></div>` + metaLinea(m);
+    case "no-vale": {
+      const mo = m.mot;
+      const fich = mo.ficheros ? `<ul class="rv-files">${mo.ficheros.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>` : "";
+      return `<div class="rv-box err"><div><strong>${mo.chip === "PARADA" ? "Parada" : "No vale"}: ${esc(mo.txt)}</strong></div><div class="rv-dim">${esc(mo.ayuda)}</div>${fich}<div>Ningún hallazgo. Esto no dice nada del código.</div></div>` +
+        `<details class="rv-sal"><summary>Ver la salida del agente (${mo.llamadas === 2 ? "intento 2" : "intento 1"})</summary><div class="rv-dim mono">${esc(x.carpeta.replace("intento-1", mo.llamadas === 2 ? "intento-2" : "intento-1"))}/salida.txt</div><pre>${esc(mo.salida)}</pre></details>` + metaLinea(m);
+    }
+    case "otro-estado":
+      return `<div class="rv-box neutral"><div><strong>Revisión de otro estado.</strong> Es de las ${x.hora} (hace 2 h), sobre HEAD ${REPO.head} y merge-base ${REPO.mergeBase}.</div>` +
+        `<div>La rama cambió desde la revisión (${REPO.head} → ${REPO.headAhora}). No cuenta para lo que se va a subir.</div></div>` + metaLinea(m) + lista(m);
+    case "parcial":
+      return `<div class="rv-box warn"><div><strong>Parcial: revisados ${m.parcial.rev} de ${m.parcial.tot} ficheros.</strong> Lo que sigue no dice nada de los ${m.parcial.sin.length} que faltan.</div>` +
+        `<ul class="rv-files">${m.parcial.sin.map((f) => `<li>${esc(f)}</li>`).join("")}</ul><div class="rv-dim">No cupieron en el tope de 200 000 caracteres del diff: entran ficheros enteros, por orden de ruta.</div></div>` + metaLinea(m) + lista(m);
+    default: // con-hallazgos, falto
+      return metaLinea(m) + lista(m) + faltaHtml(m);
+  }
+}
+
+// ------------------------------------------------------------------ línea en el panel del push (las tres variantes)
+function lineaPush(m) {
+  const l = m.linea;
+  const ver = VARIANT === "b" ? "Ver en el panel de abajo" : "Ver la tarjeta";
+  return `<div class="rv-pl ${m.gris ? "gris" : ""}" id="rvPushLine" data-estado="${m.e}"><span class="rv-pl-l">Revisión</span><span class="v-chip ${l.chip[1]}">${esc(l.chip[0])}</span>` +
+    `<span class="rv-pl-t">${esc(l.txt)}</span><button class="ref" type="button" data-act="ver">${m.e === "sin-revision" ? "Revisar" : ver}</button></div>`;
+}
+function notaLineas() {
+  const filas = ESTADOS.slice(0, 9).map(([id, nom]) => {
+    const prev = S.estado; const prevM = S.motivo; S.estado = id; S.motivo = null;
+    const mm = modelo(); S.estado = prev; S.motivo = prevM;
+    return `<tr><td>${esc(nom)}</td><td><span class="v-chip ${mm.linea.chip[1]}">${esc(mm.linea.chip[0])}</span> ${esc(mm.linea.txt)}</td><td><span class="btn-sm mq-btn-igual" style="display:inline-flex;align-items:center">Push a origin</span></td></tr>`;
+  }).join("");
+  return `<div class="mq-nota"><span class="mq-nota-t">Nota de la maqueta, no es de la ventana</span>` +
+    `<div>La línea de arriba cambia con la revisión. El botón no: con hallazgos, sin ellos, sin revisión o con la revisión vieja, hace lo mismo que ahora. Lo que frena el push sigue siendo lo que no usa modelo (decisión pendiente 1).</div>` +
+    `<table class="mq-tab"><colgroup><col class="c1"><col class="c2"><col class="c3"></colgroup><thead><tr><th>Estado de la revisión</th><th>Línea que sale</th><th>Botón</th></tr></thead><tbody>${filas}</tbody></table></div>`;
+}
+
+// ------------------------------------------------------------------ vista Entrega
+function checks(m) {
+  const f = (ok, nm, txt, extra) => `<div class="chk-row ${ok ? "" : extra || "is-warn"}"><span class="chk-st ${ok ? "ok" : (extra === "is-err" ? "err" : "warn")}">${ok ? "BIEN" : (extra === "is-err" ? "MAL" : "SIN MEDIR")}</span><span class="chk-nm">${esc(nm)}</span><span class="chk-det">${esc(txt)}</span></div>`;
+  return `<div class="pr-card"><div class="chk-list">` +
+    f(true, "Veredicto de la última tarea", "Pasa el test que decide: InvoiceRetryServiceTest#retriesUntilMaxAttempts") +
+    (m.arbolSucio ? f(false, "Rama y árbol", "árbol con 2 ficheros sin commit", "is-err") : f(true, "Rama y árbol", `${REPO.rama}, árbol limpio`)) +
+    f(true, "Tests", "184 de 184") + f(true, "Cobertura", "81,4 % (mínimo 80 %)") + f(true, "Tests quitados o apagados", "ninguno") +
+    f(true, "Marcadores prohibidos", "ninguno") + f(true, "Parent del pom", "spring-boot-starter-parent 3.3.5, igual que en main") +
+    f(false, "Título de la PR", "Falta el título de la PR") + `</div></div>`;
+}
+function enviar(m) {
+  const sucio = m.arbolSucio;
+  const files = sucio ? ["src/main/java/com/acme/billing/retry/InvoiceRetryService.java", "src/main/resources/application-pre.yml"] : [];
+  const commit = `<div class="env-sec"><div class="env-h"><span class="env-t">1 · Commit</span><span class="env-dim">${sucio ? "2 ficheros con cambios" : "sin cambios pendientes"}</span>${sucio ? `<button class="btn-sm" type="button">Marcar todos</button>` : ""}</div>` +
+    (sucio ? `<div class="file-list">${files.map((f) => `<label class="file-row"><input type="checkbox"><span class="mono">${esc(f)}</span></label>`).join("")}</div>` : "") +
+    `<div class="env-row"><input class="in-txt env-grow" type="text" placeholder="Mensaje del commit" aria-label="Mensaje del commit"><button class="btn-sm" type="button" disabled>Commit</button></div></div>`;
+  const commits = [["a41c9e7", "Reintento de envío de facturas con timeout"], ["c93d210", "Limpieza de exportaciones antiguas"], ["7e1b5a4", "Paso de exportación reiniciable"]];
+  const push = `<div class="env-sec" id="pushSec"><div class="env-h"><span class="env-t">2 · Push</span><span class="env-dim">3 commits que salen</span></div>` +
+    `<div class="env-dim">frente a ${REPO.remoto}/${REPO.base} (la rama aún no está en el remoto)</div>` +
+    `<div class="commit-list">${commits.map((c) => `<div><span class="commit-h">${c[0]}</span> ${esc(c[1])}</div>`).join("")}</div>` +
+    lineaPush(m) +
+    `<div class="env-row"><span class="tag">${REPO.remoto}</span><button class="btn-sm btn-p" type="button" ${m.sinRama ? "disabled" : ""}>Push a ${REPO.remoto}</button></div>` +
+    (m.sinRama ? `<div class="env-dim">sin rama: HEAD está suelta (lo pide el push, no la revisión).</div>` : "") + (S.estado === "linea-push" ? notaLineas() : "") + `</div>`;
+  const pr = `<div class="env-sec"><div class="env-h"><span class="env-t">3 · PR en borrador</span><span class="env-dim">contra ${REPO.base}</span></div>` +
+    `<div class="env-row"><input class="in-txt env-grow" type="text" aria-label="Título de la PR" value="Reintento de envío de facturas con timeout"><button class="btn-sm" type="button">Copiar título</button></div>` +
+    `<div class="env-row"><button class="btn-sm btn-p" type="button" disabled>Crear PR en borrador</button><button class="btn-sm" type="button">Copiar cuerpo</button></div>` +
+    `<div class="env-dim">Haz push primero.</div></div>`;
+  return `<div class="pr-card" id="enviarCard"><div class="pr-card-h"><span class="pr-card-t">Enviar</span><span class="env-meta">${tag(m.sinRama ? "sin rama" : REPO.rama, "")}<span class="env-dim">→ ${REPO.base}</span>${tag(REPO.head, "")}</span></div>${commit}${push}${pr}</div>`;
+}
+function tarjeta(m) {
+  const titulo = `<div class="rv-head-l"><span class="pr-card-t">Revisión</span>${chips(m)}</div><div class="rv-head-r">${accion(m)}</div>`;
+  const lista = m.gris ? listaGris : listaCard;
+  return `<div class="pr-card rv-card t-${m.tone}" id="rvCard" data-estado="${m.e}"><div class="pr-card-h">${titulo}</div>${cuerpo(m, lista)}</div>`;
+}
+function entrega(m) {
+  const chipC = m.arbolSucio ? `<span class="v-chip st-err">1 MAL</span>` : `<span class="v-chip st-warn">1 SIN MEDIR</span>`;
+  const head = `<div class="diff-bar"><div class="diff-bar-l"><span class="pr-card-t">Antes del push</span><span class="tag">${m.sinRama ? "sin rama" : REPO.rama}</span>${chipC}</div>` +
+    `<div class="diff-bar-r"><button class="btn-sm" type="button">Volver a comprobar</button><button class="btn-sm" type="button" data-act="vista" data-v="editor">Código</button></div></div>`;
+  const rev = VARIANT === "b" ? "" : tarjeta(m);
+  return `<div class="entrega-wrap">${head}<div class="entrega-body" data-step="prepush">${checks(m)}${rev}${enviar(m)}</div></div>`;
+}
+
+// ------------------------------------------------------------------ editor
+function hl(src) {
+  const re = /(\/\/.*$)|("(?:[^"\\]|\\.)*")|(@\w+)|\b(public|private|static|final|class|return|new|if|for|try|catch|void|throws|int|import|package)\b/g;
+  let out = ""; let i = 0; let mm;
+  while ((mm = re.exec(src))) {
+    out += esc(src.slice(i, mm.index));
+    const c = mm[1] ? "tok-cm" : mm[2] ? "tok-str" : mm[3] ? "tok-ann" : "tok-kw";
+    out += `<span class="${c}">${esc(mm[0])}</span>`; i = mm.index + mm[0].length;
+  }
+  return out + esc(src.slice(i));
+}
+function hallDeFichero(k) { return Object.values(H).filter((h) => h.k === k); }
+function visibles(m) { return m.hall.concat(m.fuera); }
+function nota(h, fuera) {
+  return `<div class="rv-note${fuera ? " out" : ""}"><div class="rv-note-top"><span class="v-code st-warn">${h.regla}</span><strong>${esc(REGLAS[h.regla])}</strong>${tagsHall(h, fuera)}</div>` +
+    `<div class="rv-que">${esc(h.que)}</div><div class="rv-cita">${esc(h.cita)}</div></div>`;
+}
+function editor(m) {
+  const F = FILES[S.fichero];
+  const marcas = VARIANT === "c" && m.marcas;
+  const vis = marcas ? visibles(m).filter((h) => h.k === S.fichero) : [];
+  let filas = "";
+  F.lines.forEach((t, i) => {
+    const n = F.from + i;
+    const h = vis.find((x) => x.lado === "nuevo" && x.linea === n);
+    const sel = S.lineaSel === n;
+    const out = h && !h.enCambio;
+    const cls = ["cline", h ? (out ? "rv-hit-out" : "rv-hit") : "", sel ? "hl" : ""].filter(Boolean).join(" ");
+    const mk = VARIANT === "c" ? `<span class="rv-mk ${h ? (out ? "out" : "hit") : ""}" ${h ? `title="${esc(h.regla)} · ${esc(REGLAS[h.regla])}"` : ""}>${h ? (out ? "○" : "●") : ""}</span>` : "";
+    filas += `<div class="${cls}" data-n="${n}">${mk}<span class="ln${F.added.includes(n) ? " rv-add" : ""}">${n}</span><span class="lc">${hl(t)}</span></div>`;
+    if (h) filas += nota(h, out);
+    if (VARIANT === "c" && F.ghost && F.ghost.after === n) {
+      const g = vis.find((x) => x.lado === "antes");
+      filas += `<div class="cline rv-ghost"><span class="rv-mk del">${g ? "−" : ""}</span><span class="ln">${g ? "base" : ""}</span><span class="lc">${esc(F.ghost.text)}</span></div>`;
+      if (g) filas += nota(g, false);
+    }
+  });
+  let barra = "";
+  if (VARIANT === "c") {
+    const todos = visibles(m);
+    const aqui = vis.length;
+    const idx = todos.findIndex((h) => h.k === S.fichero && h.linea === S.lineaSel);
+    barra = m.marcas
+      ? `<div class="rv-edbar"><span><strong>Revisión:</strong> ${aqui} hallazgo${aqui === 1 ? "" : "s"} en este fichero${m.parcial ? " · parcial" : ""} <span class="rv-dim" style="color:inherit">(● en el cambio · ○ fuera · − línea borrada)</span></span>` +
+        `<div class="ed-acts"><button class="btn-icon" type="button" data-act="sig" data-d="-1" title="Hallazgo anterior" aria-label="Hallazgo anterior" ${todos.length < 2 ? "disabled" : ""}>‹</button><span class="rv-dim" style="color:inherit">${idx >= 0 ? idx + 1 : "–"} de ${todos.length}</span><button class="btn-icon" type="button" data-act="sig" data-d="1" title="Hallazgo siguiente" aria-label="Hallazgo siguiente" ${todos.length < 2 ? "disabled" : ""}>›</button><button class="btn-sm" type="button" data-act="vista" data-v="entrega">Tarjeta</button></div></div>`
+      : `<div class="rv-edbar neutral"><span><strong>Sin marcas:</strong> ${m.e === "otro-estado" ? "la revisión es de otro estado y sus líneas pueden haberse movido." : "no hay una revisión con hallazgos para esta rama."}</span><div class="ed-acts"><button class="btn-sm" type="button" data-act="vista" data-v="entrega">Tarjeta</button></div></div>`;
+  }
+  const head = `<div class="ed-head"><div class="crumbs"><span class="crumb-dir">${esc(F.path.split("/").slice(0, -1).join("/"))}</span><span class="crumb-sep">/</span><span class="crumb-file">${esc(corto(F.path))}</span></div>` +
+    `<div class="ed-acts"><span class="tag">solo lectura aquí</span><button class="btn-sm" type="button" data-act="vista" data-v="entrega">Entrega</button></div></div>`;
+  return `${head}${barra}<div class="code-wrap wrap" id="codeWrap" tabindex="0" aria-label="Código fuente">${filas}</div>`;
+}
+
+// ------------------------------------------------------------------ izquierda
+function izquierda(m) {
+  const act = (id, ico, lbl, on) => `<button class="act-btn ${on ? "active" : ""}" type="button" data-act="vista" data-v="${id}" title="${lbl}"><span class="act-ico">${ico}</span><span>${lbl}</span></button>`;
+  const rail = act("editor", "📁", "Fich.", S.vista === "editor") + act("entrega", "⎇", "Entrega", S.vista === "entrega");
+  $("#actRail").innerHTML = rail;
+  if (S.vista === "entrega") {
+    const step = (n, sub, b, bc, on) => `<button class="step-item ${on ? "active" : ""}" type="button"><div class="step-l"><span class="step-name">${n}</span><span class="step-sub">${sub}</span></div><span class="step-badge ${bc}">${b}</span></button>`;
+    $("#paneLeft").innerHTML = `<div class="side-wrap"><div class="sec-h"><span class="sec-title">Entrega</span></div><div class="steps-list">` +
+      step("Antes del push", m.arbolSucio ? "7 bien · 1 mal · 0 sin medir" : "7 bien · 0 mal · 1 sin medir", m.arbolSucio ? "1 MAL" : "7/8", m.arbolSucio ? "err" : "warn", true) +
+      step("PR y checks", "Pulsa para mirar", "SIN MIRAR", "", false) + step("Sonar", "Carga el Excel de Sonar", "SIN CARGAR", "", false) + `</div></div>`;
+  } else {
+    const item = (k, nombre, badge) => {
+      const n = hallDeFichero(k).filter((h) => visibles(m).includes(h)).length;
+      const rv = VARIANT === "c" && m.marcas && n ? `<span class="rv-n" title="${n} hallazgos de la revisión">${n}</span>` : "";
+      return `<button class="titem ${S.fichero === k ? "active" : ""}" type="button" ${k ? `data-act="abrir" data-k="${k}"` : ""}><span class="titem-l"><span class="titem-name">${esc(nombre)}</span></span><span class="titem-r">${rv}${badge ? `<span class="git-badge git-M">${badge}</span>` : ""}</span></button>`;
+    };
+    $("#paneLeft").innerHTML = `<div class="side-wrap"><div class="sec-h"><span class="sec-title">Ficheros · ${REPO.nombre}</span></div><div class="tree">` +
+      item("cln", "InvoiceCleanupJob.java", "M") + item("exp", "InvoiceExportStep.java", "M") + item("", "BillingConfig.java", "M") + item("leg", "LegacyGatewayConfig.java", "") +
+      item("ret", "InvoiceRetryService.java", "M") + item("tst", "InvoiceRetryServiceTest.java", "A") + item("", "application-pre.yml", "M") + item("", "pom.xml", "") + `</div></div>`;
+  }
+}
+
+// ------------------------------------------------------------------ panel de abajo
+function abajo(m) {
+  const bp = $("#bottom");
+  bp.classList.toggle("amp", VARIANT === "b" && S.amp && S.tab === "revision");
+  const revTab = VARIANT === "b"
+    ? `<button class="bp-tab ${S.tab === "revision" ? "active" : ""}" type="button" role="tab" data-act="tab" data-v="revision" aria-selected="${S.tab === "revision"}">Revisión <span class="bp-badge ${m.badge.c}">${esc(m.badge.t)}</span></button>` : "";
+  const tabs = `<div class="bp-tabs" role="tablist"><button class="bp-tab ${S.tab === "problemas" ? "active" : ""}" type="button" role="tab" data-act="tab" data-v="problemas">Problemas <span class="bp-badge st-verde">0</span></button>` +
+    `<button class="bp-tab ${S.tab === "salida" ? "active" : ""}" type="button" role="tab" data-act="tab" data-v="salida">Salida</button>${revTab}</div>`;
+  let der = `<span class="bp-sum">184/184 tests</span>`;
+  if (VARIANT === "b" && S.tab === "revision") {
+    der = `${accion(m)}<button class="btn-icon btn-ghost" type="button" data-act="amp" title="${S.amp ? "Volver al alto de siempre (184 px)" : "Ampliar el panel"}" aria-label="Ampliar o reducir el panel">${S.amp ? "▾" : "▴"}</button>`;
+  } else der += `<button class="btn-sm" type="button">Verificar</button><button class="btn-icon btn-ghost" type="button" aria-label="Plegar panel">▾</button>`;
+  let body;
+  if (S.tab === "revision" && VARIANT === "b") {
+    const lista = m.gris ? (mm) => `<div class="rv-sec-h">Hallazgos de aquella revisión (no se pueden abrir)</div>` + mm.hall.concat(mm.fuera).map((h) => hallFila(h, mm, !h.enCambio)).join("")
+      : (mm) => `<div class="rv-tools" style="margin-bottom:4px">${herramientas(mm).replace(/^<div class="rv-tools">/, "").replace(/<\/div>$/, "")}</div>` + listaFilas(mm);
+    const conMeta = ["con-hallazgos", "sin-hallazgos", "no-vale", "otro-estado", "parcial", "falto"].includes(m.e);
+    const cab = `<div class="rv-bp-head"><span class="v-chip ${m.chip.c}">${esc(m.chip.t)}</span>${m.chips2.map((c) => `<span class="v-chip ${c.c}">${esc(c.t)}</span>`).join("")}${conMeta ? metaLineaF(m) : ""}</div>`;
+    body = `<div class="rv-bp ${m.gris ? "gris" : ""}" id="rvPanel" data-estado="${m.e}">${cab}${cuerpo(m, lista, true)}</div>`;
+  } else if (S.tab === "salida") {
+    body = `<pre class="out-pre">[INFO] BUILD SUCCESS\n[INFO] Tests run: 184, Failures: 0, Errors: 0, Skipped: 0</pre>`;
+  } else {
+    body = `<div class="prob-head"><span class="v-chip st-verde">VERDE</span><span class="prob-msg st-verde">Pasa el test que decide</span><span class="prob-counts">184/184 tests</span><span class="prob-time">14:21</span></div><div class="prob-list"><div class="prob-row"><span class="rv-dim">Sin errores.</span></div></div>`;
+  }
+  bp.innerHTML = `<div class="bp-bar">${tabs}<div class="bp-r">${der}</div></div><div class="bp-body">${body}</div>`;
+}
+
+// ------------------------------------------------------------------ resto de la ventana
+function control() {
+  const optE = ESTADOS.map(([id, nom]) => `<option value="${id}" ${id === S.estado ? "selected" : ""}>${esc(nom)}</option>`).join("");
+  let extra = "";
+  if (S.estado === "no-se-puede" || S.estado === "no-vale") {
+    const t = S.estado === "no-se-puede" ? MOT_NO_SE_PUEDE : MOT_NO_VALE;
+    const cur = motivoDe(S.estado);
+    extra = `<label class="mq-ctl"><span>motivo</span><select class="head-sel" id="selMotivo" aria-label="Motivo">${Object.keys(t).map((k) => `<option value="${k}" ${k === cur ? "selected" : ""}>${esc(MOT_LABEL[k])}</option>`).join("")}</select></label>`;
+  } else if (S.estado === "linea-push") {
+    extra = `<label class="mq-ctl"><span>línea de</span><select class="head-sel" id="selLinea" aria-label="Estado de la línea">${ESTADOS.slice(0, 9).map(([id, nom]) => `<option value="${id}" ${id === S.linea ? "selected" : ""}>${esc(nom)}</option>`).join("")}</select></label>`;
+  }
+  const vista = `<label class="mq-ctl"><span>centro</span><select class="head-sel" id="selVista" aria-label="Vista del centro"><option value="entrega" ${S.vista === "entrega" ? "selected" : ""}>Entrega</option><option value="editor" ${S.vista === "editor" ? "selected" : ""}>Editor</option></select></label>`;
+  $("#topR").innerHTML = `<label class="mq-ctl"><span>estado</span><select class="head-sel mq-estado" id="selEstado" aria-label="Estado de la maqueta">${optE}</select></label>${extra}${vista}` +
+    `<button class="btn-sm" id="themeBtn" type="button">${S.tema === "oscuro" ? "Tema claro" : "Tema oscuro"}</button>` +
+    `<button class="btn-sm" id="chatToggleBtn" type="button">Chat</button><button class="pal-trigger" type="button"><span>Ir a…</span><kbd class="kbd">Ctrl+K</kbd></button>`;
+}
+function pie(m) {
+  $("#statusLeft").innerHTML = `<span class="mono">rama: <strong>${m.sinRama ? "(sin rama)" : REPO.rama}</strong></span><button class="st-btn st-verde" type="button">Tests 184/184</button>`;
+}
+
+function render() {
+  document.documentElement.setAttribute("data-theme", S.tema === "oscuro" ? "dark" : "light");
+  const m = modelo();
+  control(); izquierda(m);
+  $("#edPane").innerHTML = S.vista === "entrega" ? entrega(m) : editor(m);
+  abajo(m); pie(m);
+  $("#chatPane").classList.toggle("collapsed", !S.chat);
+  sync();
+  despues();
+}
+function despues() {
+  if (S.vista === "entrega") {
+    const body = $(".entrega-body");
+    const objetivo = S.estado === "linea-push" ? $("#rvPushLine") : VARIANT === "b" ? $("#pushSec") : $("#rvCard");
+    if (S.scroll && body && objetivo) body.scrollTop += objetivo.getBoundingClientRect().top - body.getBoundingClientRect().top - 6;
+  } else {
+    const cw = $("#codeWrap"); const sel = $(".cline.hl", cw);
+    if (cw && sel) { const dy = sel.getBoundingClientRect().top - cw.getBoundingClientRect().top; if (dy > cw.clientHeight - 160) cw.scrollTop += dy - 60; }
+  }
+}
+
+// ------------------------------------------------------------------ eventos
+document.addEventListener("change", (ev) => {
+  const t = ev.target;
+  if (t.id === "selEstado") { S.estado = t.value; S.motivo = null; S.amp = ampPorDefecto(); S.vista = vistaPorDefecto(); if (S.vista === "editor") { S.fichero = "ret"; S.lineaSel = 44; } S.scroll = true; render(); }
+  else if (t.id === "selMotivo") { S.motivo = t.value; render(); }
+  else if (t.id === "selLinea") { S.linea = t.value; render(); }
+  else if (t.id === "selVista") { S.vista = t.value; if (S.vista === "editor" && !S.fichero) { S.fichero = "ret"; S.lineaSel = 44; } render(); }
+});
+document.addEventListener("click", (ev) => {
+  if (ev.target.closest("#themeBtn")) { S.tema = S.tema === "oscuro" ? "claro" : "oscuro"; render(); return; }
+  if (ev.target.closest("#chatToggleBtn")) { S.chat = !S.chat; render(); return; }
+  const b = ev.target.closest("[data-act]");
+  if (!b || b.disabled) return;
+  const a = b.getAttribute("data-act");
+  if (a === "ref") { S.vista = "editor"; S.fichero = b.getAttribute("data-k"); S.lineaSel = Number(b.getAttribute("data-l")); render(); }
+  else if (a === "abrir") { S.vista = "editor"; S.fichero = b.getAttribute("data-k"); S.lineaSel = null; render(); }
+  else if (a === "vista") { S.vista = b.getAttribute("data-v"); if (S.vista === "editor" && !S.fichero) { S.fichero = "ret"; S.lineaSel = null; } S.scroll = true; render(); }
+  else if (a === "agrupar") { S.agrupar = b.getAttribute("data-v"); S.scroll = false; render(); }
+  else if (a === "tab") { S.tab = b.getAttribute("data-v"); render(); }
+  else if (a === "amp") { S.amp = !S.amp; render(); }
+  else if (a === "lanzar") { S.estado = "en-curso"; S.vista = "entrega"; S.scroll = true; render(); }
+  else if (a === "parar") { S.estado = "no-vale"; S.motivo = "parada"; S.scroll = true; render(); }
+  else if (a === "ver") {
+    if (VARIANT === "b") { S.tab = "revision"; S.vista = "entrega"; render(); return; }
+    if (S.estado === "sin-revision") { S.estado = "en-curso"; S.scroll = true; render(); return; }
+    S.estado = S.estado === "linea-push" ? S.linea : S.estado; S.scroll = true; S.vista = "entrega"; render();
+  } else if (a === "sig") {
+    const m = modelo(); const todos = visibles(m);
+    let i = todos.findIndex((h) => h.k === S.fichero && h.linea === S.lineaSel);
+    i = (i + Number(b.getAttribute("data-d")) + todos.length) % todos.length;
+    S.fichero = todos[i].k; S.lineaSel = todos[i].linea; render();
+  }
+});
+
+// ------------------------------------------------------------------ comprobación de las citas de la propia maqueta (la hace el script de capturas)
+window.__mq = {
+  citasQueFallan() {
+    const mal = [];
+    Object.values(H).forEach((h) => {
+      const F = FILES[h.k];
+      const texto = h.lado === "antes" ? F.ghost.text : (F.lines[h.linea - F.from] || "");
+      if (!texto.replace(/\s+/g, "").includes(h.cita.replace(/\s+/g, ""))) mal.push(h.id);
+      if (h.cita.replace(/\s+/g, "").length < 6 || h.cita.length > 120) mal.push(h.id + " largo");
+      if (h.lado === "nuevo" && h.enCambio && !F.added.some((n) => Math.abs(n - h.linea) <= 3)) mal.push(h.id + " enCambio");
+      if (h.lado === "nuevo" && !h.enCambio && F.added.length) mal.push(h.id + " fuera");
+      if (h.que.length > 300 || h.que.length < 1) mal.push(h.id + " que");
+    });
+    return mal;
+  },
+  estados: ESTADOS.map((e) => e[0]),
+  S
+};
+
+render();
+})();
+
+</script>
+</body>
+</html>

@@ -79,6 +79,10 @@ public final class Bench {
             Pattern.compile("http://127\\.0\\.0\\.1:(\\d+)/\\?token=([0-9a-fA-F]+)");
 
     public static void main(String[] args) throws Exception {
+        if (args.length > 0 && "--p2".equals(args[0])) {
+            mainPeso(args);
+            return;
+        }
         if (args.length > 0 && "--only-size".equals(args[0])) {
             SizeAndDepsResult sizeDeps = analyzeCodebase();
             for (PkgEdge e : sizeDeps.packageEdges()) {
@@ -119,7 +123,7 @@ public final class Bench {
             ServerStartupResult srvStartup = measureServerStartup(home);
 
             System.out.println("[Bench 3/7] RSS del servidor en reposo (30s) y tras sesion con guion...");
-            ServerRssResult rssResult = measureServerRss(home, navRepo);
+            ServerRssResult rssResult = measureServerRss(home, navRepo, false);
 
             System.out.println("[Bench 4/7] Peticiones HTTP/min con ventana abierta y quieta...");
             IdleHttpResult idleHttp = measureIdleWindowRequests(home);
@@ -281,10 +285,11 @@ public final class Bench {
             long idleRssKb, long idleHwmKb, long idleHeapUsed, long idleHeapMax,
             long activeRssKb, long activeHwmKb, long activeHeapUsed, long activeHeapMax) {}
 
-    private static ServerRssResult measureServerRss(Path home, Path navRepo) throws Exception {
-        Path cwd = BENCH_ROOT.resolve("srv-rss-cwd");
+    private static ServerRssResult measureServerRss(Path home, Path navRepo, boolean aot) throws Exception {
+        Path cwd = BENCH_ROOT.resolve(aot ? "srv-rss-aot-cwd" : "srv-rss-cwd");
         Files.createDirectories(cwd);
-        Process proc = startServerDirect(home, cwd, Map.of("FAKE_AGENT_MODE", "reply"));
+        Map<String, String> env = Map.of("FAKE_AGENT_MODE", "reply");
+        Process proc = aot ? startServerAot(home, cwd, env) : startServerDirect(home, cwd, env);
         try {
             ServerInfo info = waitForServerReady(proc, 10_000L);
             String cookie = authenticateCookie(info.baseUrl(), info.token());
@@ -775,7 +780,8 @@ public final class Bench {
 
         Map<String, Integer> webAndTestLines = new LinkedHashMap<>();
         for (String p : List.of(
-                "src/ide/web/app.js", "src/ide/web/core.js", "src/ide/web/index.html", "src/ide/web/styles.css",
+                "src/ide/web/app.js", "src/ide/web/editor.js", "src/ide/web/agent.js", "src/ide/web/palette.js",
+                "src/ide/web/git.js", "src/ide/web/core.js", "src/ide/web/index.html", "src/ide/web/styles.css",
                 "ide.sh", "ide.ps1", "prueba-vdi.ps1",
                 "tests/RunTests.java", "tests/ServerHttpTests.java", "tests/NavSuite.java",
                 "tests/UnitChecks.java", "tests/FakeAgent.java", "tests/FakeTask.java", "tests/web/core.test.js")) {
@@ -984,6 +990,542 @@ public final class Bench {
         return sb.toString();
     }
 
+    // ---------------------------------------------------------------- P2: lo que pesa
+    // java tests/Bench.java --p2 [salida.md] [navegador.json]
+    // Mide lo que el README dice que pesa IdeFalso y escribe docs/revision/p2-peso-medida.md.
+    // navegador.json (opcional) lo deja un script de Node que lee el heap de JS de la pestaña por CDP.
+
+    private static final Locale ES = Locale.of("es", "ES");
+
+    private static String f(String format, Object... args) {
+        return String.format(ES, format, args);
+    }
+
+    private static void mainPeso(String[] args) throws Exception {
+        Path out = WORKSPACE.resolve(args.length > 1 ? args[1] : "docs/revision/p2-peso-medida.md");
+        Path navegador = args.length > 2 ? Path.of(args[2]).toAbsolutePath() : null;
+        deleteTree(BENCH_ROOT);
+        Files.createDirectories(BENCH_ROOT);
+        try {
+            String commit = runSimple(WORKSPACE, "git", "rev-parse", "HEAD").trim();
+            String branch = runSimple(WORKSPACE, "git", "rev-parse", "--abbrev-ref", "HEAD").trim();
+            String fecha = java.time.LocalDate.now().toString();
+            String maquina = describeMachine();
+
+            System.out.println("[Peso 1/7] Dependencias...");
+            String deps = medirDependencias();
+
+            System.out.println("[Peso 2/7] Primer arranque, jar y cachés AOT...");
+            Path vacio = BENCH_ROOT.resolve("home-vacio");
+            Files.createDirectories(vacio);
+            List<Long> primero = new ArrayList<>();
+            for (int i = 0; i < 3; i++) {
+                deleteTree(WORKSPACE.resolve("build"));
+                long t0 = System.nanoTime();
+                runIdeSh(vacio, BENCH_ROOT, "repo", "list");
+                primero.add((System.nanoTime() - t0) / 1_000_000L);
+            }
+            Path build = WORKSPACE.resolve("build");
+            long jar = Files.size(build.resolve("idefalso.jar"));
+            long aotCli = Files.size(build.resolve("ide-cli.aot"));
+            long aotSrv = Files.size(build.resolve("ide-serve.aot"));
+            String xmx = leerXmx();
+
+            Path testClasses = BENCH_ROOT.resolve("test-classes");
+            compileHelpers(testClasses);
+            Path home = BENCH_ROOT.resolve("home");
+            Path demoRepo = BENCH_ROOT.resolve("demo-repo");
+            Path navRepo = BENCH_ROOT.resolve("nav-repo");
+            copyTree(WORKSPACE.resolve("tests/fixtures/demo-repo"), demoRepo);
+            copyTree(WORKSPACE.resolve("tests/fixtures/nav-repo"), navRepo);
+            initGitRepo(demoRepo);
+            initGitRepo(navRepo);
+            setupBenchHome(home, testClasses);
+            runIdeSh(home, BENCH_ROOT, "repo", "add", "demo", demoRepo.toString());
+            runIdeSh(home, BENCH_ROOT, "repo", "add", "nav", navRepo.toString());
+            configureDemoTasks(home, testClasses);
+
+            System.out.println("[Peso 3/7] Arranque de la orden y del servidor...");
+            Path jarPath = build.resolve("idefalso.jar");
+            List<Long> cliAot = repetir(15, () -> directCliMs(vacio, true));
+            List<Long> cliClases = repetir(15, () -> directCliMs(vacio, false));
+            List<Long> srvAot = repetir(5, () -> serverStartMs(home, true));
+            List<Long> srvClases = repetir(5, () -> serverStartMs(home, false));
+
+            System.out.println("[Peso 4/7] RSS del servidor con AOT (3 pasadas de 30 s en reposo y la sesión con guion)...");
+            List<ServerRssResult> pasadasAot = new ArrayList<>();
+            for (int i = 0; i < 3; i++) {
+                pasadasAot.add(measureServerRss(home, navRepo, true));
+            }
+            System.out.println("[Peso 4/7] RSS del servidor sin AOT (3 pasadas)...");
+            List<ServerRssResult> pasadasClases = new ArrayList<>();
+            for (int i = 0; i < 3; i++) {
+                pasadasClases.add(measureServerRss(home, navRepo, false));
+            }
+
+            System.out.println("[Peso 5/7] Órdenes sin ventana...");
+            List<String[]> sinVentana = medirSinVentana(home, testClasses);
+
+            System.out.println("[Peso 6/7] Navegación en 3.000 clases...");
+            String nav = medirNavegacion3000();
+
+            System.out.println("[Peso 7/7] Escribiendo " + WORKSPACE.relativize(out));
+            StringBuilder sb = new StringBuilder();
+            sb.append("# P2 — Lo que pesa IdeFalso (medido)\n\n");
+            sb.append("- **Fecha:** ").append(fecha).append("\n");
+            sb.append("- **Commit del código medido:** `").append(commit.substring(0, 7)).append("` (`").append(commit)
+                    .append("`; el `src/` es el de ese commit y `tests/Bench.java` es el de la rama `").append(branch).append("`, que añade el modo `--p2`)\n");
+            sb.append("- **Máquina:** ").append(maquina).append("\n");
+            sb.append("- **Cómo se midió:** `java tests/Bench.java --p2` (modo `--p2` de `tests/Bench.java`), dentro de una jaula con tope de memoria y de procesos, ")
+                    .append("con una JVM pesada cada vez. Cada cifra con varias repeticiones es la mediana; el resto lleva su recuento. ")
+                    .append("Lo que no se midió figura como «sin medir».\n\n");
+
+            sb.append("## 1. Dependencias\n\n");
+            sb.append(deps).append("\n");
+
+            sb.append("## 2. Jar y cachés AOT\n\n");
+            sb.append("| Fichero | Tamaño |\n|---|---:|\n");
+            sb.append(f("| `build/idefalso.jar` | %d B (%.2f MB) |\n", jar, jar / 1048576.0));
+            sb.append(f("| `build/ide-cli.aot` | %d B (%.2f MB) |\n", aotCli, aotCli / 1048576.0));
+            sb.append(f("| `build/ide-serve.aot` | %d B (%.2f MB) |\n\n", aotSrv, aotSrv / 1048576.0));
+            sb.append("Se miden en disco tras `rm -rf build && ./ide.sh repo list`, que compila, empaqueta el jar y entrena las dos cachés. ")
+                    .append(f("Ese primer arranque tardó %s ms (3 pasadas; mediana %d ms) y ocurre una sola vez por cambio de fuentes o de JDK.\n\n",
+                            joinMs(primero), median(primero)));
+
+            sb.append("## 3. Memoria que se le da a la JVM\n\n");
+            sb.append(xmx).append("\n");
+            sb.append("Es configuración del lanzador, no una medida.\n\n");
+
+            sb.append("## 4. Arranque\n\n");
+            sb.append("| Qué | Mediana | Pasadas |\n|---|---:|---|\n");
+            sb.append(f("| Servidor, `./ide.sh serve` con caché AOT | %d ms | %d: %s |\n", median(srvAot), srvAot.size(), joinMs(srvAot)));
+            sb.append(f("| Servidor, `-cp build/classes` sin AOT | %d ms | %d: %s |\n", median(srvClases), srvClases.size(), joinMs(srvClases)));
+            sb.append(f("| Orden directa, `idefalso.jar` + `ide-cli.aot`, `repo list` con la carpeta de datos vacía | %d ms | %d: %s |\n", median(cliAot), cliAot.size(), joinMs(cliAot)));
+            sb.append(f("| Orden directa, `-cp build/classes` sin AOT, igual | %d ms | %d: %s |\n\n", median(cliClases), cliClases.size(), joinMs(cliClases)));
+            sb.append("«Servidor» es el tiempo hasta que imprime la línea con la dirección. «Orden directa» es el tiempo de pared del proceso `java`, sin el envoltorio `ide.sh`.\n\n");
+
+            sb.append("## 5. RSS del servidor\n\n");
+            sb.append("| Qué | En reposo a 30 s (mediana) | Tras la sesión con guion (mediana) | Las 3 pasadas (reposo / sesión) |\n|---|---:|---:|---|\n");
+            sb.append(filaRss("Con caché AOT (`./ide.sh serve`)", pasadasAot));
+            sb.append(filaRss("Sin AOT (`-cp build/classes`)", pasadasClases));
+            sb.append("\n");
+            sb.append(f("Pico del proceso (`VmHWM`) tras la sesión, mediana: %.2f MB con AOT y %.2f MB sin AOT. ",
+                    medianaKb(pasadasAot, ServerRssResult::activeHwmKb) / 1024.0, medianaKb(pasadasClases, ServerRssResult::activeHwmKb) / 1024.0));
+            sb.append(f("Heap Java usado tras la sesión, mediana: %.1f MB con AOT y %.1f MB sin AOT, con un tope de %.0f MB.\n\n",
+                    medianaKb(pasadasAot, ServerRssResult::activeHeapUsed) / 1048576.0, medianaKb(pasadasClases, ServerRssResult::activeHeapUsed) / 1048576.0,
+                    pasadasAot.get(0).activeHeapMax / 1048576.0));
+            sb.append("La sesión con guion es la de siempre: 5 ficheros leídos con su esquema, 3 consultas al agente falso, 2 tareas y 5 búsquedas en la paleta. ")
+                    .append("`RSS` es la memoria residente que lee el sistema en `/proc/<pid>/status`. ")
+                    .append("Cada pasada arranca un servidor nuevo; el RSS en reposo cambia unos megas de una a otra.\n\n");
+
+            sb.append("## 6. Órdenes sin ventana\n\n");
+            sb.append("| Orden | Tiempo (mediana) | RSS pico (mediana) | Mínimo y máximo |\n|---|---:|---:|---|\n");
+            for (String[] r : sinVentana) {
+                sb.append("| ").append(r[0]).append(" | ").append(r[1]).append(" | ").append(r[2]).append(" | ").append(r[3]).append(" |\n");
+            }
+            sb.append("\nSiete pasadas por orden con `./ide.sh` (incluye el envoltorio de shell). El RSS pico es el mayor `VmHWM` que se lee del proceso `java` mientras corre (lectura cada milisegundo); ")
+                    .append("no cuenta los subprocesos (el test falso de `ide verificar`). `ide verificar` corre el test de un repo con un test falso, no Maven.\n\n");
+
+            sb.append("## 7. Navegación\n\n");
+            sb.append(nav).append("\n");
+
+            sb.append("## 8. La pestaña del navegador\n\n");
+            if (navegador != null && Files.isRegularFile(navegador)) {
+                String j = Files.readString(navegador, StandardCharsets.UTF_8);
+                sb.append(f("| Qué | Valor |\n|---|---:|\n| Heap de JS usado tras la sesión con guion | %.1f MB |\n| Heap de JS reservado | %.1f MB |\n| Nodos del DOM | %d |\n| Escuchadores de eventos | %d |\n\n",
+                        jsonDouble(j, "JSHeapUsedSize") / 1048576.0, jsonDouble(j, "JSHeapTotalSize") / 1048576.0,
+                        (long) jsonDouble(j, "Nodes"), (long) jsonDouble(j, "JSEventListeners")));
+                sb.append("Medido por el protocolo de Chrome (`Performance.getMetrics`) con Chrome sin cabeza, tras la sesión con guion: abrir la ventana, abrir 5 ficheros, ")
+                        .append("lanzar 3 consultas al agente falso, 2 ejecuciones de la tarea de test y 5 búsquedas en la paleta. El script de Node que lo hace no forma parte del repositorio (usa `playwright-core`, que no es una dependencia del proyecto).\n\n");
+            } else {
+                sb.append("Sin medir en esta pasada.\n\n");
+            }
+
+            sb.append("## 9. En Windows con poca RAM\n\nSin medir: todas las cifras de este informe son de Linux.\n");
+            Files.writeString(out, sb.toString(), StandardCharsets.UTF_8);
+            System.out.println("Escrito " + out);
+        } finally {
+            deleteTree(BENCH_ROOT);
+        }
+    }
+
+    private static long medianaKb(List<ServerRssResult> l, java.util.function.ToLongFunction<ServerRssResult> campo) {
+        return median(l.stream().map(campo::applyAsLong).toList());
+    }
+
+    private static String filaRss(String nombre, List<ServerRssResult> l) {
+        StringBuilder pasadas = new StringBuilder();
+        for (ServerRssResult r : l) {
+            pasadas.append(pasadas.length() == 0 ? "" : "; ").append(f("%.1f / %.1f", r.idleRssKb / 1024.0, r.activeRssKb / 1024.0));
+        }
+        return f("| %s | %.2f MB | %.2f MB | %s MB |\n", nombre,
+                medianaKb(l, ServerRssResult::idleRssKb) / 1024.0, medianaKb(l, ServerRssResult::activeRssKb) / 1024.0, pasadas);
+    }
+
+    private static double jsonDouble(String json, String name) {
+        Matcher m = Pattern.compile("\"" + Pattern.quote(name) + "\"\\s*:\\s*(-?[0-9.]+)").matcher(json);
+        if (!m.find()) {
+            throw new IllegalStateException("Falta " + name + " en el JSON del navegador");
+        }
+        return Double.parseDouble(m.group(1));
+    }
+
+    private interface LongSupplierEx {
+        long get() throws Exception;
+    }
+
+    private static List<Long> repetir(int n, LongSupplierEx s) throws Exception {
+        s.get();   // calentamiento: no cuenta
+        List<Long> out = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            out.add(s.get());
+        }
+        return out;
+    }
+
+    private static String describeMachine() throws IOException {
+        long memKb = 0;
+        for (String l : Files.readAllLines(Path.of("/proc/meminfo"), StandardCharsets.UTF_8)) {
+            if (l.startsWith("MemTotal:")) {
+                memKb = Long.parseLong(l.replaceAll("[^0-9]", ""));
+                break;
+            }
+        }
+        return System.getProperty("os.name") + " " + System.getProperty("os.version") + " (" + System.getProperty("os.arch") + "), "
+                + "JDK " + System.getProperty("java.runtime.version") + ", "
+                + Runtime.getRuntime().availableProcessors() + " CPUs, " + f("%.1f", memKb / 1048576.0) + " GB de RAM";
+    }
+
+    private static String medirDependencias() throws Exception {
+        Pattern imp = Pattern.compile("^import\\s+(?:static\\s+)?([\\w.]+)\\s*;", Pattern.MULTILINE);
+        Map<String, Integer> porPrefijo = new TreeMap<>();
+        Set<String> deOtroPaquete = new TreeSet<>();
+        int ficheros = 0;
+        int imports = 0;
+        try (Stream<Path> walk = Files.walk(WORKSPACE.resolve("src"))) {
+            for (Path p : walk.filter(x -> x.toString().endsWith(".java")).toList()) {
+                ficheros++;
+                Matcher m = imp.matcher(Files.readString(p, StandardCharsets.UTF_8));
+                while (m.find()) {
+                    imports++;
+                    String name = m.group(1);
+                    String prefijo = name.startsWith("java.") ? "java." : name.startsWith("javax.") ? "javax."
+                            : name.startsWith("jdk.") ? "jdk." : name.startsWith("com.sun.") ? "com.sun."
+                            : name.startsWith("ide.") ? "ide. (propio)" : "otro";
+                    porPrefijo.merge(prefijo, 1, Integer::sum);
+                    if (prefijo.equals("otro")) {
+                        deOtroPaquete.add(name);
+                    }
+                }
+            }
+        }
+        // Los paquetes que no empiezan por java., javax., jdk. ni com.sun. se resuelven contra el JDK en ejecución:
+        // org.w3c.dom y org.xml.sax son del módulo java.xml. Lo que el JDK no tenga es ajeno.
+        Map<String, String> delJdk = new TreeMap<>();
+        Set<String> ajenos = new TreeSet<>();
+        for (String name : deOtroPaquete) {
+            String modulo = null;
+            for (String candidato = name; candidato.contains(".") && modulo == null; candidato = candidato.substring(0, candidato.lastIndexOf('.'))) {
+                try {
+                    Class<?> c = Class.forName(candidato, false, ClassLoader.getPlatformClassLoader());
+                    modulo = c.getModule().getName();
+                } catch (ClassNotFoundException | LinkageError e) {
+                    // se prueba con el nombre sin su último tramo (una clase anidada)
+                }
+            }
+            if (modulo != null && (modulo.startsWith("java.") || modulo.startsWith("jdk."))) {
+                delJdk.put(name, modulo);
+            } else {
+                ajenos.add(name);
+            }
+        }
+        List<String> rastreados = Arrays.asList(runSimple(WORKSPACE, "git", "ls-files").split("\\R"));
+        List<String> jars = rastreados.stream().filter(x -> x.endsWith(".jar")).toList();
+        List<String> manifiestos = rastreados.stream()
+                .filter(x -> !x.contains("/") && (x.equals("pom.xml") || x.startsWith("build.gradle") || x.equals("package.json")))
+                .toList();
+        int externos = 0;
+        Pattern ext = Pattern.compile("(?:src|href)\\s*=\\s*[\"']https?://|url\\(\\s*[\"']?https?://|@import\\s+[\"']?https?://|from\\s+[\"']https?://");
+        try (Stream<Path> walk = Files.walk(WORKSPACE.resolve("src/ide/web"))) {
+            for (Path p : walk.filter(Files::isRegularFile).toList()) {
+                Matcher m = ext.matcher(Files.readString(p, StandardCharsets.UTF_8));
+                while (m.find()) {
+                    externos++;
+                }
+            }
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("Se cuentan los `import` de los ").append(ficheros).append(" ficheros `.java` de `src/`, los ficheros rastreados por git y las referencias a recursos externos de la ventana.\n\n");
+        sb.append("| Qué | Resultado |\n|---|---:|\n");
+        sb.append("| Jar rastreado en git | ").append(jars.size()).append(" |\n");
+        sb.append("| `pom.xml`, `build.gradle*` o `package.json` en la raíz | ").append(manifiestos.size()).append(" |\n");
+        sb.append("| Imports de fuera del JDK (ni `java.`, `javax.`, `jdk.`, `com.sun.`, ni un paquete del JDK, ni el propio `ide.`) | ").append(ajenos.size()).append(" |\n");
+        sb.append("| Recursos de la ventana cargados de fuera (`src=`, `href=`, `url()`, `import` con `http`) | ").append(externos).append(" |\n\n");
+        sb.append("Imports por origen (").append(imports).append(" en total): ");
+        List<String> partes = new ArrayList<>();
+        for (Map.Entry<String, Integer> e : porPrefijo.entrySet()) {
+            partes.add("`" + e.getKey() + "` " + e.getValue());
+        }
+        sb.append(String.join(", ", partes)).append(".\n");
+        if (!delJdk.isEmpty()) {
+            Map<String, List<String>> porModulo = new TreeMap<>();
+            for (Map.Entry<String, String> e : delJdk.entrySet()) {
+                porModulo.computeIfAbsent(e.getValue(), k -> new ArrayList<>()).add(e.getKey());
+            }
+            sb.append("\nLos de origen «otro» son paquetes del propio JDK, resueltos contra el JDK en ejecución: ");
+            List<String> mods = new ArrayList<>();
+            for (Map.Entry<String, List<String>> e : porModulo.entrySet()) {
+                mods.add("módulo `" + e.getKey() + "` (" + e.getValue().size() + " imports: `" + String.join("`, `", e.getValue()) + "`)");
+            }
+            sb.append(String.join("; ", mods)).append(".\n");
+        }
+        if (!ajenos.isEmpty()) {
+            sb.append("\nImports ajenos: ").append(ajenos).append("\n");
+        }
+        return sb.toString();
+    }
+
+    private static String leerXmx() throws IOException {
+        List<String> l = Files.readAllLines(WORKSPACE.resolve("ide.sh"), StandardCharsets.UTF_8);
+        int servidor = 0;
+        int orden = 0;
+        String vServidor = "";
+        String vOrden = "";
+        Pattern xmx = Pattern.compile("-Xmx(\\d+m)");
+        for (int i = 0; i < l.size(); i++) {
+            String line = l.get(i);
+            if (!line.trim().startsWith("exec ")) {
+                continue;
+            }
+            Matcher m = xmx.matcher(line);
+            if (!m.find()) {
+                continue;
+            }
+            if (line.contains("TieredStopAtLevel")) {
+                servidor = servidor == 0 ? i + 1 : servidor;
+                vServidor = m.group(1);
+            } else {
+                orden = orden == 0 ? i + 1 : orden;
+                vOrden = m.group(1);
+            }
+        }
+        return "| Qué | Valor | Dónde |\n|---|---|---|\n"
+                + "| Servidor (`serve`) | `-Xmx" + vServidor + "`, `-XX:+UseSerialGC`, `-XX:TieredStopAtLevel=1`, `-XX:ReservedCodeCacheSize=16m` | `ide.sh:" + servidor + "` |\n"
+                + "| Orden (cualquier otra) | `-Xmx" + vOrden + "`, `-XX:+UseSerialGC` | `ide.sh:" + orden + "` |\n";
+    }
+
+    private static long directCliMs(Path home, boolean aot) throws Exception {
+        List<String> cmd = new ArrayList<>();
+        cmd.add(JAVA_EXE);
+        cmd.add("-XX:+UseSerialGC");
+        cmd.add("-Xmx96m");
+        cmd.add("-Xlog:disable");
+        cmd.add("-Xlog:all=warning:stderr");
+        if (aot) {
+            cmd.add("-XX:AOTCache=" + WORKSPACE.resolve("build/ide-cli.aot"));
+        }
+        cmd.add("-cp");
+        cmd.add((aot ? WORKSPACE.resolve("build/idefalso.jar") : BUILD_CLASSES).toString());
+        cmd.addAll(List.of("ide.Ide", "repo", "list"));
+        long t0 = System.nanoTime();
+        runWithHome(home, BENCH_ROOT, cmd);
+        return (System.nanoTime() - t0) / 1_000_000L;
+    }
+
+    private static long serverStartMs(Path home, boolean aot) throws Exception {
+        Path cwd = BENCH_ROOT.resolve("srv-start-cwd");
+        Files.createDirectories(cwd);
+        long t0 = System.nanoTime();
+        Process p = aot ? startServerAot(home, cwd, Map.of()) : startServerDirect(home, cwd, Map.of());
+        try {
+            waitForServerReady(p, 10_000L);
+            return (System.nanoTime() - t0) / 1_000_000L;
+        } finally {
+            killTree(p);
+        }
+    }
+
+    private record Muestra(long ms, long picoKb) {}
+
+    private static Muestra muestrear(Path home, Path cwd, Map<String, String> env, List<String> cmd) throws Exception {
+        ProcessBuilder pb = new ProcessBuilder(cmd);
+        pb.directory(cwd.toFile());
+        pb.redirectErrorStream(true);
+        pb.redirectOutput(ProcessBuilder.Redirect.DISCARD);
+        pb.environment().put("IDEFALSO_HOME", home.toString());
+        pb.environment().putAll(env);
+        long t0 = System.nanoTime();
+        Process p = pb.start();
+        long pico = 0;
+        while (p.isAlive()) {
+            try {
+                pico = Math.max(pico, readProcStatusKb(p.pid(), "VmHWM:"));
+            } catch (IOException | IllegalStateException ignored) {
+                // el proceso acaba de terminar
+            }
+            Thread.sleep(1);
+        }
+        int rc = p.waitFor();
+        long ms = (System.nanoTime() - t0) / 1_000_000L;
+        if (rc > 1) {
+            throw new IllegalStateException("Fallo " + cmd + " rc=" + rc);
+        }
+        return new Muestra(ms, pico);
+    }
+
+    private static List<String[]> medirSinVentana(Path home, Path testClasses) throws Exception {
+        String ide = WORKSPACE.resolve("ide.sh").toString();
+        Path mapaRepo = BENCH_ROOT.resolve("mapa-repo");
+        copyTree(WORKSPACE.resolve("tests/fixtures/mapa-repo"), mapaRepo);
+
+        // Un repo con foto activa para `ide verificar`: pom, una clase, su test y un test falso en verde
+        Path vrf = BENCH_ROOT.resolve("vrf-repo");
+        Files.createDirectories(vrf.resolve("src/main/java"));
+        Files.createDirectories(vrf.resolve("src/test/java"));
+        Files.writeString(vrf.resolve("pom.xml"), "<project/>\n", StandardCharsets.UTF_8);
+        Files.writeString(vrf.resolve("src/main/java/Foo.java"), "class Foo {}\n", StandardCharsets.UTF_8);
+        Files.writeString(vrf.resolve("src/test/java/FooTest.java"), "class FooTest {}\n", StandardCharsets.UTF_8);
+        initGitRepo(vrf);
+        runIdeSh(home, BENCH_ROOT, "repo", "add", "vrf", vrf.toString());
+        String fake = "\"" + JAVA_EXE.replace("\\", "/") + "\" -cp \"" + testClasses.toString().replace("\\", "/") + "\" FakeTask";
+        Path specTarea = BENCH_ROOT.resolve("vrf-test.properties");
+        Files.writeString(specTarea, "exit=0\nxml.TEST-FooTest.xml=<testsuite name=\"FooTest\" tests=\"1\" failures=\"0\" errors=\"0\" skipped=\"0\">"
+                + "<testcase classname=\"FooTest\" name=\"suma\"/></testsuite>\n", StandardCharsets.UTF_8);
+        Files.writeString(home.resolve("repos/vrf/tareas.properties"),
+                "test.cmd=" + fake + " surefire --spec " + specTarea.toString().replace("\\", "/") + " {0}\ntest.kind=build\n", StandardCharsets.UTF_8);
+        Path specAgente = BENCH_ROOT.resolve("vrf-agent.spec");
+        Files.writeString(specAgente, "TEXT src/main/java/Foo.java class Foo { int x = 1; }\\n\n", StandardCharsets.UTF_8);
+        String antes = runWithEnv(home, vrf, Map.of("FAKE_AGENT_MODE", "mutate_spec", "FAKE_AGENT_MUTATE_SPEC", specAgente.toString()),
+                List.of(ide, "ask", "vrf", "Cambiar Foo", "--write", "--no-update"));
+        if (antes.isBlank()) {
+            throw new IllegalStateException("ask --write no dijo nada");
+        }
+
+        List<String[]> filas = new ArrayList<>();
+        Object[][] ordenes = {
+                {"`ide repo list` (2 repos)", List.of(ide, "repo", "list"), BENCH_ROOT},
+                {"`ide mapa llamadores Printer.print` (8 ficheros)", List.of(ide, "mapa", "--dir", mapaRepo.toString(), "llamadores", "Printer.print", "--sin-registro"), BENCH_ROOT},
+                {"`ide verificar --repo vrf` (foto activa, test falso en verde)", List.of(ide, "verificar", "--repo", "vrf"), vrf},
+        };
+        for (Object[] o : ordenes) {
+            @SuppressWarnings("unchecked")
+            List<String> cmd = (List<String>) o[1];
+            muestrear(home, (Path) o[2], Map.of(), cmd);   // calentamiento
+            List<Long> ms = new ArrayList<>();
+            List<Long> kb = new ArrayList<>();
+            for (int i = 0; i < 7; i++) {
+                Muestra m = muestrear(home, (Path) o[2], Map.of(), cmd);
+                ms.add(m.ms());
+                kb.add(m.picoKb());
+            }
+            filas.add(new String[] {(String) o[0], median(ms) + " ms", f("%.1f MB", median(kb) / 1024.0), Collections.min(ms) + " – " + Collections.max(ms) + " ms"});
+        }
+        return filas;
+    }
+
+    private static String runWithEnv(Path home, Path cwd, Map<String, String> env, List<String> cmd) throws Exception {
+        ProcessBuilder pb = new ProcessBuilder(cmd);
+        pb.directory(cwd.toFile());
+        pb.redirectErrorStream(true);
+        pb.environment().put("IDEFALSO_HOME", home.toString());
+        pb.environment().putAll(env);
+        Process p = pb.start();
+        String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        int rc = p.waitFor();
+        if (rc != 0) {
+            throw new IllegalStateException("Fallo " + cmd + " rc=" + rc + "\n" + out);
+        }
+        return out;
+    }
+
+    private static String medirNavegacion3000() throws Exception {
+        Path repo = BENCH_ROOT.resolve("nav-3000");
+        int clases = 3000;
+        int porPaquete = 50;
+        for (int i = 0; i < clases; i++) {
+            Path dir = repo.resolve("src/main/java/p" + (i / porPaquete));
+            Files.createDirectories(dir);
+            int vecino = i % porPaquete == porPaquete - 1 ? i - 1 : i + 1;
+            StringBuilder c = new StringBuilder("package p" + (i / porPaquete) + ";\n\n");
+            c.append("public class C").append(i).append(" {\n");
+            c.append("    private int valor").append(i).append(";\n\n");
+            for (int m = 0; m < 4; m++) {
+                c.append("    public int m").append(i).append("x").append(m).append("(int x) {\n");
+                c.append("        return x + ").append(m).append(";\n    }\n\n");
+            }
+            c.append("    public int llama(int x) {\n");
+            c.append("        return C").append(vecino).append(".usa").append(vecino).append("(x);\n    }\n\n");
+            c.append("    public static int usa").append(i).append("(int x) {\n        return x * 2;\n    }\n}\n");
+            Files.writeString(dir.resolve("C" + i + ".java"), c.toString(), StandardCharsets.UTF_8);
+        }
+        Path objetivo = repo.resolve("src/main/java/p0/C0.java");
+        List<String> lineas = Files.readAllLines(objetivo, StandardCharsets.UTF_8);
+        int linea = 0;
+        int columna = 0;
+        for (int i = 0; i < lineas.size(); i++) {
+            int k = lineas.get(i).indexOf("C1.usa1(");
+            if (k >= 0) {
+                linea = i + 1;
+                columna = k + "C1.".length() + 1;
+            }
+        }
+        List<Long> frio = new ArrayList<>();
+        long heapRetenido = 0;
+        long definicionesMediana = 0;
+        int candidatos = 0;
+        int indexados = 0;
+        try (URLClassLoader cl = new URLClassLoader(new URL[] {BUILD_CLASSES.toUri().toURL()}, Bench.class.getClassLoader())) {
+            Class<?> indexCls = cl.loadClass("ide.nav.JavaIndex");
+            Method open = indexCls.getMethod("open", Path.class);
+            Method update = indexCls.getMethod("update");
+            Method definitionAt = indexCls.getMethod("definitionAt", Path.class, int.class, int.class);
+            Method indexed = indexCls.getMethod("indexedFiles");
+            Object indice = null;
+            for (int i = 0; i < 5; i++) {
+                long antes = usedHeapAfterGc();
+                Object idx = open.invoke(null, repo);
+                long t0 = System.nanoTime();
+                update.invoke(idx);
+                frio.add((System.nanoTime() - t0) / 1_000_000L);
+                if (i == 4) {
+                    heapRetenido = usedHeapAfterGc() - antes;
+                    indice = idx;
+                } else {
+                    idx = null;
+                }
+            }
+            indexados = ((Set<?>) indexed.invoke(indice)).size();
+            List<Long> def = new ArrayList<>();
+            for (int i = 0; i < 60; i++) {
+                long t0 = System.nanoTime();
+                Object r = definitionAt.invoke(indice, objetivo, linea, columna);
+                def.add((System.nanoTime() - t0) / 1_000L);
+                candidatos = ((List<?>) r).size();
+            }
+            definicionesMediana = median(def.subList(10, def.size()));
+        }
+        if (candidatos < 1) {
+            throw new IllegalStateException("Ir a la definición no encontró nada en la clase sintética");
+        }
+        return "Un repo sintético de " + clases + " clases (" + (clases / porPaquete) + " paquetes, 4 métodos y una llamada a otra clase cada una; " + indexados
+                + " ficheros indexados), indexado con `ide.nav.JavaIndex` dentro del proceso de `Bench`.\n\n"
+                + "| Qué | Valor |\n|---|---:|\n"
+                + f("| Indexar el repo en frío (mediana de 5 índices nuevos) | %d ms (pasadas: %s) |\n", median(frio), joinMs(frio))
+                + f("| Heap retenido por el índice (tras `System.gc()`, índice vivo menos antes de abrirlo) | %.1f MB |\n", heapRetenido / 1048576.0)
+                + f("| Ir a la definición de una llamada, con el índice caliente (mediana de 50) | %d µs (%d candidato) |\n\n", definicionesMediana, candidatos)
+                + "El heap se mide dentro del proceso de `Bench` (G1 por defecto, no el `SerialGC` del servidor); es una estimación del tamaño del índice, no un tope. "
+                + "El servidor real corre con `-Xmx48m`.\n";
+    }
+
+    private static long usedHeapAfterGc() throws InterruptedException {
+        for (int i = 0; i < 3; i++) {
+            System.gc();
+            Thread.sleep(50);
+        }
+        Runtime rt = Runtime.getRuntime();
+        return rt.totalMemory() - rt.freeMemory();
+    }
+
     private record ServerInfo(int port, String token, String baseUrl) {}
 
     private static Process startServerDirect(Path home, Path cwd, Map<String, String> extraEnv) throws IOException {
@@ -997,6 +1539,15 @@ public final class Bench {
                 "ide.Ide",
                 "serve"
         );
+        pb.directory(cwd.toFile());
+        pb.redirectErrorStream(true);
+        pb.environment().put("IDEFALSO_HOME", home.toString());
+        pb.environment().putAll(extraEnv);
+        return pb.start();
+    }
+
+    private static Process startServerAot(Path home, Path cwd, Map<String, String> extraEnv) throws IOException {
+        ProcessBuilder pb = new ProcessBuilder(WORKSPACE.resolve("ide.sh").toString(), "serve");
         pb.directory(cwd.toFile());
         pb.redirectErrorStream(true);
         pb.environment().put("IDEFALSO_HOME", home.toString());

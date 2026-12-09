@@ -1,0 +1,1 @@
+{"hecho":false,"motivo":"confirmar","salida":"Hay comprobaciones en MAL (rama: árbol sucio: 4 fichero(s) con cambios sin commit; puertas: añadidos 1 @Disabled/@Ignore (base: origin/main); marcadores: marcador prohibido encontrado en ci/deploy.yml:3). Confirma con --confirmar-mal si quieres subir igualmente."}

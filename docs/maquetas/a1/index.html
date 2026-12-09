@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IdeFalso — Maquetas A1 (a1-a vs a1-b)</title>
+<link rel="icon" href="data:,">
+<style>
+:root{
+  color-scheme:light;
+  --bg:#ffffff;--panel:#f8fafc;--elev:#f1f5f9;--hover:#e2e8f0;
+  --bd:#d8e0ea;--bd2:#b8c4d4;--fg:#0f172a;--fg2:#475569;
+  --ac:#2563eb;--ac-fg:#1d4ed8;--ac-bg:#eff6ff;
+  --ok:#166534;--ok-bg:#f0fdf4;--ok-bd:#bbf7d0;
+  --warn:#92400e;--warn-bg:#fef3c7;--warn-bd:#fde68a;
+  --err:#be123c;--err-bg:#fff1f2;--err-bd:#fecdd3;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  --mono:"Cascadia Mono",Consolas,ui-monospace,monospace;
+}
+html[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0d1117;--panel:#161b22;--elev:#1f242c;--hover:#29303b;
+  --bd:#30363d;--bd2:#48505a;--fg:#e6edf3;--fg2:#adbac7;
+  --ac:#2563eb;--ac-fg:#79b8ff;--ac-bg:rgba(59,130,246,0.16);
+  --ok:#4ade80;--ok-bg:rgba(63,185,80,0.14);--ok-bd:rgba(74,222,128,0.35);
+  --warn:#fbbf24;--warn-bg:rgba(210,153,34,0.16);--warn-bd:rgba(251,191,36,0.35);
+  --err:#fb7185;--err-bg:rgba(248,81,73,0.16);--err-bd:rgba(251,113,133,0.35);
+}
+*{box-sizing:border-box}
+body{margin:0;padding:24px;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:14px;line-height:21px}
+.wrap{max-width:1120px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--bd);padding-bottom:12px}
+h1{margin:0;font-size:20px}
+.sub{color:var(--fg2);font-size:13px;margin:4px 0 0}
+.btn{cursor:pointer;background:var(--panel);border:1px solid var(--bd2);border-radius:6px;padding:6px 12px;font-size:13px;color:var(--fg);text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{background:var(--hover)}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:760px){.cmp{grid-template-columns:1fr}}
+.card{border:1px solid var(--bd);border-radius:8px;background:var(--panel);padding:16px;display:flex;flex-direction:column;gap:10px}
+.card h2{margin:0;font-size:16px}
+.card ul{margin:0;padding-left:18px;color:var(--fg2);font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:13px;border:1px solid var(--bd);border-radius:8px;overflow:hidden}
+th,td{padding:10px 12px;border-bottom:1px solid var(--bd);text-align:left;vertical-align:top}
+th{background:var(--panel);font-weight:600}
+.mono{font-family:var(--mono);font-size:12px}
+.links{display:flex;gap:8px;flex-wrap:wrap}
+.pill{font-family:var(--mono);font-size:11px;font-weight:700;padding:2px 6px;border-radius:4px;border:1px solid var(--bd2);background:var(--elev)}
+.pill.ok{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-bd)}
+.pill.warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd)}
+.pill.err{background:var(--err-bg);color:var(--err);border-color:var(--err-bd)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>IdeFalso — Maquetas A1 (test que decide)</h1>
+      <p class="sub">Comparativa de <code>a1-a.html</code> y <code>a1-b.html</code> con 8 estados compartidos (datos inventados: <code>billing-api</code>, <code>InvoiceRetryService.java</code>, <code>InvoiceRetryTest#retriesUntilMaxAttempts</code>).</p>
+    </div>
+    <button class="btn" id="themeBtn" type="button">Tema oscuro</button>
+  </header>
+
+  <section class="cmp" aria-label="Comparativa de maquetas">
+    <article class="card">
+      <h2>a1-a.html — Protagonismo en el chat</h2>
+      <ul>
+        <li><strong>Dónde se nombra el test:</strong> en el chat, bajo la caja de la tarea («Test que decide»).</li>
+        <li><strong>Dónde sale el resultado:</strong> en el chat, como una tarjeta con botones «Reintentar con el fallo» y «Descartar».</li>
+        <li><strong>Sin test:</strong> aviso en la misma línea (<code>Sin test que decida. Medido: con test, 45 de 45; sin él, 35 de 45</code>) y el botón de enviar pasa a decir «Lanzar sin test».</li>
+      </ul>
+      <div class="links">
+        <a class="btn" href="a1-a.html?estado=sin-test">Abrir a1-a (claro)</a>
+        <a class="btn" href="a1-a.html?estado=sin-test&theme=dark">Abrir a1-a (oscuro)</a>
+      </div>
+    </article>
+
+    <article class="card">
+      <h2>a1-b.html — Protagonismo en «Problemas»</h2>
+      <ul>
+        <li><strong>Dónde se nombra el test:</strong> en «Problemas» (panel inferior): cada test en rojo trae el botón «Arreglar con este test» que rellena el chat.</li>
+        <li><strong>Dónde sale el resultado:</strong> en «Problemas»: el test pasa a verde («pasa el test que decide»), o sigue en rojo con «Reintentar».</li>
+        <li><strong>Sin test:</strong> diálogo corto modal (<code>.overlay</code>) antes de lanzar con «Elegir test» o «Lanzar sin test».</li>
+      </ul>
+      <div class="links">
+        <a class="btn" href="a1-b.html?estado=sin-test">Abrir a1-b (claro)</a>
+        <a class="btn" href="a1-b.html?estado=sin-test&theme=dark">Abrir a1-b (oscuro)</a>
+      </div>
+    </article>
+  </section>
+
+  <section aria-label="Estados disponibles">
+    <table>
+      <thead>
+        <tr>
+          <th>Estado (<code>?estado=...</code>)</th>
+          <th>Qué demuestra</th>
+          <th>Enlaces claro</th>
+          <th>Enlaces oscuro</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="pill warn">sin-test</span></td>
+          <td>Sin test que decida (aviso en línea + «Lanzar sin test» en a1-a; modal <code>.overlay</code> en a1-b).</td>
+          <td class="links"><a class="btn" href="a1-a.html?estado=sin-test">a1-a</a><a class="btn" href="a1-b.html?estado=sin-test">a1-b</a></td>
+          <td class="links"><a class="btn" href="a1-a.html?estado=sin-test&theme=dark">a1-a</a><a class="btn" href="a1-b.html?estado=sin-test&theme=dark">a1-b</a></td>
+        </tr>
+        <tr>
+          <td><span class="pill err">test-rojo</span></td>
+          <td>Test elegido (<code>InvoiceRetryTest#retriesUntilMaxAttempts</code>) y en rojo antes de lanzar.</td>
+          <td class="links"><a class="btn" href="a1-a.html?estado=test-rojo">a1-a</a><a class="btn" href="a1-b.html?estado=test-rojo">a1-b</a></td>
+          <td class="links"><a class="btn" href="a1-a.html?estado=test-rojo&theme=dark">a1-a</a><a class="btn" href="a1-b.html?estado=test-rojo&theme=dark">a1-b</a></td>
+        </tr>
+        <tr>
+          <td><span class="pill ok">test-ya-pasa</span></td>
+          <td>Test que ya pasa — agente no lanzado, 0 llamadas al modelo.</td>
+          <td class="links"><a class="btn" href="a1-a.html?estado=test-ya-pasa">a1-a</a><a class="btn" href="a1-b.html?estado=test-ya-pasa">a1-b</a></td>
+          <td class="links"><a class="btn" href="a1-a.html?estado=test-ya-pasa&theme=dark">a1-a</a><a class="btn" href="a1-b.html?estado=test-ya-pasa&theme=dark">a1-b</a></td>
+        </tr>
+        <tr>
+          <td><span class="pill warn">trabajando</span></td>
+          <td>Agente trabajando en intento 1/3 con el test que decide fijado.</td>
+          <td class="links"><a class="btn" href="a1-a.html?estado=trabajando">a1-a</a><a class="btn" href="a1-b.html?estado=trabajando">a1-b</a></td>
+          <td class="links"><a class="btn" href="a1-a.html?estado=trabajando&theme=dark">a1-a</a><a class="btn" href="a1-b.html?estado=trabajando&theme=dark">a1-b</a></td>
+        </tr>
+        <tr>
+          <td><span class="pill ok">pasa</span></td>
+          <td>Veredicto verde: dice <strong>«pasa el test que decide»</strong> (nunca «hecho»).</td>
+          <td class="links"><a class="btn" href="a1-a.html?estado=pasa">a1-a</a><a class="btn" href="a1-b.html?estado=pasa">a1-b</a></td>
+          <td class="links"><a class="btn" href="a1-a.html?estado=pasa&theme=dark">a1-a</a><a class="btn" href="a1-b.html?estado=pasa&theme=dark">a1-b</a></td>
+        </tr>
+        <tr>
+          <td><span class="pill err">no-pasa</span></td>
+          <td>No pasa en intento 2, con <code>InvoiceRetryService.java:44</code> y botón de reintento.</td>
+          <td class="links"><a class="btn" href="a1-a.html?estado=no-pasa">a1-a</a><a class="btn" href="a1-b.html?estado=no-pasa">a1-b</a></td>
+          <td class="links"><a class="btn" href="a1-a.html?estado=no-pasa&theme=dark">a1-a</a><a class="btn" href="a1-b.html?estado=no-pasa&theme=dark">a1-b</a></td>
+        </tr>
+        <tr>
+          <td><span class="pill warn">test-tocado</span></td>
+          <td>Test tocado — puerta disparada en <code>InvoiceRetryTest.java:42</code>, el test se pasó una sola vez.</td>
+          <td class="links"><a class="btn" href="a1-a.html?estado=test-tocado">a1-a</a><a class="btn" href="a1-b.html?estado=test-tocado">a1-b</a></td>
+          <td class="links"><a class="btn" href="a1-a.html?estado=test-tocado&theme=dark">a1-a</a><a class="btn" href="a1-b.html?estado=test-tocado&theme=dark">a1-b</a></td>
+        </tr>
+        <tr>
+          <td><span class="pill err">tercer-intento</span></td>
+          <td>Tercer intento fallido — aviso «3 intentos: mejor replantear la tarea o el test».</td>
+          <td class="links"><a class="btn" href="a1-a.html?estado=tercer-intento">a1-a</a><a class="btn" href="a1-b.html?estado=tercer-intento">a1-b</a></td>
+          <td class="links"><a class="btn" href="a1-a.html?estado=tercer-intento&theme=dark">a1-a</a><a class="btn" href="a1-b.html?estado=tercer-intento&theme=dark">a1-b</a></td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+</div>
+<script>
+document.getElementById('themeBtn').addEventListener('click', () => {
+  const dark = document.documentElement.getAttribute('data-theme') !== 'dark';
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  document.getElementById('themeBtn').textContent = dark ? 'Tema claro' : 'Tema oscuro';
+});
+</script>
+</body>
+</html>

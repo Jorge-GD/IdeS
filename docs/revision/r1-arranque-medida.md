@@ -54,4 +54,4 @@
 
 ## Qué no se ha podido probar
 
-- Ejecución nativa de `ide.ps1` bajo Windows PowerShell 5.1 y bajo el antivirus de la VDI Windows (se probó en Linux con `pwsh` 7.4.6).
+- Ejecución nativa de `ide.ps1` bajo Windows PowerShell 5.1 y bajo el antivirus de una máquina Windows con poca RAM (se probó en Linux con `pwsh` 7.4.6).

@@ -15,7 +15,12 @@ public record RepoConfig(
         String javaHome,
         String model,
         String effort,
-        String agent) {
+        String agent,
+        String skill) {
+
+    public RepoConfig(String id, Path path, String javaHome, String model, String effort, String agent) {
+        this(id, path, javaHome, model, effort, agent, "");
+    }
 
     private static final Pattern VALID_ID = Pattern.compile("[a-zA-Z0-9._-]+");
 
@@ -45,7 +50,8 @@ public record RepoConfig(
                 trimOrEmpty(props.getProperty("javaHome")),
                 trimOrEmpty(props.getProperty("model")),
                 trimOrEmpty(props.getProperty("effort")),
-                trimOrEmpty(props.getProperty("agent"))
+                trimOrEmpty(props.getProperty("agent")),
+                trimOrEmpty(props.getProperty("skill"))
         );
     }
 
@@ -56,6 +62,9 @@ public record RepoConfig(
         props.setProperty("model", trimOrEmpty(model));
         props.setProperty("effort", trimOrEmpty(effort));
         props.setProperty("agent", trimOrEmpty(agent));
+        if (skill != null && !skill.isBlank()) {
+            props.setProperty("skill", skill.trim());
+        }
         try (var writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
             props.store(writer, "Repo " + id);
         }

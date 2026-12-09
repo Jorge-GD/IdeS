@@ -1,0 +1,1 @@
+Tienes el comando `ide mapa` para ver quién llama a un método y a quién llama (`ide mapa --help`).

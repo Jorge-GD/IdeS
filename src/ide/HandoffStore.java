@@ -18,14 +18,39 @@ import java.util.stream.Stream;
 
 public final class HandoffStore {
 
-    public record Proposal(
-            String status,
-            String proposedContent,
-            String diff,
-            String error,
-            Path runDir,
-            int removedTrampas,
-            int removedDecisiones) {}
+    public sealed interface Proposal permits Proposal.NoChanges, Proposal.Unchanged, Proposal.Rejected, Proposal.Pending {
+        Path runDir();
+        String statusName();
+
+        record NoChanges(Path runDir) implements Proposal {
+            @Override
+            public String statusName() {
+                return "NO_CHANGES";
+            }
+        }
+
+        record Unchanged(Path runDir) implements Proposal {
+            @Override
+            public String statusName() {
+                return "UNCHANGED";
+            }
+        }
+
+        record Rejected(Path runDir, String error) implements Proposal {
+            @Override
+            public String statusName() {
+                return "REJECTED";
+            }
+        }
+
+        record Pending(Path runDir, String proposedContent, String diff, int removedTrampas, int removedDecisiones)
+                implements Proposal {
+            @Override
+            public String statusName() {
+                return "PENDING";
+            }
+        }
+    }
 
     public static final int MAX_HISTORY = 20;
     private static final DateTimeFormatter HISTORY_TS = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS");
@@ -80,21 +105,7 @@ public final class HandoffStore {
             pruneHistory(historyDir);
         }
 
-        Path tmpFile = Files.createTempFile(
-                handoffFile.getParent(),
-                "handoff.md." + ProcessHandle.current().pid() + ".",
-                ".tmp"
-        );
-        try {
-            Files.writeString(tmpFile, newContent, StandardCharsets.UTF_8);
-            try {
-                Files.move(tmpFile, handoffFile, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException e) {
-                Files.move(tmpFile, handoffFile, StandardCopyOption.REPLACE_EXISTING);
-            }
-        } finally {
-            Files.deleteIfExists(tmpFile);
-        }
+        AppConfig.writeStringAtomically(handoffFile, newContent);
     }
 
     public Proposal prepareProposal(
@@ -106,13 +117,13 @@ public final class HandoffStore {
         String trimmedRaw = agentOutput == null ? "" : agentOutput.trim().replace("`", "");
         if ("SIN_CAMBIOS".equals(trimmedRaw)) {
             recordValidation(runDir, "NO_CHANGES", null);
-            return new Proposal("NO_CHANGES", null, "", null, runDir, 0, 0);
+            return new Proposal.NoChanges(runDir);
         }
 
         HandoffValidator.ValidationResult validation = validator.validate(agentOutput, maxBytes);
         if (!validation.valid()) {
             recordValidation(runDir, "REJECTED", validation.error());
-            return new Proposal("REJECTED", null, "", validation.error(), runDir, 0, 0);
+            return new Proposal.Rejected(runDir, validation.error());
         }
 
         Path currentFile = config.handoffFile(repoId);
@@ -134,12 +145,12 @@ public final class HandoffStore {
 
         if (diff.isBlank()) {
             recordValidation(runDir, "UNCHANGED", null);
-            return new Proposal("UNCHANGED", null, "", null, runDir, 0, 0);
+            return new Proposal.Unchanged(runDir);
         }
 
         int removedTrampas = countRemovedSectionLines(currentContent, validation.content(), "## Trampas");
         int removedDecisiones = countRemovedSectionLines(currentContent, validation.content(), "## Decisiones");
-        return new Proposal("PENDING", validation.content(), diff, null, runDir, removedTrampas, removedDecisiones);
+        return new Proposal.Pending(runDir, validation.content(), diff, removedTrampas, removedDecisiones);
     }
 
     public void applyValidatedProposal(String repoId, String proposedContent, Path runDir, int maxBytes)
@@ -166,35 +177,47 @@ public final class HandoffStore {
             PrintStream out,
             PrintStream err) throws IOException, InterruptedException {
         Proposal proposal = prepareProposal(repoId, agentOutput, runDir, maxBytes, git);
-        switch (proposal.status()) {
-            case "NO_CHANGES", "UNCHANGED" -> {
+        return presentAndApply(repoId, proposal, maxBytes, in, out, err);
+    }
+
+    public boolean presentAndApply(
+            String repoId,
+            Proposal proposal,
+            int maxBytes,
+            BufferedReader in,
+            PrintStream out,
+            PrintStream err) throws IOException {
+        if (proposal == null) {
+            return false;
+        }
+        return switch (proposal) {
+            case Proposal.NoChanges _, Proposal.Unchanged _ -> {
                 out.println("Sin cambios en el handoff.");
-                return false;
+                yield false;
             }
-            case "REJECTED" -> {
-                err.println("AVISO: Handoff propuesto descartado: " + proposal.error());
-                return false;
+            case Proposal.Rejected r -> {
+                err.println("AVISO: Handoff propuesto descartado: " + r.error());
+                yield false;
             }
-            default -> {
+            case Proposal.Pending p -> {
+                out.println(p.diff());
+                printDeletionWarning(p.removedTrampas(), p.removedDecisiones(), out);
+                out.print("¿Aplicar? [s/N] ");
+                out.flush();
+
+                String answer = in.readLine();
+                String normalized = answer == null ? "" : answer.trim().toLowerCase(Locale.ROOT);
+                if ("s".equals(normalized) || "si".equals(normalized) || "sí".equals(normalized)) {
+                    applyValidatedProposal(repoId, p.proposedContent(), p.runDir(), maxBytes);
+                    out.println("Handoff actualizado.");
+                    yield true;
+                }
+
+                markProposalDiscarded(p.runDir());
+                out.println("Cambio descartado.");
+                yield false;
             }
-        }
-
-        out.println(proposal.diff());
-        printDeletionWarning(proposal.removedTrampas(), proposal.removedDecisiones(), out);
-        out.print("¿Aplicar? [s/N] ");
-        out.flush();
-
-        String answer = in.readLine();
-        String normalized = answer == null ? "" : answer.trim().toLowerCase(Locale.ROOT);
-        if ("s".equals(normalized) || "si".equals(normalized) || "sí".equals(normalized)) {
-            applyValidatedProposal(repoId, proposal.proposedContent(), runDir, maxBytes);
-            out.println("Handoff actualizado.");
-            return true;
-        }
-
-        markProposalDiscarded(runDir);
-        out.println("Cambio descartado.");
-        return false;
+        };
     }
 
     private static Path allocateHistoryFile(Path historyDir) {

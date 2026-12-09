@@ -8,10 +8,11 @@ import ide.AppConfig;
 import ide.CommandLine;
 import ide.ExternalProcess;
 import ide.GitClient;
+import ide.ProcessTree;
 import ide.RepoConfig;
+import ide.RepoPathRules;
 import ide.RepoStore;
-import ide.TaskCatalog;
-import ide.TaskDefinition;
+import ide.ToolLauncher;
 
 import java.io.IOException;
 import java.io.PrintStream;
@@ -21,127 +22,99 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Crea tareas validadas desde commits reales y ejecuta bancos en worktrees desechables.
+ * Ejecuta un banco: para cada tarea y repeticion corre todos los brazos (rotando el orden de
+ * inicio) en worktrees desechables, y apunta una linea por brazo en su propio jsonl.
  */
 public final class BenchExecutor {
 
+    private static final String FICHA_HEADER = "Ficha de contexto (ide mapa):\n";
+
     private BenchExecutor() {}
 
-    public static BenchTask createFromCommit(
-            AppConfig config,
-            RepoStore repoStore,
-            GitClient git,
-            String repoId,
-            String rev,
-            String benchName,
-            String explicitId,
-            String oracleOverride,
-            String instructionOverride,
-            String mode,
-            int timeoutSec,
-            PrintStream out) throws IOException, InterruptedException {
-        String effectiveMode = (mode == null || mode.isBlank()) ? "agente" : mode.trim();
-        if (!"agente".equals(effectiveMode)) {
-            throw new IllegalArgumentException(
-                    "En A0 solo existe el modo 'agente' (recibido '" + effectiveMode + "').");
+    private record PreparedArm(
+            BenchArm arm,
+            AgentProfile profile,
+            String agentVersion,
+            String preambleName,
+            String preambleSha,
+            String preambleText,
+            String suffixText,
+            Path outJsonl) {}
+
+    private record TaskContext(RepoConfig repo, BenchTask task, int timeoutSec, List<String> changedFiles,
+                               StrongTest strong, Path strongDir) {}
+
+    /** Si la ejecucion del agente cuenta como fallo de entorno (y de que familia), no como fallo del agente. */
+    record EnvOutcome(boolean failure, String type) {}
+
+    private record FichaOutcome(BenchFicha ficha, String error) {}
+
+    public record RunOptions(Path tmpDir, List<String> taskFilter, long maxTmpMib, double minFreeGib) {
+        public static final RunOptions DEFAULT = new RunOptions(
+                null, List.of(), BenchRunGuard.DEFAULT_MAX_TMP_MIB, BenchRunGuard.DEFAULT_MIN_FREE_GIB);
+
+        public RunOptions {
+            taskFilter = taskFilter == null ? List.of() : List.copyOf(taskFilter);
         }
-
-        RepoConfig repo = repoStore.load(repoId);
-        String effectiveBench = (benchName == null || benchName.isBlank()) ? repo.id() : benchName.trim();
-        int effectiveTimeout = timeoutSec > 0 ? timeoutSec : config.agentTimeoutSec();
-
-        String sourceCommit = git.resolveCommit(repo.path(), rev);
-        String baseCommit = git.parentCommit(repo.path(), sourceCommit);
-        List<String> changedFiles = git.changedNonDeletedFiles(repo.path(), baseCommit, sourceCommit);
-        List<String> oracleFiles = changedFiles.stream()
-                .filter(BenchTask::isOracleTestPath)
-                .toList();
-        if (oracleFiles.isEmpty()) {
-            throw new IllegalArgumentException(
-                    "El commit " + shortSha(sourceCommit)
-                            + " no modifico ficheros dentro de una carpeta 'test' o 'tests'.");
-        }
-
-        String instruction = (instructionOverride != null && !instructionOverride.isBlank())
-                ? instructionOverride.trim()
-                : git.commitMessage(repo.path(), sourceCommit);
-        if (instruction.isBlank()) {
-            throw new IllegalArgumentException(
-                    "El commit " + shortSha(sourceCommit) + " no tiene mensaje y no se paso --instruction.");
-        }
-
-        OracleSpec oracle = resolveOracle(config, repo.id(), oracleOverride);
-        String taskId = (explicitId != null && !explicitId.isBlank())
-                ? explicitId.trim()
-                : BenchTask.deriveTaskId(sourceCommit, instruction);
-        Path taskFile = config.benchTaskFile(effectiveBench, taskId);
-        if (Files.exists(taskFile)) {
-            throw new IllegalArgumentException(
-                    "La tarea '" + taskId + "' ya existe en el banco '" + effectiveBench + "'.");
-        }
-
-        validateOracleOnBaseAndCommit(
-                config, repo, git, baseCommit, sourceCommit, oracleFiles, oracle, effectiveTimeout, out);
-
-        BenchTask task = new BenchTask(
-                taskId,
-                repo.id(),
-                baseCommit,
-                sourceCommit,
-                instruction,
-                oracle.cmd(),
-                oracle.dir(),
-                oracleFiles,
-                effectiveMode,
-                effectiveTimeout);
-        task.save(taskFile);
-        return task;
     }
 
+    /**
+     * Corre el banco con los brazos dados. Para si el coste acumulado de la pasada supera usdCap
+     * (null = sin tope). Devuelve las ejecuciones hechas.
+     */
     public static List<BenchRunRecord> runBank(
             AppConfig config,
             RepoStore repoStore,
             GitClient git,
             AgentRunner runner,
             String benchName,
-            String modelOverride,
+            List<BenchArm> arms,
             String effortOverride,
             int repeat,
-            String labelOverride,
-            PrintStream out) throws IOException, InterruptedException {
-        return runBank(config, repoStore, git, runner, benchName, "copilot",
-                modelOverride, effortOverride, repeat, labelOverride, null, 0, out);
-    }
-
-    public static List<BenchRunRecord> runBank(
-            AppConfig config,
-            RepoStore repoStore,
-            GitClient git,
-            AgentRunner runner,
-            String benchName,
-            String agentName,
-            String modelOverride,
-            String effortOverride,
-            int repeat,
-            String labelOverride,
-            Path preambleFile,
             int timeoutOverrideSec,
+            Double usdCap,
+            PrintStream out) throws IOException, InterruptedException {
+        return runBank(config, repoStore, git, runner, benchName, arms, effortOverride,
+                repeat, timeoutOverrideSec, usdCap, RunOptions.DEFAULT, out);
+    }
+
+    /**
+     * Corre el banco con opciones de aislamiento de temporales, cuota de disco y filtro de tareas.
+     */
+    public static List<BenchRunRecord> runBank(
+            AppConfig config,
+            RepoStore repoStore,
+            GitClient git,
+            AgentRunner runner,
+            String benchName,
+            List<BenchArm> arms,
+            String effortOverride,
+            int repeat,
+            int timeoutOverrideSec,
+            Double usdCap,
+            RunOptions options,
             PrintStream out) throws IOException, InterruptedException {
         if (repeat <= 0) {
             throw new IllegalArgumentException("--repeat debe ser > 0: " + repeat);
         }
+        RunOptions effectiveOptions = options == null ? RunOptions.DEFAULT : options;
         Path benchDir = config.benchDir(benchName);
-        List<BenchTask> tasks = BenchTask.loadAll(benchDir);
-        if (tasks.isEmpty()) {
+        List<BenchTask> allTasks = BenchTask.loadAll(benchDir);
+        if (allTasks.isEmpty()) {
             throw new IllegalArgumentException("El banco '" + benchName + "' no tiene tareas en " + benchDir);
         }
+        List<BenchTask> tasks = filterTasks(allTasks, effectiveOptions.taskFilter());
         for (BenchTask t : tasks) {
             if (!"agente".equals(t.mode())) {
                 throw new IllegalArgumentException(
@@ -149,88 +122,247 @@ public final class BenchExecutor {
             }
         }
 
-        String effectiveAgent = normalizeAgentName(agentName);
-        AgentProfile baseProfile = resolveAgentProfile(config, effectiveAgent);
-        AgentProfile jsonProfile = baseProfile.withJsonOutput();
+        Path tmpBase = (effectiveOptions.tmpDir() != null
+                ? effectiveOptions.tmpDir()
+                : config.homeDir().resolve("tmp")).toAbsolutePath().normalize();
+        long minFreeBytes = Math.round(effectiveOptions.minFreeGib() * BenchRunGuard.GIB);
+        long maxTmpBytes = effectiveOptions.maxTmpMib() * BenchRunGuard.MIB;
+        BenchRunGuard.checkFreeSpace(tmpBase, minFreeBytes);
 
-        String preambleName = "";
-        String preambleSha = "";
-        String preambleText = "";
-        if (preambleFile != null) {
-            if (!Files.isRegularFile(preambleFile)) {
-                throw new IllegalArgumentException("No existe el fichero de preámbulo: " + preambleFile);
-            }
-            byte[] preambleBytes = Files.readAllBytes(preambleFile);
-            preambleText = new String(preambleBytes, StandardCharsets.UTF_8);
-            preambleName = preambleFile.getFileName().toString();
-            preambleSha = sha256Hex12(preambleBytes);
+        Map<String, String> versions = new HashMap<>();
+        List<PreparedArm> prepared = new ArrayList<>();
+        for (BenchArm arm : arms) {
+            prepared.add(prepare(config, benchName, arm, versions));
         }
+        checkPromptSizes(prepared, tasks);
+        Map<String, StrongTest> strongByTask = loadStrongTests(config, benchName, arms, tasks);
 
-        if (jsonProfile.usesPromptArg()) {
-            for (BenchTask t : tasks) {
-                String prompt = buildPrompt(preambleText, t.instruction());
-                int promptBytes = prompt.getBytes(StandardCharsets.UTF_8).length;
-                if (promptBytes > AgentProfile.MAX_PROMPT_ARG_BYTES) {
-                    throw new IllegalArgumentException(
-                            "El prompt de la tarea '" + t.id() + "' (" + promptBytes
-                                    + " B) supera el limite de 100 KB (" + AgentProfile.MAX_PROMPT_ARG_BYTES
-                                    + " B) para pasarlo por argumento (" + jsonProfile.promptFlag() + ")");
+        boolean anyFicha = arms.stream().anyMatch(BenchArm::ficha);
+        List<String> launcher = anyFicha ? ToolLauncher.command(config) : List.of();
+
+        List<BenchRunRecord> created = new ArrayList<>(tasks.size() * repeat * arms.size());
+        double spentUsd = 0.0;
+        for (int taskIndex = 0; taskIndex < tasks.size(); taskIndex++) {
+            BenchTask task = tasks.get(taskIndex);
+            RepoConfig repo = repoStore.load(task.repoId());
+            TaskContext ctx = new TaskContext(
+                    repo, task,
+                    timeoutOverrideSec > 0 ? timeoutOverrideSec : task.timeoutSec(),
+                    git.changedNonDeletedFiles(repo.path(), task.baseCommit(), task.sourceCommit()),
+                    strongByTask.get(task.id()),
+                    config.benchStrongTestsDir(benchName).resolve(task.id()));
+            FichaOutcome ficha = anyFicha ? computeFicha(config, git, ctx, launcher, out) : null;
+
+            for (int rep = 1; rep <= repeat; rep++) {
+                int k = taskIndex * repeat + (rep - 1);
+                for (PreparedArm pa : BenchArm.rotate(prepared, k)) {
+                    if (usdCap != null && spentUsd > usdCap) {
+                        out.printf(Locale.ROOT,
+                                "Tope de %.2f USD superado (acumulado %.4f USD): paro antes de [%s] rep %d/%d [%s].%n",
+                                usdCap, spentUsd, task.id(), rep, repeat, pa.arm().label());
+                        return created;
+                    }
+                    BenchRunRecord rec = runSingleAttempt(config, git, runner, ctx, rep, pa, effortOverride,
+                            pa.arm().ficha() ? ficha : null, tmpBase, minFreeBytes, maxTmpBytes, out);
+                    BenchRunRecord.append(pa.outJsonl(), rec);
+                    created.add(rec);
+                    spentUsd += rec.costUsd() == null ? 0.0 : rec.costUsd();
+                    printStatus(out, rec, repeat);
                 }
             }
         }
+        return created;
+    }
 
-        String effectiveLabel = resolveLabel(labelOverride, modelOverride, config.agentModel());
-        Path outJsonl = config.benchRunFile(benchName, effectiveLabel);
-        String agentVersion = detectAgentVersion(jsonProfile);
+    /**
+     * Los tests del modelo fuerte de cada tarea, si algun brazo los usa. Falla antes de gastar nada si falta
+     * alguno, si no esta validado o si el brazo lo combina con un juez visible.
+     */
+    private static Map<String, StrongTest> loadStrongTests(
+            AppConfig config, String benchName, List<BenchArm> arms, List<BenchTask> tasks) throws IOException {
+        Map<String, StrongTest> byTask = new HashMap<>();
+        if (arms.stream().noneMatch(BenchArm::strongTest)) {
+            return byTask;
+        }
+        for (BenchTask t : tasks) {
+            for (BenchArm arm : arms) {
+                if (arm.strongTest() && arm.effectiveOracleVisible(t)) {
+                    throw new IllegalArgumentException("El brazo '" + arm.label() + "' lleva test.fuerte y la tarea '"
+                            + t.id() + "' tiene el oraculo visible: el agente veria dos tests que deciden.");
+                }
+            }
+            Path taskDir = config.benchStrongTestsDir(benchName).resolve(t.id());
+            if (!Files.isRegularFile(StrongTest.propertiesFile(taskDir))) {
+                throw new IllegalArgumentException("Falta el test del modelo fuerte de la tarea '" + t.id()
+                        + "': corra primero bench test-escribir y bench test-validar.");
+            }
+            StrongTest strong = StrongTest.load(taskDir);
+            if (strong.kind() == null) {
+                throw new IllegalArgumentException("El test del modelo fuerte de la tarea '" + t.id()
+                        + "' no esta validado: corra bench test-validar.");
+            }
+            byTask.put(t.id(), strong);
+        }
+        return byTask;
+    }
 
-        List<BenchRunRecord> created = new ArrayList<>(tasks.size() * repeat);
-        for (BenchTask task : tasks) {
-            RepoConfig repo = repoStore.load(task.repoId());
-            String effectiveModel = firstNonBlank(modelOverride, repo.model(), config.agentModel());
-            String effectiveEffort = firstNonBlank(effortOverride, repo.effort(), config.agentEffort());
-            String prompt = buildPrompt(preambleText, task.instruction());
-            int effectiveTimeout = timeoutOverrideSec > 0 ? timeoutOverrideSec : task.timeoutSec();
-
-            for (int rep = 1; rep <= repeat; rep++) {
-                BenchRunRecord rec = runSingleAttempt(
-                        config, git, runner, repo, task, rep, jsonProfile, effectiveAgent,
-                        effectiveModel, effectiveEffort, agentVersion, prompt,
-                        preambleName, preambleSha, effectiveTimeout);
-                BenchRunRecord.append(outJsonl, rec);
-                created.add(rec);
-                String status = rec.envFailure()
-                        ? "ENTORNO (" + rec.envFailureType() + ")"
-                        : (rec.passed() ? "OK" : "FALLO") + (rec.suspicious() ? " [SOSPECHOSA]" : "");
-                String costPart = rec.costUsd() == null ? ""
-                        : String.format(Locale.ROOT, " | $%.4f", rec.costUsd());
-                out.printf("[%s] rep %d/%d -> %s (%.2f s%s)%n",
-                        task.id(), rep, repeat, status, rec.seconds(), costPart);
+    static List<BenchTask> filterTasks(List<BenchTask> allTasks, List<String> taskFilter) {
+        if (taskFilter == null || taskFilter.isEmpty()) {
+            return allTasks;
+        }
+        Set<String> wanted = new LinkedHashSet<>(taskFilter);
+        List<BenchTask> filtered = new ArrayList<>();
+        Set<String> found = new LinkedHashSet<>();
+        for (BenchTask t : allTasks) {
+            if (wanted.contains(t.id())) {
+                filtered.add(t);
+                found.add(t.id());
             }
         }
-        return created;
+        if (found.size() != wanted.size()) {
+            List<String> missing = wanted.stream().filter(id -> !found.contains(id)).toList();
+            throw new IllegalArgumentException("Tareas no encontradas en el banco: " + String.join(", ", missing));
+        }
+        return filtered;
+    }
+
+    private static void printStatus(PrintStream out, BenchRunRecord rec, int repeat) {
+        String status = rec.envFailure()
+                ? "ENTORNO (" + rec.envFailureType() + ")"
+                : (rec.passed() ? "OK" : "FALLO") + (rec.suspicious() ? " [SOSPECHOSA]" : "");
+        String costPart = rec.costUsd() == null ? ""
+                : String.format(Locale.ROOT, " | $%.4f", rec.costUsd());
+        String suitePart = rec.suitePassed() == null ? ""
+                : " | suite " + (rec.suitePassed() ? "OK" : "FALLO");
+        out.printf(Locale.ROOT, "[%s] rep %d/%d [%s] -> %s (%.2f s%s%s)%n",
+                rec.taskId(), rec.repeat(), repeat, rec.arm(), status, rec.seconds(), costPart, suitePart);
+    }
+
+    private static PreparedArm prepare(AppConfig config, String benchName, BenchArm arm, Map<String, String> versions)
+            throws IOException {
+        AgentProfile jsonProfile = resolveAgentProfile(config, arm.agent()).withJsonOutput();
+        String preambleName = "";
+        String preambleSha = "";
+        String preambleText = "";
+        if (arm.preamble() != null) {
+            if (!Files.isRegularFile(arm.preamble())) {
+                throw new IllegalArgumentException("No existe el fichero de preámbulo: " + arm.preamble());
+            }
+            byte[] bytes = Files.readAllBytes(arm.preamble());
+            preambleText = new String(bytes, StandardCharsets.UTF_8);
+            preambleName = arm.preamble().getFileName().toString();
+            preambleSha = sha256Hex12(bytes);
+        }
+        String suffixText = "";
+        if (arm.suffix() != null) {
+            if (!Files.isRegularFile(arm.suffix())) {
+                throw new IllegalArgumentException("No existe el fichero de sufijo: " + arm.suffix());
+            }
+            suffixText = Files.readString(arm.suffix(), StandardCharsets.UTF_8);
+        }
+        String version = versions.computeIfAbsent(arm.agent(), a -> detectAgentVersion(jsonProfile));
+        return new PreparedArm(arm, jsonProfile, version, preambleName, preambleSha, preambleText, suffixText,
+                config.benchRunFile(benchName, arm.label()));
+    }
+
+    private static void checkPromptSizes(List<PreparedArm> prepared, List<BenchTask> tasks) {
+        for (PreparedArm pa : prepared) {
+            if (!pa.profile().usesPromptArg()) {
+                continue;
+            }
+            for (BenchTask t : tasks) {
+                String prompt = buildPrompt(pa.preambleText(), "", t.instruction(), renderSuffix(pa.suffixText(), t.oracleCmd()));
+                int promptBytes = prompt.getBytes(StandardCharsets.UTF_8).length;
+                if (promptBytes > AgentProfile.MAX_PROMPT_ARG_BYTES) {
+                    throw new IllegalArgumentException(
+                            "El prompt de la tarea '" + t.id() + "' en el brazo '" + pa.arm().label() + "' ("
+                                    + promptBytes + " B) supera el limite de 100 KB ("
+                                    + AgentProfile.MAX_PROMPT_ARG_BYTES
+                                    + " B) para pasarlo por argumento (" + pa.profile().promptFlag() + ")");
+                }
+            }
+        }
+    }
+
+    /** La ficha se calcula una vez por tarea, sobre la base limpia (sin oraculo), y la usan todos los brazos. */
+    private static FichaOutcome computeFicha(
+            AppConfig config, GitClient git, TaskContext ctx, List<String> launcher, PrintStream out)
+            throws InterruptedException {
+        BenchTask task = ctx.task();
+        Path wt = BenchWorktree.newPath(config, "ficha-" + task.id());
+        Path instructionFile = null;
+        try {
+            git.addDetachedWorktree(ctx.repo().path(), wt, task.baseCommit());
+            instructionFile = Files.createTempFile(config.benchWorktreesDir(), "ficha-", ".txt");
+            Files.writeString(instructionFile, task.instruction(), StandardCharsets.UTF_8);
+            return new FichaOutcome(BenchFicha.fetch(launcher, wt, instructionFile, ctx.timeoutSec()), "");
+        } catch (IOException | IllegalArgumentException e) {
+            out.printf("[%s] La ficha falló: %s%n", task.id(), e.getMessage());
+            return new FichaOutcome(null, e.getMessage());
+        } finally {
+            if (instructionFile != null) {
+                try {
+                    Files.deleteIfExists(instructionFile);
+                } catch (IOException ignored) {
+                    // el fichero temporal queda en el scratch del banco
+                }
+            }
+            git.removeWorktreeForce(ctx.repo().path(), wt);
+        }
     }
 
     private static BenchRunRecord runSingleAttempt(
             AppConfig config,
             GitClient git,
             AgentRunner runner,
-            RepoConfig repo,
-            BenchTask task,
+            TaskContext ctx,
             int rep,
-            AgentProfile jsonProfile,
-            String effectiveAgent,
-            String model,
-            String effort,
-            String agentVersion,
-            String prompt,
-            String preambleName,
-            String preambleSha,
-            int effectiveTimeout) throws IOException, InterruptedException {
-        Path wt = newWorktreePath(config, task.id());
+            PreparedArm pa,
+            String effortOverride,
+            FichaOutcome ficha,
+            Path tmpBase,
+            long minFreeBytes,
+            long maxTmpBytes,
+            PrintStream out) throws IOException, InterruptedException {
+        BenchTask task = ctx.task();
+        RepoConfig repo = ctx.repo();
+        BenchArm arm = pa.arm();
+        String model = firstNonBlank(arm.model(), repo.model(), config.agentModel());
+        String effort = firstNonBlank(effortOverride, repo.effort(), config.agentEffort());
+        if (ficha != null && ficha.ficha() == null) {
+            return fichaFailureRecord(task, rep, pa, model);
+        }
+        String fichaText = ficha == null ? "" : ficha.ficha().text();
+        StrongTest strong = arm.strongTest() ? ctx.strong() : null;
+        boolean withStrongTest = strong != null && strong.entersStrongArm();
+        String visibleCommand = arm.strongTest() ? strong.command() : task.oracleCmd();
+        String suffix = arm.strongTest() && !withStrongTest ? "" : renderSuffix(pa.suffixText(), visibleCommand);
+        String prompt = buildPrompt(pa.preambleText(), fichaText, task.instruction(), suffix);
+        Boolean fichaCubre = ficha == null ? null : ficha.ficha().covers(ctx.changedFiles());
+        Integer fichaChars = ficha == null ? null : fichaText.length();
+
+        BenchRunGuard.checkFreeSpace(tmpBase, minFreeBytes);
+        String runId = task.id() + "-r" + rep + "-" + UUID.randomUUID().toString().substring(0, 8);
+        Path runTmp = BenchRunGuard.allocateRunTmp(tmpBase, runId);
+        Map<String, String> extraEnv = BenchRunGuard.buildEnv(runTmp, runId);
+
+        Path wt = BenchWorktree.newPath(config, task.id());
+        AtomicReference<Path> runDirRef = new AtomicReference<>();
+        AtomicReference<Process> activeProcRef = new AtomicReference<>();
+        BenchRunGuard.Watcher watcher = new BenchRunGuard.Watcher(runTmp, runId, wt, maxTmpBytes);
         long startNs = System.nanoTime();
+        boolean effectiveOracleVisible = arm.effectiveOracleVisible(task);
         try {
             git.addDetachedWorktree(repo.path(), wt, task.baseCommit());
-            git.checkoutFilesFromCommit(wt, task.sourceCommit(), task.oracleFiles());
+            if (effectiveOracleVisible) {
+                git.checkoutFilesFromCommit(wt, task.sourceCommit(), task.oracleFiles());
+            }
+            if (withStrongTest) {
+                strong.copyFilesTo(ctx.strongDir(), wt);
+            }
+            if (arm.tool()) {
+                git.addToInfoExclude(repo.path(), ".idefalso/");
+            }
             String baselineCommit = git.commitAllBaseline(wt, "bench-base");
 
             AgentInvocation invocation = new AgentInvocation(
@@ -239,31 +371,75 @@ public final class BenchExecutor {
                     prompt,
                     wt,
                     repo.javaHome(),
-                    jsonProfile,
+                    pa.profile(),
                     model,
                     effort,
                     repo.agent(),
                     true,
-                    effectiveTimeout,
-                    0);
-            AgentRunner.RunResult agentRes = runner.execute(invocation);
-            AgentUsage usage = AgentUsage.parse(effectiveAgent, agentRes.runDir().resolve("stdout.log"));
-            Optional<AgentErrorClassifier.Match> envMatch = AgentErrorClassifier.classify(agentRes);
-            if (envMatch.isEmpty() && usage.agentError()) {
-                envMatch = AgentErrorClassifier.classify(agentRes.stdout(), agentRes.stderr(), 1, agentRes.timedOut());
-            }
+                    ctx.timeoutSec(),
+                    0,
+                    arm.tool(),
+                    extraEnv);
+            AgentRunner.RunResult agentRes = runner.execute(
+                    invocation,
+                    runDirRef::set,
+                    proc -> {
+                        activeProcRef.set(proc);
+                        watcher.setActiveProcess(proc);
+                    },
+                    null);
+            watcher.close();
+            boolean tmpExceeded = watcher.exceeded();
 
-            boolean envFailure = envMatch.isPresent();
-            String envType = envMatch.map(AgentErrorClassifier.Match::family).orElse("");
+            AgentUsage usage = AgentUsage.parse(arm.agent(), agentRes.runDir().resolve("stdout.log"));
+            EnvOutcome env = classifyEnvFailure(tmpExceeded, agentRes, usage, arm.agent());
+            boolean envFailure = env.failure();
+            String envType = env.type();
+
             List<String> touchedFiles = git.touchedFilesSince(wt, baselineCommit);
-            boolean suspicious = task.isSuspicious(touchedFiles);
+            boolean suspicious = task.isSuspicious(touchedFiles, effectiveOracleVisible)
+                    || (withStrongTest && RepoPathRules.touchesAnyPath(touchedFiles, strong.files()));
+            Path runDir = agentRes.runDir();
+            runDirRef.set(runDir);
+            BenchEvidence.writeAgentDiff(wt, baselineCommit, runDir, out);
+            MapaUsage mapa = arm.tool() ? MapaUsage.collect(wt, runDir) : null;
             boolean passed = false;
+            Boolean suitePassed = null;
+            String oracleOutcome = "";
+            Integer oracleTests = null;
+            Boolean strongPassed = null;
+            if (!envFailure && withStrongTest) {
+                strongPassed = runStrongTest(wt, repo, task, strong, ctx, extraEnv, runDir, out);
+            }
             if (!envFailure) {
-                // Reaplica el oraculo para que el agente no pueda alterar los tests que lo evaluan
+                // Pone (o reaplica) el oraculo para que el agente no pueda alterar los tests que lo evaluan
                 git.checkoutFilesFromCommit(wt, task.sourceCommit(), task.oracleFiles());
-                ExternalProcess.Result oracleRes = runOracle(
-                        wt, repo.javaHome(), task.oracleDir(), task.oracleCmd(), effectiveTimeout);
-                passed = !oracleRes.timedOut() && oracleRes.exitCode() == 0;
+                ide.SurefireReportReader.Snapshot snap = ide.SurefireReportReader.Snapshot.capture(wt);
+                ExternalProcess.Result oracleRes = BenchProcess.run(wt, repo.javaHome(), task.oracleDir(),
+                        CommandLine.splitCommand(task.oracleCmd()), ctx.timeoutSec(), extraEnv);
+                ide.SurefireReportReader.Summary summary = ide.SurefireReportReader.Summary.EMPTY;
+                OracleOutcome outcome;
+                if (oracleRes.timedOut()) {
+                    outcome = OracleOutcome.TIEMPO;
+                } else {
+                    try {
+                        summary = snap.readNewReports();
+                        outcome = OracleOutcome.of(oracleRes, summary);
+                    } catch (ide.SurefireReportReader.UnreadableReportException e) {
+                        outcome = OracleOutcome.FALLO_BUILD;
+                    }
+                }
+                oracleOutcome = outcome.name();
+                oracleTests = summary.executedTests();
+                passed = (outcome == OracleOutcome.PASA);
+                BenchEvidence.writeProcessLog(runDir, BenchEvidence.ORACLE_LOG, oracleRes, out);
+                Optional<List<String>> suiteCmd = SuiteSpec.command(task, touchedFiles);
+                if (suiteCmd.isPresent()) {
+                    SuiteRun.Outcome suite = SuiteRun.run(wt, repo.javaHome(), task.oracleDir(), suiteCmd.get(),
+                            ctx.timeoutSec(), task.knownFailures(), extraEnv);
+                    suitePassed = suite.passed();
+                    BenchEvidence.writeProcessLog(runDir, BenchEvidence.SUITE_LOG, suite.process(), out);
+                }
             }
             double seconds = (System.nanoTime() - startNs) / 1_000_000_000.0;
             String recordedModel = !model.isBlank() ? model
@@ -278,10 +454,10 @@ public final class BenchExecutor {
                     usage.nanoAiu(),
                     usage.premiumRequests(),
                     recordedModel,
-                    agentVersion,
+                    pa.agentVersion(),
                     touchedFiles,
                     suspicious,
-                    effectiveAgent,
+                    arm.agent(),
                     usage.inputTokens(),
                     usage.cacheReadTokens(),
                     usage.cacheWriteTokens(),
@@ -289,14 +465,80 @@ public final class BenchExecutor {
                     usage.turns(),
                     usage.costUsd(),
                     usage.agentStatus(),
-                    preambleName,
-                    preambleSha);
+                    pa.preambleName(),
+                    pa.preambleSha(),
+                    arm.label(),
+                    fichaCubre,
+                    fichaChars,
+                    mapa == null ? null : mapa.queries(),
+                    mapa == null ? null : mapa.types(),
+                    suitePassed,
+                    runDir.toAbsolutePath().normalize().toString(),
+                    oracleOutcome,
+                    oracleTests,
+                    strong == null ? "" : strong.kind().id(),
+                    strongPassed);
         } finally {
+            watcher.close();
+            Process proc = activeProcRef.get();
+            if (proc != null && proc.isAlive()) {
+                ProcessTree.kill(proc);
+            }
+            BenchRunGuard.killStrayProcesses(runId, runTmp, wt);
+            long tmpBytes = BenchRunGuard.measureAndClean(
+                    runTmp, runDirRef.get(), watcher.peakBytes(), watcher.exceeded());
+            out.printf(Locale.ROOT, "[%s] rep %d [%s] tmp=%.2f MiB%s%n",
+                    task.id(), rep, arm.label(), tmpBytes / (double) BenchRunGuard.MIB,
+                    watcher.exceeded() ? " (tmp_excedido)" : "");
             git.removeWorktreeForce(repo.path(), wt);
         }
     }
 
-    private static String normalizeAgentName(String raw) {
+    /** Un fallo de entorno es de la maquina o del servicio, no del agente: tmp excedido, cuota, red, sesion. */
+    static EnvOutcome classifyEnvFailure(boolean tmpExceeded, AgentRunner.RunResult agentRes, AgentUsage usage, String agent) {
+        if (tmpExceeded) {
+            return new EnvOutcome(true, "tmp_excedido");
+        }
+        Optional<AgentErrorClassifier.Match> envMatch = AgentErrorClassifier.classify(agentRes);
+        if (envMatch.isEmpty() && usage.agentError()) {
+            envMatch = AgentErrorClassifier.classify(agentRes.stdout(), agentRes.stderr(), 1, agentRes.timedOut());
+        }
+        return new EnvOutcome(envMatch.isPresent(), envMatch.map(AgentErrorClassifier.Match::family).orElse(""));
+    }
+
+    /**
+     * Corre el test del modelo fuerte tal como lo escribio (el agente pudo tocarlo) y lo quita del worktree: el
+     * juez no ha de depender de que ese test compile. Devuelve si paso.
+     */
+    private static boolean runStrongTest(
+            Path wt, RepoConfig repo, BenchTask task, StrongTest strong, TaskContext ctx,
+            Map<String, String> extraEnv, Path runDir, PrintStream out) throws IOException, InterruptedException {
+        strong.copyFilesTo(ctx.strongDir(), wt);
+        ide.SurefireReportReader.Snapshot snap = ide.SurefireReportReader.Snapshot.capture(wt);
+        ExternalProcess.Result res = BenchProcess.run(wt, repo.javaHome(), task.oracleDir(),
+                CommandLine.splitCommand(strong.command()), ctx.timeoutSec(), extraEnv);
+        strong.deleteFilesFrom(wt);
+        BenchEvidence.writeProcessLog(runDir, BenchEvidence.STRONG_LOG, res, out);
+        ide.SurefireReportReader.Summary summary = ide.SurefireReportReader.Summary.EMPTY;
+        if (!res.timedOut()) {
+            try {
+                summary = snap.readNewReports();
+            } catch (ide.SurefireReportReader.UnreadableReportException e) {
+                return false;
+            }
+        }
+        return OracleOutcome.of(res, summary) == OracleOutcome.PASA;
+    }
+
+    /** Sin ficha no se gasta el agente: la ejecucion cuenta como fallo de entorno de tipo «ficha». */
+    private static BenchRunRecord fichaFailureRecord(BenchTask task, int rep, PreparedArm pa, String model) {
+        return new BenchRunRecord(
+                task.id(), rep, false, true, "ficha", 0.0, null, null, model, pa.agentVersion(),
+                List.of(), false, pa.arm().agent(), null, null, null, null, null, null, "",
+                pa.preambleName(), pa.preambleSha(), pa.arm().label(), null, null, null, null, null);
+    }
+
+    static String normalizeAgentName(String raw) {
         if (raw == null || raw.isBlank()) {
             return "copilot";
         }
@@ -307,7 +549,7 @@ public final class BenchExecutor {
         return norm;
     }
 
-    private static AgentProfile resolveAgentProfile(AppConfig config, String agentName) throws IOException {
+    static AgentProfile resolveAgentProfile(AppConfig config, String agentName) throws IOException {
         AgentProfile base;
         if ("claude".equals(agentName)) {
             Path settingsFile = ensureClaudeSandboxSettings(config);
@@ -335,12 +577,26 @@ public final class BenchExecutor {
         return settingsFile;
     }
 
-    private static String buildPrompt(String preambleText, String instruction) {
-        if (preambleText == null || preambleText.isEmpty()) {
-            return instruction;
+    private static String renderSuffix(String suffixTemplate, String visibleCommand) {
+        if (suffixTemplate == null || suffixTemplate.isBlank()) {
+            return "";
         }
-        String sep = preambleText.endsWith("\n") ? "---\n" : "\n---\n";
-        return preambleText + sep + instruction;
+        return suffixTemplate.replace("{{oraculo.cmd}}", visibleCommand);
+    }
+
+    static String buildPrompt(String preambleText, String fichaText, String instruction, String suffixText) {
+        StringBuilder sb = new StringBuilder();
+        if (preambleText != null && !preambleText.isEmpty()) {
+            sb.append(preambleText).append(preambleText.endsWith("\n") ? "---\n" : "\n---\n");
+        }
+        if (fichaText != null && !fichaText.isBlank()) {
+            sb.append(FICHA_HEADER).append(fichaText.strip()).append("\n---\n");
+        }
+        sb.append(instruction);
+        if (suffixText != null && !suffixText.isBlank()) {
+            sb.append("\n---\n").append(suffixText.strip());
+        }
+        return sb.toString();
     }
 
     private static String sha256Hex12(byte[] data) {
@@ -354,103 +610,6 @@ public final class BenchExecutor {
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 no disponible", e);
         }
-    }
-
-    private static void validateOracleOnBaseAndCommit(
-            AppConfig config,
-            RepoConfig repo,
-            GitClient git,
-            String baseCommit,
-            String sourceCommit,
-            List<String> oracleFiles,
-            OracleSpec oracle,
-            int timeoutSec,
-            PrintStream out) throws IOException, InterruptedException {
-        Path baseWt = newWorktreePath(config, "val-base");
-        try {
-            git.addDetachedWorktree(repo.path(), baseWt, baseCommit);
-            git.checkoutFilesFromCommit(baseWt, sourceCommit, oracleFiles);
-            ExternalProcess.Result baseRes = runOracle(
-                    baseWt, repo.javaHome(), oracle.dir(), oracle.cmd(), timeoutSec);
-            if (baseRes.timedOut()) {
-                throw new IllegalArgumentException(
-                        "El oráculo agotó el tiempo (" + timeoutSec + " s) en el commit padre "
-                                + shortSha(baseCommit) + ".");
-            }
-            if (baseRes.exitCode() == 0) {
-                throw new IllegalArgumentException(
-                        "Rechazada: el oráculo pasó en el commit padre (" + shortSha(baseCommit)
-                                + ") con los tests del commit; debe fallar en el padre.");
-            }
-        } finally {
-            git.removeWorktreeForce(repo.path(), baseWt);
-        }
-
-        Path commitWt = newWorktreePath(config, "val-commit");
-        try {
-            git.addDetachedWorktree(repo.path(), commitWt, sourceCommit);
-            ExternalProcess.Result commitRes = runOracle(
-                    commitWt, repo.javaHome(), oracle.dir(), oracle.cmd(), timeoutSec);
-            if (commitRes.timedOut()) {
-                throw new IllegalArgumentException(
-                        "El oráculo agotó el tiempo (" + timeoutSec + " s) en el commit "
-                                + shortSha(sourceCommit) + ".");
-            }
-            if (commitRes.exitCode() != 0) {
-                throw new IllegalArgumentException(
-                        "Rechazada: el oráculo falló en el commit " + shortSha(sourceCommit)
-                                + " (código " + commitRes.exitCode() + "): "
-                                + summarizeOutput(commitRes.stderr(), commitRes.stdout()));
-            }
-        } finally {
-            git.removeWorktreeForce(repo.path(), commitWt);
-        }
-        out.println("Validación del oráculo correcta: falla en padre (" + shortSha(baseCommit)
-                + ") y pasa en commit (" + shortSha(sourceCommit) + ").");
-    }
-
-    private record OracleSpec(String cmd, String dir) {}
-
-    private static OracleSpec resolveOracle(AppConfig config, String repoId, String oracleOverride)
-            throws IOException {
-        if (oracleOverride != null && !oracleOverride.isBlank()) {
-            return new OracleSpec(oracleOverride.trim(), "");
-        }
-        Map<String, TaskDefinition> catalog = TaskCatalog.load(config.tasksFile(repoId));
-        TaskDefinition testTask = catalog.get("test");
-        if (testTask == null || testTask.hasSteps() || testTask.cmd().isBlank()) {
-            throw new IllegalArgumentException(
-                    "No se indicó --oracle y el repo '" + repoId + "' no define una tarea 'test' directa.");
-        }
-        List<String> resolvedTokens = CommandLine.substitute(
-                CommandLine.splitArgs(testTask.cmd()),
-                List.of(),
-                testTask.defaultArgs(),
-                testTask.port());
-        String resolvedCmd = CommandLine.formatWindowsArguments(resolvedTokens);
-        return new OracleSpec(resolvedCmd, testTask.dir());
-    }
-
-    private static ExternalProcess.Result runOracle(
-            Path worktreeDir, String javaHome, String oracleDir, String oracleCmd, int timeoutSec)
-            throws IOException, InterruptedException {
-        Path execDir = (oracleDir == null || oracleDir.isBlank())
-                ? worktreeDir
-                : worktreeDir.resolve(oracleDir).toAbsolutePath().normalize();
-        if (!Files.isDirectory(execDir)) {
-            throw new IllegalArgumentException("El directorio del oráculo no existe en el worktree: " + oracleDir);
-        }
-        List<String> tokens = CommandLine.splitCommand(oracleCmd);
-        List<String> finalCmd = CommandLine.prepareForExecution(tokens, List.of());
-        return ExternalProcess.run(new ExternalProcess.Options(
-                finalCmd,
-                execDir,
-                env -> RepoConfig.applyJavaHome(env, javaHome),
-                null,
-                null,
-                null,
-                ExternalProcess.DEFAULT_MAX_MEMORY_BYTES,
-                timeoutSec * 1000L));
     }
 
     private static String detectAgentVersion(AgentProfile profile) {
@@ -476,37 +635,7 @@ public final class BenchExecutor {
         return "";
     }
 
-    private static Path newWorktreePath(AppConfig config, String prefix) {
-        String safe = prefix.replaceAll("[^a-zA-Z0-9._-]", "-");
-        return config.benchWorktreesDir().resolve(safe + "-" + UUID.randomUUID().toString().substring(0, 8));
-    }
-
-    private static String resolveLabel(String labelOverride, String modelOverride, String configModel) {
-        if (labelOverride != null && !labelOverride.isBlank()) {
-            return labelOverride.trim();
-        }
-        if (modelOverride != null && !modelOverride.isBlank()) {
-            return modelOverride.trim();
-        }
-        if (configModel != null && !configModel.isBlank()) {
-            return configModel.trim();
-        }
-        return "default";
-    }
-
-    private static String summarizeOutput(String stderr, String stdout) {
-        String raw = (stderr != null && !stderr.isBlank()) ? stderr.trim() : (stdout == null ? "" : stdout.trim());
-        if (raw.length() <= 240) {
-            return raw;
-        }
-        return raw.substring(0, 237) + "...";
-    }
-
-    private static String shortSha(String sha) {
-        return sha.length() > 7 ? sha.substring(0, 7) : sha;
-    }
-
-    private static String firstNonBlank(String... values) {
+    static String firstNonBlank(String... values) {
         for (String v : values) {
             if (v != null && !v.isBlank()) {
                 return v.trim();

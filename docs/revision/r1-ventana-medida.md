@@ -44,4 +44,4 @@ Probado contra `ide serve` real del worktree con 2 repos (`alpha` con tarea `run
 
 ## Qué no se ha podido probar
 
-- Comportamiento interactivo con ratón/teclado de usuario humano en Edge sobre Windows VDI (solo probado en Linux con Chrome headless vía CDP y `node --test`).
+- Comportamiento interactivo con ratón/teclado de usuario humano en Edge sobre Windows (solo probado en Linux con Chrome headless vía CDP y `node --test`).

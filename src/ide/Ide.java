@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -59,12 +60,20 @@ public final class Ide {
                 case "repo" -> handleRepo(args, repoStore, config, git, out, err);
                 case "handoff" -> handleHandoff(args, config, repoStore, handoffStore, chatStore, git, runner, cwd, reader, out, err);
                 case "ask" -> handleAsk(args, config, repoStore, handoffStore, chatStore, git, runner, cwd, reader, out, err);
+                case "descartar" -> handleDescartar(args, config, repoStore, cwd, out, err);
+                case "verificar" -> handleVerificar(args, config, repoStore, taskRunner, cwd, reader, out, err);
                 case "chat" -> handleChat(args, repoStore, chatStore, cwd, out, err);
                 case "run" -> handleRun(args, config, repoStore, taskRunner, cwd, reader, out, err);
                 case "ps" -> handlePs(registry, out);
                 case "stop" -> handleStop(args, registry, out, err);
                 case "tasks" -> handleTasks(args, config, repoStore, cwd, out, err);
                 case "bench" -> ide.bench.BenchCommand.handle(args, config, repoStore, git, runner, out, err);
+                case "mapa" -> ide.mapa.MapaCommand.handle(Arrays.copyOfRange(args, 1, args.length), cwd, out, err);
+                case "prepush" -> ide.pr.PrepushCommand.handle(args, config, repoStore, out, err);
+                case "pr" -> ide.pr.PrCommand.handle(args, config, repoStore, out, err);
+                case "commit" -> ide.pr.PrDeliveryCommand.handleCommit(args, config, repoStore, out, err);
+                case "push" -> ide.pr.PrDeliveryCommand.handlePush(args, config, repoStore, out, err);
+                case "sonar" -> ide.pr.SonarCommand.handle(args, config, repoStore, out, err);
                 case "serve" -> handleServe(args, config, cwd, out, err);
                 case "-h", "--help", "help" -> {
                     printUsage(out);
@@ -76,7 +85,7 @@ public final class Ide {
                     yield 1;
                 }
             };
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | FotoStore.FotoException e) {
             err.println("Error: " + e.getMessage());
             return 1;
         } catch (Exception e) {
@@ -245,35 +254,18 @@ public final class Ide {
                 yield 0;
             }
             case "update" -> {
-                String globalInstr = handoffStore.readGlobalInstructions();
-                String repoInstr = handoffStore.readRepoInstructions(id);
-                String current = handoffStore.read(id);
-                String conversation = chatStore.formatForPrompt(id, config.chatTurns(), config.chatMaxBytes());
-                String diffStat = git.diffStat(repo.path());
-                String prompt = HandoffTemplate.updateFromChatPrompt(
-                        globalInstr, repoInstr, current, conversation, diffStat, config.handoffMaxBytes());
-                String effectiveModel = firstNonBlank(config.handoffModel(), repo.model(), config.agentModel());
-                AgentInvocation invocation = new AgentInvocation(
-                        id,
-                        "handoff-update",
-                        prompt,
-                        repo.path(),
-                        repo.javaHome(),
-                        config.agentProfile(),
-                        effectiveModel,
-                        config.handoffEffort(),
-                        "",
-                        false,
-                        config.agentTimeoutSec(),
-                        config.agentRetries()
-                );
-                AgentRunner.RunResult res = runner.execute(invocation);
-                warnIfTruncated(res, err);
-                if (!checkAgentSuccess(res, "handoff update", err)) {
-                    yield 1;
+                AgentWorkflow workflow = new AgentWorkflow(config, handoffStore, chatStore, git, runner);
+                AgentWorkflow.HandoffUpdateOutcome outcome = workflow.executeHandoffUpdateFromChat(
+                        repo, AgentWorkflow.Hooks.NONE);
+                AgentRunner.RunResult res = outcome.result();
+                if (res != null) {
+                    warnIfTruncated(res, err);
+                    if (!checkAgentSuccess(res, "handoff update", err)) {
+                        yield 1;
+                    }
                 }
-                handoffStore.reviewAndApply(
-                        id, res.stdout(), res.runDir(), config.handoffMaxBytes(), git, reader, out, err);
+                handoffStore.presentAndApply(
+                        id, outcome.proposal(), config.handoffMaxBytes(), reader, out, err);
                 yield 0;
             }
             case "compact" -> {
@@ -314,6 +306,12 @@ public final class Ide {
         };
     }
 
+    private static final Set<String> ASK_VALUE_OPTIONS = Set.of("--model", "--effort", "--skill", "--preambulo", "--test");
+
+    private static final String ASK_USAGE = "Uso: ask [<id>] \"<tarea>\" [--model M] [--effort E] [--skill S|--preambulo F] [--write]"
+            + " [--test <Clase[#método]>[,…]] [--lanzar-igual] [--json] [--no-update]\n"
+            + "     ask [<id>] --reintentar [--json] [--no-update]";
+
     private static int handleAsk(
             String[] args,
             AppConfig config,
@@ -328,8 +326,15 @@ public final class Ide {
             PrintStream err) throws IOException, InterruptedException {
         String cliModel = "";
         String cliEffort = "";
+        String cliSkill = "";
+        String cliPreambulo = "";
+        String cliTest = "";
+        boolean testGiven = false;
         boolean write = false;
         boolean noUpdate = false;
+        boolean lanzarIgual = false;
+        boolean reintentar = false;
+        boolean json = false;
         List<String> positional = new ArrayList<>();
         boolean endOfOptions = false;
 
@@ -337,124 +342,208 @@ public final class Ide {
             String token = args[i];
             if (!endOfOptions && "--".equals(token)) {
                 endOfOptions = true;
-            } else if (!endOfOptions && "--model".equals(token)) {
+            } else if (!endOfOptions && ASK_VALUE_OPTIONS.contains(token)) {
                 if (i + 1 >= args.length) {
-                    throw new IllegalArgumentException("Falta valor para --model");
+                    return askUsageError(err, "Falta valor para " + token);
                 }
-                cliModel = args[++i];
-            } else if (!endOfOptions && "--effort".equals(token)) {
-                if (i + 1 >= args.length) {
-                    throw new IllegalArgumentException("Falta valor para --effort");
+                String value = args[++i];
+                switch (token) {
+                    case "--model" -> cliModel = value;
+                    case "--effort" -> cliEffort = value;
+                    case "--skill" -> cliSkill = value;
+                    case "--preambulo" -> cliPreambulo = value;
+                    default -> {
+                        cliTest = value;
+                        testGiven = true;
+                    }
                 }
-                cliEffort = args[++i];
             } else if (!endOfOptions && "--write".equals(token)) {
                 write = true;
+            } else if (!endOfOptions && "--lanzar-igual".equals(token)) {
+                lanzarIgual = true;
+            } else if (!endOfOptions && "--reintentar".equals(token)) {
+                reintentar = true;
+            } else if (!endOfOptions && "--json".equals(token)) {
+                json = true;
             } else if (!endOfOptions && "--no-update".equals(token)) {
                 noUpdate = true;
             } else if (!endOfOptions && token.startsWith("--")) {
-                throw new IllegalArgumentException("Opción desconocida en ask: " + token);
+                return askUsageError(err, "Opción desconocida en ask: " + token);
             } else {
                 positional.add(token);
             }
         }
 
-        if (positional.isEmpty() || positional.size() > 2) {
-            err.println("Uso: ask [<id>] \"<tarea>\" [--model M] [--effort E] [--write] [--no-update]");
-            return 1;
+        if (reintentar) {
+            write = true;
+        }
+        if (positional.size() > (reintentar ? 1 : 2) || (!reintentar && positional.isEmpty())) {
+            err.println(ASK_USAGE);
+            return 2;
+        }
+        if (!cliSkill.isBlank() && !cliPreambulo.isBlank()) {
+            return askUsageError(err, "No se puede combinar --skill y --preambulo a la vez");
+        }
+        if (testGiven && cliTest.isBlank()) {
+            return askUsageError(err, ArregloService.TEST_VACIO);
+        }
+        if (!write && (!cliTest.isBlank() || lanzarIgual || json)) {
+            return askUsageError(err, "--test, --lanzar-igual y --json solo valen con --write.");
         }
 
-        RepoConfig repo = positional.size() == 2
-                ? repoStore.load(positional.get(0))
-                : repoStore.resolveFromDirectory(cwd);
-        String id = repo.id();
-        String rawTask = positional.size() == 2 ? positional.get(1) : positional.get(0);
-
-        SecretRedactor.Result redaction = SecretRedactor.redact(rawTask);
-        if (redaction.hasRedactions()) {
-            err.println("AVISO: Filtro de secretos: " + redaction.totalRedactions()
-                    + " secreto(s) redactado(s) (" + redaction.summary() + ").");
+        boolean explicitRepo = reintentar ? positional.size() == 1 : positional.size() == 2;
+        RepoConfig repo;
+        SkillCatalog.SkillSelection skillSelection;
+        try {
+            repo = explicitRepo
+                    ? repoStore.load(positional.get(0))
+                    : repoStore.resolveFromDirectory(cwd);
+            SkillCatalog skills = new SkillCatalog(config);
+            if (!cliPreambulo.isBlank()) {
+                skillSelection = skills.loadFromFile(cwd.resolve(cliPreambulo));
+            } else {
+                String effectiveSkill = SkillCatalog.resolveEffectiveSkill(repo, write, cliSkill, config);
+                skillSelection = skills.resolveById(effectiveSkill);
+            }
+        } catch (IllegalArgumentException e) {
+            // Repositorio, skill o preámbulo que no existen: también es un error de uso.
+            return askUsageError(err, e.getMessage());
         }
-        String task = redaction.text();
-
-        String globalInstr = handoffStore.readGlobalInstructions();
-        String repoInstr = handoffStore.readRepoInstructions(id);
-        String handoff = handoffStore.read(id);
-        String conversation = chatStore.formatForPrompt(id, config.chatTurns(), config.chatMaxBytes());
-        String model = firstNonBlank(cliModel, repo.model(), config.agentModel());
-        String effort = firstNonBlank(cliEffort, repo.effort(), config.agentEffort());
-        String diffBefore = git.diffStat(repo.path());
-
-        AgentInvocation taskCall = new AgentInvocation(
-                id,
-                "ask",
-                HandoffTemplate.askPrompt(globalInstr, repoInstr, handoff, conversation, task),
-                repo.path(),
-                repo.javaHome(),
-                config.agentProfile(),
-                model,
-                effort,
-                repo.agent(),
-                write,
-                config.agentTimeoutSec(),
-                config.agentRetries()
-        );
-
-        AgentRunner.RunResult taskResult = runner.execute(taskCall);
-        warnIfTruncated(taskResult, err);
-        if (!checkAgentSuccess(taskResult, "ask", err)) {
-            return 1;
+        // Una tarea de escritura por repo a la vez, entre procesos: la orden y la ventana piden el mismo cerrojo.
+        EscrituraLock escritura = null;
+        if (write) {
+            try {
+                escritura = EscrituraLock.acquire(config.escrituraLockFile(repo.id()), repo.id());
+            } catch (EscrituraLock.BusyException e) {
+                return askUsageError(err, e.getMessage());
+            }
         }
-        out.print(taskResult.stdout());
-        if (!taskResult.stdout().endsWith("\n")) {
-            out.println();
+        try {
+            String id = repo.id();
+            String rawTask = reintentar ? "" : positional.get(positional.size() - 1);
+
+            // En modo escritura siempre hay plan: con test que decide o, sin él, con el aviso de «Sin test que decida».
+            ArregloService arreglo = new ArregloService(config,
+                    new VeredictoService(config, new FotoStore(config), new TaskRunner(config, new TaskRegistry(config))));
+            UltimoStore ultimo = new UltimoStore(config);
+            ArregloService.Plan plan = null;
+            if (write) {
+                try {
+                    plan = arreglo.plan(repo, new ArregloService.Peticion(rawTask, cliTest, lanzarIgual, reintentar));
+                } catch (ArregloService.UsageException e) {
+                    err.println("Error: " + e.getMessage());
+                    return 2;
+                }
+                for (String aviso : plan.avisos()) {
+                    err.println("AVISO: " + aviso);
+                }
+                // Empieza otra tarea de escritura: el resultado anterior ya no describe nada (el servidor lo lee de este mismo fichero)
+                ultimo.forget(id);
+            }
+            // Con --json, stdout es solo el JSON: todo lo demás va a stderr.
+            PrintStream talk = json ? err : out;
+
+            AgentWorkflow workflow = new AgentWorkflow(config, handoffStore, chatStore, git, runner);
+            String taskText = plan == null ? rawTask : plan.tarea();
+            String model = cliModel;
+            String effort = cliEffort;
+            boolean writeMode = write;
+            boolean skipUpdate = noUpdate;
+            ArregloService.Lanzador launcher = tail -> {
+                AgentWorkflow.PreparedAsk prepared = workflow.prepareAsk(
+                        repo, taskText, skillSelection, model, effort, writeMode, skipUpdate, "", tail);
+                if (prepared.fotoOutcome() != null) {
+                    FotoStore.CaptureOutcome fo = prepared.fotoOutcome();
+                    if (fo.captured()) {
+                        err.println("Foto " + fo.fotoId() + ": " + fo.fileCount() + " ficheros guardados.");
+                    }
+                    if (fo.warning() != null && !fo.warning().isBlank()) {
+                        err.println(fo.warning());
+                    }
+                }
+                if (prepared.inputRedaction().hasRedactions()) {
+                    err.println("AVISO: Filtro de secretos: " + prepared.inputRedaction().totalRedactions()
+                            + " secreto(s) redactado(s) (" + prepared.inputRedaction().summary() + ").");
+                }
+                return workflow.executeAsk(prepared, AgentWorkflow.Hooks.NONE);
+            };
+
+            ArregloService.Resultado decision = null;
+            AgentWorkflow.AskOutcome outcome;
+            if (plan == null) {
+                outcome = launcher.lanzar("");
+            } else {
+                try {
+                    decision = arreglo.ejecutar(plan, launcher, reader, talk, err, TaskRunner.RunHooks.NONE);
+                } catch (ArregloService.UsageException e) {
+                    // El test que decide no ejecuta nada: no decide, no se gastó el agente, y es un error de uso (2).
+                    // Un rechazo no es un resultado: no se guarda, y el anterior ya se borró al empezar la tarea
+                    return askUsageError(err, e.getMessage());
+                }
+                // El servidor lee el resultado de la orden de este fichero; va antes de soltar el cerrojo de escritura
+                ultimo.write(id, decision, git.currentBranch(repo.path()));
+                outcome = decision.outcome();
+            }
+            if (outcome == null) {
+                // El test ya pasaba y no se lanzó el agente.
+                printDecision(decision, json, out);
+                return decision.codigoSalida();
+            }
+
+            AgentRunner.RunResult taskResult = outcome.taskResult();
+            warnIfTruncated(taskResult, err);
+            if (!checkAgentSuccess(taskResult, "ask", err)) {
+                return 1;
+            }
+            talk.print(taskResult.stdout());
+            if (!taskResult.stdout().endsWith("\n")) {
+                talk.println();
+            }
+            if (outcome.replyRedaction() != null && outcome.replyRedaction().hasRedactions()) {
+                err.println("AVISO: Filtro de secretos en respuesta: " + outcome.replyRedaction().totalRedactions()
+                        + " secreto(s) redactado(s) (" + outcome.replyRedaction().summary() + ").");
+            }
+            if (write) {
+                VeredictoService vs = new VeredictoService(config, new FotoStore(config),
+                        new TaskRunner(config, new TaskRegistry(config)));
+                String parteA = VeredictoService.formatParteALines(vs.summarize(repo));
+                if (!parteA.isEmpty()) {
+                    err.println(parteA);
+                }
+            }
+            printDecision(decision, json, out);
+            int exit = decision == null ? 0 : decision.codigoSalida();
+            if ("UPDATE_FAILED".equals(outcome.handoffStatus())) {
+                err.println("AVISO: Falló la llamada para actualizar el handoff; el documento no cambia.");
+                return exit;
+            }
+            if (outcome.proposal() != null) {
+                handoffStore.presentAndApply(
+                        id, outcome.proposal(), config.handoffMaxBytes(), reader, talk, err);
+            }
+            return exit;
+        } finally {
+            if (escritura != null) {
+                escritura.close();
+            }
         }
+    }
 
-        SecretRedactor.Result replyRedaction = SecretRedactor.redact(taskResult.stdout());
-        if (replyRedaction.hasRedactions()) {
-            err.println("AVISO: Filtro de secretos en respuesta: " + replyRedaction.totalRedactions()
-                    + " secreto(s) redactado(s) (" + replyRedaction.summary() + ").");
+    /** Un error de uso de ask sale con 2; el 1 queda para «el test no pasa». */
+    private static int askUsageError(PrintStream err, String message) {
+        err.println("Error: " + message);
+        return 2;
+    }
+
+    private static void printDecision(ArregloService.Resultado decision, boolean json, PrintStream out) {
+        if (decision == null) {
+            return;
         }
-        String safeReply = replyRedaction.text();
-
-        chatStore.appendTurn(id, task, safeReply, config.chatTurns());
-
-        if (noUpdate || "nunca".equals(config.handoffUpdate())) {
-            return 0;
+        if (json) {
+            out.println(ArregloJson.toJson(decision));
+        } else {
+            out.println(ArregloService.formatTexto(decision));
         }
-
-        String diffAfter = git.diffStat(repo.path());
-        boolean changedDuringTask = !diffAfter.equals(diffBefore);
-        if ("auto".equals(config.handoffUpdate()) && !write && !changedDuringTask) {
-            return 0;
-        }
-
-        String updatePrompt = HandoffTemplate.updatePrompt(
-                globalInstr, repoInstr, handoff, task, safeReply, diffAfter, config.handoffMaxBytes());
-        String updateModel = firstNonBlank(config.handoffModel(), model);
-
-        AgentInvocation updateCall = new AgentInvocation(
-                id,
-                "handoff-update",
-                updatePrompt,
-                repo.path(),
-                repo.javaHome(),
-                config.agentProfile(),
-                updateModel,
-                config.handoffEffort(),
-                "",
-                false,
-                config.agentTimeoutSec(),
-                config.agentRetries()
-        );
-        AgentRunner.RunResult updateResult = runner.execute(updateCall);
-        warnIfTruncated(updateResult, err);
-        if (!checkAgentSuccess(updateResult, "actualización de handoff", err)) {
-            err.println("AVISO: Falló la llamada para actualizar el handoff; el documento no cambia.");
-            return 0;
-        }
-        handoffStore.reviewAndApply(
-                id, updateResult.stdout(), updateResult.runDir(), config.handoffMaxBytes(), git, reader, out, err);
-        return 0;
     }
 
     private static int handleChat(
@@ -724,7 +813,13 @@ public final class Ide {
                 "/web/styles.css",
                 "/web/core.js",
                 "/web/app.js",
+                "/web/editor.js",
+                "/web/agent.js",
+                "/web/palette.js",
+                "/web/git.js",
+                "/web/entrega.js",
                 "/api/repos",
+                "/api/skills",
                 "/api/status",
                 "/api/guardian/status")) {
             trainHttpGet(port, path, cookie);
@@ -801,12 +896,85 @@ public final class Ide {
     }
 
     private static String firstNonBlank(String... values) {
-        for (String v : values) {
-            if (v != null && !v.isBlank()) {
-                return v.trim();
+        return AgentWorkflow.firstNonBlank(values);
+    }
+
+    private static int handleDescartar(
+            String[] args,
+            AppConfig config,
+            RepoStore repoStore,
+            Path cwd,
+            PrintStream out,
+            PrintStream err) throws IOException, InterruptedException {
+        String repoId = "";
+        boolean all = false;
+        String file = "";
+        for (int i = 1; i < args.length; i++) {
+            String tok = args[i];
+            if ("--repo".equals(tok)) {
+                if (i + 1 >= args.length) {
+                    throw new IllegalArgumentException("Falta valor para --repo");
+                }
+                repoId = args[++i];
+            } else if ("--todo".equals(tok)) {
+                all = true;
+            } else if (tok.startsWith("--")) {
+                throw new IllegalArgumentException("Opción desconocida en descartar: " + tok);
+            } else if (file.isEmpty()) {
+                file = tok;
+            } else {
+                throw new IllegalArgumentException("Demasiados argumentos en descartar");
             }
         }
-        return "";
+        if (all == !file.isEmpty()) {
+            err.println("Uso: descartar [--repo <id>] (<fichero> | --todo)");
+            return 1;
+        }
+        RepoConfig repo = repoId.isBlank() ? repoStore.resolveFromDirectory(cwd) : repoStore.load(repoId);
+        FotoStore.DiscardResult res = new FotoStore(config).discard(repo, all ? "" : file);
+        if (all) {
+            // Descartar todo deja los ficheros como estaban: el resultado de la tarea ya no describe nada
+            new UltimoStore(config).forget(repo.id());
+        }
+        out.println("Descarte completado (" + res.message() + ")");
+        if (!res.restoredPaths().isEmpty()) {
+            out.println("Restaurados: " + String.join(", ", res.restoredPaths()));
+        }
+        if (!res.deletedPaths().isEmpty()) {
+            out.println("Borrados: " + String.join(", ", res.deletedPaths()));
+        }
+        return 0;
+    }
+
+    private static int handleVerificar(
+            String[] args,
+            AppConfig config,
+            RepoStore repoStore,
+            TaskRunner taskRunner,
+            Path cwd,
+            BufferedReader reader,
+            PrintStream out,
+            PrintStream err) throws IOException, InterruptedException {
+        String repoId = "";
+        boolean noWait = false;
+        for (int i = 1; i < args.length; i++) {
+            String tok = args[i];
+            if ("--repo".equals(tok)) {
+                if (i + 1 >= args.length) {
+                    throw new IllegalArgumentException("Falta valor tras --repo");
+                }
+                repoId = args[++i];
+            } else if ("--no-wait".equals(tok)) {
+                noWait = true;
+            } else {
+                throw new IllegalArgumentException("Opción desconocida en verificar: " + tok);
+            }
+        }
+        RepoConfig repo = repoId.isBlank() ? repoStore.resolveFromDirectory(cwd) : repoStore.load(repoId);
+        VeredictoService vs = new VeredictoService(config, new FotoStore(config), taskRunner);
+        VeredictoService.VeredictoRecord rec = vs.verify(repo, noWait, reader, out, err);
+        out.println(VeredictoService.formatVeredictoOutput(rec));
+        return rec.passed() ? 0 : 1;
     }
 
     private static void printUsage(PrintStream out) {
@@ -820,13 +988,24 @@ public final class Ide {
                   handoff compact [<id>]
                   handoff history [<id>]
                   handoff link [<id>]
-                  ask [<id>] "<tarea>" [--model M] [--effort E] [--write] [--no-update]
+                  ask [<id>] "<tarea>" [--model M] [--effort E] [--skill S|--preambulo F] [--write] [--no-update]
+                      [--test <Clase[#método]>[,…]] [--lanzar-igual] [--json]   Con --write: el test que decide
+                  ask [<id>] --reintentar [--json]              Otra sesión con la tarea, el mismo test y el fallo anterior
+                  descartar [--repo <id>] (<fichero> | --todo)   Descarta cambios desde la última foto (<fichero> relativo a la raíz del repo)
+                  verificar [--repo <id>] [--no-wait]           Verifica cambios tras --write corriendo tests afectados
                   chat new [<id>]
                   run [<id>] <tarea> [--no-wait] [--port-auto] [args...]
                   ps
                   stop <id> <tarea>
                   tasks [<id>]
                   bench <new|run|report> ...
+                  mapa [--dir <ruta>] <llamadores|llamados|camino|impacto|ficha> ... (ide mapa --help)
+                  prepush <repo> [--json] [--titulo "<texto>"]  Comprueba reglas antes del push
+                  pr <repo> [--json]                            Consulta la PR de la rama y sus checks
+                  pr crear <repo> --visto <hash> [...]          Crea la PR en borrador
+                  commit <repo> -m "<msg>" <fichero>...         Commit selectivo de ficheros
+                  push <repo> --visto <hash> [...]              Push seguro de la rama
+                  sonar <repo> <fichero.xlsx> [--json]          Carga un informe de Sonar y comprueba si está viejo
                   serve [--open] [--aot-train]""");
     }
 }

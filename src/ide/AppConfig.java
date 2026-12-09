@@ -2,59 +2,97 @@ package ide;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 
 public final class AppConfig {
 
+    private static final DateTimeFormatter RUN_TS = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS");
+
     private final Path homeDir;
     private final AgentProfile agentProfile;
     private final String agentModel;
     private final String agentEffort;
+    private final String agentSkill;
+    private final String agentSkillWrite;
+    private final List<String> agentModels;
+    private final List<String> agentEfforts;
+    private final boolean agentNoCustomInstructions;
+    private final List<String> agentWriteShellTools;
     private final int agentTimeoutSec;
     private final int agentRetries;
     private final String handoffModel;
     private final String handoffEffort;
-    private final String handoffUpdate;
+    private final HandoffUpdatePolicy handoffUpdatePolicy;
     private final int handoffMaxBytes;
     private final int chatTurns;
     private final int chatMaxBytes;
+    private final long fotoMaxBytes;
+    private final int verificarTimeoutSec;
     private final Map<String, String> jdks;
     private final Map<String, String> agentCommands;
+    private final String benchLauncher;
+    private final String ghCommand;
 
     private AppConfig(
             Path homeDir,
             AgentProfile agentProfile,
             String agentModel,
             String agentEffort,
+            String agentSkill,
+            String agentSkillWrite,
+            List<String> agentModels,
+            List<String> agentEfforts,
+            boolean agentNoCustomInstructions,
+            List<String> agentWriteShellTools,
             int agentTimeoutSec,
             int agentRetries,
             String handoffModel,
             String handoffEffort,
-            String handoffUpdate,
+            HandoffUpdatePolicy handoffUpdatePolicy,
             int handoffMaxBytes,
             int chatTurns,
             int chatMaxBytes,
+            long fotoMaxBytes,
+            int verificarTimeoutSec,
             Map<String, String> jdks,
-            Map<String, String> agentCommands) {
+            Map<String, String> agentCommands,
+            String benchLauncher,
+            String ghCommand) {
         this.homeDir = homeDir;
         this.agentProfile = agentProfile;
         this.agentModel = agentModel;
         this.agentEffort = agentEffort;
+        this.agentSkill = agentSkill;
+        this.agentSkillWrite = agentSkillWrite;
+        this.agentModels = agentModels;
+        this.agentEfforts = agentEfforts;
+        this.agentNoCustomInstructions = agentNoCustomInstructions;
+        this.agentWriteShellTools = agentWriteShellTools;
         this.agentTimeoutSec = agentTimeoutSec;
         this.agentRetries = agentRetries;
         this.handoffModel = handoffModel;
         this.handoffEffort = handoffEffort;
-        this.handoffUpdate = handoffUpdate;
+        this.handoffUpdatePolicy = handoffUpdatePolicy;
         this.handoffMaxBytes = handoffMaxBytes;
         this.chatTurns = chatTurns;
         this.chatMaxBytes = chatMaxBytes;
+        this.fotoMaxBytes = fotoMaxBytes;
+        this.verificarTimeoutSec = verificarTimeoutSec;
         this.jdks = jdks;
         this.agentCommands = agentCommands;
+        this.benchLauncher = benchLauncher;
+        this.ghCommand = ghCommand;
     }
 
     public static Path resolveHomeDir() {
@@ -78,6 +116,8 @@ public final class AppConfig {
                 props.load(reader);
             }
         }
+        boolean noCustomInstructions = Boolean.parseBoolean(trimOrDefault(props.getProperty("agent.noCustomInstructions"), "false"));
+        List<String> writeShellTools = parseCsvList(props.getProperty("agent.writeShellTools"), List.of());
         AgentProfile profile = new AgentProfile(
                 trimOrDefault(props.getProperty("agent.command"), AgentProfile.DEFAULT_COMMAND),
                 trimOrDefault(props.getProperty("agent.args.base"), AgentProfile.DEFAULT_BASE_ARGS),
@@ -87,19 +127,28 @@ public final class AppConfig {
                 trimOrDefault(props.getProperty("agent.flag.effort"), AgentProfile.DEFAULT_EFFORT_FLAG),
                 trimOrDefault(props.getProperty("agent.flag.agent"), AgentProfile.DEFAULT_AGENT_FLAG)
         );
+        if (noCustomInstructions || !writeShellTools.isEmpty()) {
+            profile = profile.withCopilotOptions(noCustomInstructions, writeShellTools);
+        }
         String model = trimOrDefault(props.getProperty("agent.model"), "");
         String effort = trimOrDefault(props.getProperty("agent.effort"), "");
         if (effort.isEmpty()) {
             effort = trimOrDefault(props.getProperty("agent.reasoningEffort"), "");
         }
+        String skill = trimOrDefault(props.getProperty("agent.skill"), "");
+        String skillWrite = trimOrDefault(props.getProperty("agent.skill.write"), "java-arreglar-v2");
+        List<String> models = parseCsvList(props.getProperty("agent.models"), List.of());
+        List<String> efforts = parseCsvList(props.getProperty("agent.efforts"), List.of("low", "medium", "high", "xhigh"));
         int timeoutSec = parsePositiveInt(props.getProperty("agent.timeoutSec"), 300, "agent.timeoutSec");
         int retries = parseNonNegativeInt(props.getProperty("agent.retries"), 1, "agent.retries");
         String hModel = trimOrDefault(props.getProperty("handoff.model"), "");
         String hEffort = trimOrDefault(props.getProperty("handoff.effort"), "");
-        String hUpdate = parseHandoffUpdate(props.getProperty("handoff.update"));
+        HandoffUpdatePolicy hUpdate = HandoffUpdatePolicy.parse(props.getProperty("handoff.update"));
         int maxBytes = parsePositiveInt(props.getProperty("handoff.maxBytes"), 12000, "handoff.maxBytes");
         int turns = parsePositiveInt(props.getProperty("chat.turns"), 6, "chat.turns");
         int cMaxBytes = parsePositiveInt(props.getProperty("chat.maxBytes"), 12000, "chat.maxBytes");
+        long fotoMax = parsePositiveLong(props.getProperty("foto.maxBytes"), 200L * 1024L * 1024L, "foto.maxBytes");
+        int verificarTimeout = parsePositiveInt(props.getProperty("verificar.timeoutSeg"), 600, "verificar.timeoutSeg");
 
         Map<String, String> jdkMap = new LinkedHashMap<>();
         Map<String, String> agentCmdMap = new LinkedHashMap<>();
@@ -119,9 +168,13 @@ public final class AppConfig {
             }
         }
 
-        return new AppConfig(normalized, profile, model, effort, timeoutSec, retries,
-                hModel, hEffort, hUpdate, maxBytes, turns, cMaxBytes,
-                Collections.unmodifiableMap(jdkMap), Collections.unmodifiableMap(agentCmdMap));
+        return new AppConfig(normalized, profile, model, effort, skill, skillWrite,
+                models, efforts, noCustomInstructions, writeShellTools,
+                timeoutSec, retries,
+                hModel, hEffort, hUpdate, maxBytes, turns, cMaxBytes, fotoMax, verificarTimeout,
+                Collections.unmodifiableMap(jdkMap), Collections.unmodifiableMap(agentCmdMap),
+                trimOrDefault(props.getProperty("bench.lanzador"), ""),
+                trimOrDefault(props.getProperty("gh.command"), "gh"));
     }
 
     public void ensureInitialized() throws IOException {
@@ -142,7 +195,7 @@ public final class AppConfig {
             props.setProperty("agent.retries", Integer.toString(agentRetries));
             props.setProperty("handoff.model", handoffModel);
             props.setProperty("handoff.effort", handoffEffort);
-            props.setProperty("handoff.update", handoffUpdate);
+            props.setProperty("handoff.update", handoffUpdatePolicy.wireName());
             props.setProperty("handoff.maxBytes", Integer.toString(handoffMaxBytes));
             props.setProperty("chat.turns", Integer.toString(chatTurns));
             props.setProperty("chat.maxBytes", Integer.toString(chatMaxBytes));
@@ -166,6 +219,46 @@ public final class AppConfig {
 
     public Path globalInstructionsFile() {
         return homeDir.resolve("global.md");
+    }
+
+    public Path skillsDir() {
+        return homeDir.resolve("skills");
+    }
+
+    public Path allocateRunDir(String repoId, String label) throws IOException {
+        Path runsDir = runsDir(repoId);
+        Files.createDirectories(runsDir);
+        String safeLabel = (label == null || label.isBlank())
+                ? "run"
+                : label.replaceAll("[^a-zA-Z0-9._-]", "_");
+        String base = RUN_TS.format(LocalDateTime.now()) + "-" + safeLabel;
+        Path candidate = runsDir.resolve(base);
+        int seq = 1;
+        while (Files.exists(candidate)) {
+            candidate = runsDir.resolve(base + "-" + seq);
+            seq++;
+        }
+        Files.createDirectories(candidate);
+        return candidate;
+    }
+
+    public static void writeStringAtomically(Path target, String content) throws IOException {
+        Path parent = target.toAbsolutePath().normalize().getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
+        String prefix = target.getFileName().toString() + "." + ProcessHandle.current().pid() + ".";
+        Path tmp = Files.createTempFile(parent, prefix, ".tmp");
+        try {
+            Files.writeString(tmp, content == null ? "" : content, StandardCharsets.UTF_8);
+            try {
+                Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(tmp);
+        }
     }
 
     public Path reposDir() {
@@ -193,6 +286,18 @@ public final class AppConfig {
         return repoDir(id).resolve("chat.md");
     }
 
+    public Path arregloFile(String id) {
+        return repoDir(id).resolve("arreglo.properties");
+    }
+
+    public Path ultimoFile(String id) {
+        return repoDir(id).resolve("ultimo.json");
+    }
+
+    public Path escrituraLockFile(String id) {
+        return repoDir(id).resolve("escritura.lock");
+    }
+
     public Path historyDir(String id) {
         return repoDir(id).resolve("history");
     }
@@ -203,6 +308,10 @@ public final class AppConfig {
 
     public Path tasksFile(String id) {
         return repoDir(id).resolve("tareas.properties");
+    }
+
+    public Path fotosDir(String id) {
+        return repoDir(id).resolve("fotos");
     }
 
     public Path jvmLockFile() {
@@ -237,6 +346,11 @@ public final class AppConfig {
         return benchTaskDir(benchName, taskId).resolve("tarea.properties");
     }
 
+    /** Los tests que escribio el modelo fuerte (A2a), una carpeta por tarea. */
+    public Path benchStrongTestsDir(String benchName) {
+        return benchDir(benchName).resolve("test-fuerte");
+    }
+
     public Path benchRunsDir(String benchName) {
         return benchDir(benchName).resolve("runs");
     }
@@ -256,11 +370,24 @@ public final class AppConfig {
         return trimmed;
     }
 
+    /** Comando que arranca Ide para el banco (ficha y herramienta); vacio = el java y classpath del proceso. */
+    public String benchLauncher() {
+        return benchLauncher;
+    }
+
+    public String ghCommand() {
+        return ghCommand == null || ghCommand.isBlank() ? "gh" : ghCommand;
+    }
+
     public String agentCommandOverride(String agentName) {
         if (agentName == null || agentName.isBlank()) {
             return "";
         }
         return agentCommands.getOrDefault(agentName.trim().toLowerCase(java.util.Locale.ROOT), "");
+    }
+
+    public Map<String, String> jdks() {
+        return jdks;
     }
 
     public String jdkPath(String version) {
@@ -269,25 +396,7 @@ public final class AppConfig {
     }
 
     public static String normalizeJavaVersion(String raw) {
-        if (raw == null) {
-            return "";
-        }
-        String v = raw.trim();
-        if (v.isEmpty()) {
-            return "";
-        }
-        if (v.startsWith("1.")) {
-            v = v.substring(2);
-        }
-        int dot = v.indexOf('.');
-        if (dot > 0) {
-            v = v.substring(0, dot);
-        }
-        int dash = v.indexOf('-');
-        if (dash > 0) {
-            v = v.substring(0, dash);
-        }
-        return v.trim();
+        return ide.nav.JavaLevelResolver.normalizeJavaVersion(raw);
     }
 
     public AgentProfile agentProfile() {
@@ -306,6 +415,30 @@ public final class AppConfig {
         return agentEffort;
     }
 
+    public String agentSkill() {
+        return agentSkill;
+    }
+
+    public String agentSkillWrite() {
+        return agentSkillWrite;
+    }
+
+    public List<String> agentModels() {
+        return agentModels;
+    }
+
+    public List<String> agentEfforts() {
+        return agentEfforts;
+    }
+
+    public boolean agentNoCustomInstructions() {
+        return agentNoCustomInstructions;
+    }
+
+    public List<String> agentWriteShellTools() {
+        return agentWriteShellTools;
+    }
+
     public int agentTimeoutSec() {
         return agentTimeoutSec;
     }
@@ -322,8 +455,12 @@ public final class AppConfig {
         return handoffEffort;
     }
 
+    public HandoffUpdatePolicy handoffUpdatePolicy() {
+        return handoffUpdatePolicy;
+    }
+
     public String handoffUpdate() {
-        return handoffUpdate;
+        return handoffUpdatePolicy.wireName();
     }
 
     public int handoffMaxBytes() {
@@ -338,15 +475,37 @@ public final class AppConfig {
         return chatMaxBytes;
     }
 
-    private static String parseHandoffUpdate(String raw) {
+    public long fotoMaxBytes() {
+        return fotoMaxBytes;
+    }
+
+    public int verificarTimeoutSec() {
+        return verificarTimeoutSec;
+    }
+
+    private static long parsePositiveLong(String raw, long fallback, String key) {
         if (raw == null || raw.isBlank()) {
-            return "auto";
+            return fallback;
         }
-        String norm = raw.trim().toLowerCase(java.util.Locale.ROOT);
-        if ("auto".equals(norm) || "siempre".equals(norm) || "nunca".equals(norm)) {
-            return norm;
+        long parsed = Long.parseLong(raw.trim());
+        if (parsed <= 0L) {
+            throw new IllegalArgumentException(key + " debe ser > 0: " + raw);
         }
-        throw new IllegalArgumentException("handoff.update invalido (use auto|siempre|nunca): " + raw);
+        return parsed;
+    }
+
+    private static List<String> parseCsvList(String raw, List<String> fallback) {
+        if (raw == null || raw.isBlank()) {
+            return fallback;
+        }
+        List<String> out = new ArrayList<>();
+        for (String part : raw.split(",")) {
+            String t = part.trim();
+            if (!t.isEmpty() && !out.contains(t)) {
+                out.add(t);
+            }
+        }
+        return out.isEmpty() ? fallback : Collections.unmodifiableList(out);
     }
 
     private static String trimOrDefault(String value, String fallback) {

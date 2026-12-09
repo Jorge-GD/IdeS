@@ -1,0 +1,55 @@
+id	motivo
+http:GET:/	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:GET:/web/<archivo>	sirve los ficheros estáticos de la ventana; no es una función aparte
+http:GET:/api/repos	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:GET:/api/skills	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:GET:/api/files/tree	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:GET:/api/files/read	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:PUT:/api/files/write	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:DELETE:/api/files/delete	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:GET:/api/files/search	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:GET:/api/nav/outline	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:GET:/api/nav/definition	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:GET:/api/nav/symbols	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:GET:/api/nav/usages	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:GET:/api/nav/mapa	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:GET:/api/git/status	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:GET:/api/git/diff	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:POST:/api/git/snapshot	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:POST:/api/git/accept	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:POST:/api/git/discard	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:GET:/api/git/veredicto	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:POST:/api/git/verificar	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:GET:/api/pr/prepush	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:GET:/api/pr/checks	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:GET:/api/pr/envio	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:POST:/api/pr/commit	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:POST:/api/pr/push	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:POST:/api/pr/crear	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:POST:/api/sonar/cargar	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:GET:/api/sonar	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:POST:/api/agent/ask	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:GET:/api/agent/runs/<runId>/output	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:POST:/api/agent/runs/<runId>/cancel	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:GET:/api/agent/ultimo	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:DELETE:/api/agent/ultimo	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:GET:/api/agent/escritura	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:GET:/api/agent/context	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:PUT:/api/agent/doc	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:POST:/api/agent/chat/new	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:GET:/api/handoff/pending	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:POST:/api/handoff/update	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:POST:/api/handoff/pending/apply	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:POST:/api/handoff/pending/discard	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:GET:/api/tasks	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:POST:/api/tasks/run	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:GET:/api/tasks/runs/<runId>/output	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:POST:/api/tasks/stop	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:GET:/api/guardian/status	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:GET:/api/guardian/port	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:GET:/api/status	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+web:chat:Plegar chat	botón de la cabecera del chat; el comando «Plegar o abrir chat» (Ctrl+J) ya lo cuenta
+web:chat:Cerrar aviso de foto	botón que cierra un aviso; no tiene función propia que contar
+web:chat:Instrucción para el agente	caja de texto donde se escribe la instrucción; el chat se cuenta en la sección 4.2
+web:chat:Enviar mensaje	botón de envío del chat; el chat se cuenta en la sección 4.2
+lanz:prueba-vdi.ps1	prueba de humo en Windows para quien mantiene el proyecto, no una función de IdeS; el README no la documenta mientras sus parámetros siguen cambiando

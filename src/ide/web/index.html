@@ -11,41 +11,142 @@
 <div class="shell">
   <header class="topbar">
     <nav class="tabs" id="repoTabs" aria-label="Repositorios"></nav>
-    <button class="pal-trigger" id="palBtn" type="button" title="Abrir paleta de comandos (Ctrl+K)"><span>Ir a…</span><kbd class="kbd">Ctrl+K</kbd></button>
+    <div class="top-r">
+      <button class="btn-sm" id="themeBtn" type="button" title="Cambiar tema claro/oscuro">Tema oscuro</button>
+      <button class="btn-sm" id="chatToggleBtn" type="button" title="Plegar o abrir chat (Ctrl+J)">Chat</button>
+      <button class="pal-trigger" id="palBtn" type="button" title="Abrir paleta de comandos (Ctrl+K)"><span>Ir a…</span><kbd class="kbd">Ctrl+K</kbd></button>
+    </div>
   </header>
+
   <div class="main">
+    <nav class="act-rail" id="actRail" aria-label="Vistas laterales">
+      <button class="act-btn active" id="viewFilesBtn" type="button" title="Ficheros"><span class="act-ico">📁</span><span>Fich.</span></button>
+      <button class="act-btn" id="viewEntregaBtn" type="button" title="Entrega"><span class="act-ico">⎇</span><span>Entrega</span></button>
+    </nav>
     <div class="rail hidden" id="leftRail"><button class="rail-btn" id="railOpenBtn" type="button" title="Abrir panel lateral (Ctrl+B)" aria-label="Abrir panel lateral">»</button></div>
     <div class="scrim hidden" id="leftScrim"></div>
-    <aside class="pane-l" id="paneLeft" aria-label="Panel lateral">
+
+    <aside class="pane-l" id="paneLeft" aria-label="Explorador y tareas">
+      <div id="sideFilesWrap" class="side-wrap">
       <div class="sec grow" id="secFiles">
         <div class="sec-h">
           <button class="sec-tog" data-sec="files" type="button" aria-expanded="true"><span id="togFilesLbl">▾ Ficheros</span></button>
-          <button class="btn-ghost btn-icon" id="collapseLeftBtn" type="button" title="Plegar lateral (Ctrl+B)" aria-label="Plegar lateral">«</button>
+          <div class="ed-acts">
+            <button class="btn-ghost btn-icon" id="newFileBtn" type="button" title="Nuevo fichero" aria-label="Nuevo fichero">+</button>
+            <button class="btn-ghost btn-icon" id="collapseLeftBtn" type="button" title="Plegar lateral (Ctrl+B)" aria-label="Plegar lateral">«</button>
+          </div>
         </div>
         <div class="sec-b" id="bodyFiles">
           <div class="search-wrap"><input class="in-txt" id="treeSearch" type="text" placeholder="Buscar fichero…" aria-label="Buscar fichero"></div>
           <div class="tree" id="treeList"></div>
         </div>
       </div>
+
       <div class="sec" id="secTasks">
         <div class="sec-h"><button class="sec-tog" data-sec="tasks" type="button" aria-expanded="true"><span id="togTasksLbl">▾ Tareas</span></button></div>
         <div class="sec-b" id="bodyTasks">
           <div class="task-row" id="taskBtns"></div>
-          <input class="in-txt" id="runArgs" type="text" placeholder="Argumentos de tarea" aria-label="Argumentos de tarea">
+          <input class="in-txt mono" id="runArgs" type="text" placeholder="Argumentos de tarea" aria-label="Argumentos de tarea">
           <button class="btn-sm hidden" id="stopTaskBtn" type="button" title="Detener tarea en marcha"></button>
           <p class="task-msg" id="taskFeedback">Listo</p>
-          <pre class="task-log hidden" id="taskLog" aria-label="Salida de tarea"></pre>
         </div>
       </div>
+
       <div class="sec" id="secGuard" style="border-bottom:none">
         <div class="sec-h"><button class="sec-tog" data-sec="guard" type="button" aria-expanded="true"><span id="togGuardLbl">▾ Guardián de JVM</span></button></div>
         <div class="sec-b" id="bodyGuard"><div class="g-list" id="guardianList"></div></div>
       </div>
+      </div>
+
+      <div id="sideEntrega" class="side-wrap hidden">
+        <div class="sec-h">
+          <span class="sec-title">Entrega</span>
+          <button class="btn-ghost btn-icon" id="collapseEntregaBtn" type="button" title="Plegar lateral (Ctrl+B)" aria-label="Plegar lateral">«</button>
+        </div>
+        <div class="steps-list" id="entregaStepsList"></div>
+      </div>
     </aside>
-    <section class="pane-c" id="paneCenter" aria-label="Agente">
-      <div class="center-head">
-        <div class="chips" id="instChips"></div>
-        <div class="head-r"><span class="model-lbl" id="agentModel"></span><button class="btn-sm hidden" id="reopenCodeBtn" type="button" title="Abrir visor de código">Código</button></div>
+
+    <div class="center-col">
+      <section class="ed-pane" id="paneCode" aria-label="Visor de código">
+        <div class="ed-head">
+          <div class="crumbs" id="edCrumbs"></div>
+          <div class="ed-acts">
+            <button class="btn-ghost btn-icon" id="navBackBtn" type="button" title="Atrás (Alt+←)" aria-label="Atrás" disabled>←</button>
+            <button class="btn-ghost btn-icon" id="navFwdBtn" type="button" title="Adelante (Alt+→)" aria-label="Adelante" disabled>→</button>
+            <button class="btn-sm hidden" id="runTestBtn" type="button" title="Ejecutar test">▶ Test</button>
+            <button class="btn-sm" id="openMapaBtn" type="button" title="Mapa de llamadas (Alt+M)">Mapa</button>
+            <button class="btn-sm" id="openDiffBtn" type="button" title="Ver diff Git">Diff</button>
+            <span class="tag tag-warn hidden" id="dirtyPill">Sin guardar</span>
+            <button class="btn-sm" id="editBtn" type="button" title="Alternar edición">Editar</button>
+            <button class="btn-sm" id="saveBtn" type="button" title="Guardar (Ctrl+S)">Guardar</button>
+            <button class="btn-sm btn-danger hidden" id="deleteFileBtn" type="button" title="Eliminar fichero">Eliminar</button>
+          </div>
+        </div>
+        <div class="disk-bar hidden" id="diskBar">
+          <span id="diskBarMsg">El fichero cambió en disco.</span>
+          <div class="ed-acts" id="diskBarActs">
+            <button class="btn-sm" id="reloadBtn" type="button">Recargar</button>
+            <button class="btn-sm" id="overwriteBtn" type="button">Guardar encima</button>
+            <button class="btn-sm btn-danger hidden" id="confirmOverwriteBtn" type="button">Confirmar</button>
+            <button class="btn-sm hidden" id="cancelOverwriteBtn" type="button">Cancelar</button>
+          </div>
+        </div>
+        <div class="outline-pop hidden" id="outlinePop" role="menu"></div>
+        <div class="code-wrap" id="codeWrap" tabindex="0" aria-label="Código fuente"></div>
+        <textarea class="code-edit hidden" id="codeEdit" spellcheck="false" aria-label="Editor de código"></textarea>
+        <div class="diff-wrap hidden" id="gitDiffWrap" aria-label="Diff Git"></div>
+        <div class="mapa-wrap hidden" id="mapaWrap" aria-label="Mapa de llamadas"></div>
+        <div class="entrega-wrap hidden" id="entregaWrap" aria-label="Entrega"></div>
+      </section>
+
+      <section class="bottom-panel" id="bottomPanel" aria-label="Panel inferior">
+        <div class="bp-bar">
+          <div class="bp-tabs" role="tablist">
+            <button class="bp-tab active" id="tabProblemas" data-tab="problemas" type="button" role="tab" aria-selected="true">Problemas <span class="bp-badge" id="probBadge">0</span></button>
+            <button class="bp-tab" id="tabSalida" data-tab="salida" type="button" role="tab" aria-selected="false">Salida</button>
+          </div>
+          <div class="bp-r">
+            <span class="bp-sum" id="bpSummary">Sin verificar</span>
+            <button class="btn-sm" id="verifyBtn" type="button" title="Verificar delta del agente (POST /api/git/verificar)">Verificar</button>
+            <button class="btn-icon btn-ghost" id="bpToggleBtn" type="button" title="Plegar o desplegar panel inferior" aria-label="Plegar o desplegar panel inferior">▾</button>
+          </div>
+        </div>
+        <div class="bp-body" id="bpBody">
+          <div id="panelProblemas">
+            <div class="prob-head">
+              <span class="v-chip st-neutral" id="pPill">Sin verificar</span>
+              <span class="prob-msg" id="pMsg">Pulsa Verificar para ejecutar los tests afectados</span>
+              <span class="v-stale hidden" id="pStale">Desactualizado</span>
+            </div>
+            <div class="prob-list" id="pList"></div>
+          </div>
+          <div id="panelSalida" class="hidden">
+            <div class="task-log-bar hidden" id="taskLogBar">
+              <button class="btn-ghost btn-sm" id="expandTaskLogBtn" type="button">Ampliar</button>
+              <button class="btn-sm hidden" id="sendTaskErrBtn" type="button" title="Enviar error al agente">Enviar error</button>
+            </div>
+            <pre class="out-pre" id="taskOutputPre"></pre>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <aside class="pane-chat" id="chatPane" aria-label="Agente">
+      <div class="chat-head">
+        <div class="chat-head-row">
+          <div class="chips" id="instChips"></div>
+          <button class="btn-icon btn-ghost" id="chatCloseBtn" type="button" title="Plegar chat (Ctrl+J)" aria-label="Plegar chat">×</button>
+        </div>
+        <div class="chat-head-row chat-head-sels">
+          <select class="head-sel" id="modelSelect" aria-label="Modelo" title="Modelo del agente"></select>
+          <select class="head-sel" id="effortSelect" aria-label="Esfuerzo" title="Esfuerzo de razonamiento"></select>
+          <span class="model-lbl hidden" id="agentModel"></span>
+        </div>
+      </div>
+      <div class="foto-warn hidden" id="fotoWarningBanner" role="status">
+        <span class="foto-warn-tx" id="fotoWarningText"></span>
+        <button class="btn-ghost btn-icon" id="dismissFotoWarnBtn" type="button" title="Cerrar aviso de foto" aria-label="Cerrar aviso de foto">×</button>
       </div>
       <div class="chat" id="chatList"></div>
       <div class="sticky-h hidden" id="stickyHandoff"><div class="sticky-h-in"><span>Propuesta de handoff pendiente</span><button class="btn-ghost btn-sm" id="jumpHandoffBtn" type="button">Ver</button></div></div>
@@ -54,6 +155,7 @@
           <div class="chat-opts">
             <div class="chat-opts-l">
               <label class="chk-lbl" title="Permitir que el agente edite ficheros (--write)"><input type="checkbox" id="writeModeChk"><span>Escritura</span></label>
+              <select class="head-sel" id="skillSelect" aria-label="Skill" title="Skill o preámbulo activo"></select>
               <span class="chat-err hidden" id="agentBanner" role="status"></span>
             </div>
             <div class="chat-opts-r">
@@ -62,46 +164,49 @@
             </div>
           </div>
           <div class="chat-in-box">
-            <textarea class="chat-ta" id="chatInput" rows="1" placeholder="Pregunta al agente o pega un error…" aria-label="Instrucción para el agente"></textarea>
-            <button class="send-btn btn-danger hidden" id="cancelAskBtn" type="button" title="Cancelar ejecución del agente">Cancelar</button>
-            <button class="send-btn" id="sendBtn" type="button" title="Enviar mensaje (Intro)">Enviar</button>
+            <textarea class="chat-ta" id="chatInput" rows="1" placeholder="Instrucción para el agente…" aria-label="Instrucción para el agente"></textarea>
+            <div class="chat-in-acts">
+              <button class="send-btn btn-danger hidden" id="cancelAskBtn" type="button" title="Cancelar ejecución del agente">Cancelar</button>
+              <button class="send-btn" id="sendBtn" type="button" title="Enviar mensaje (Intro)">Enviar</button>
+            </div>
+          </div>
+          <div class="test-gate hidden" id="testGate">
+            <div class="test-gate-row">
+              <label class="test-gate-lbl" for="testInput">Test que decide</label>
+              <input class="test-gate-in" id="testInput" type="text" list="testList" autocomplete="off" spellcheck="false" placeholder="Clase#método (elige un test en rojo o escribe uno)" aria-label="Test que decide">
+              <datalist id="testList"></datalist>
+            </div>
+            <div class="test-gate-warn hidden" id="sinTestWarn" role="status"></div>
           </div>
         </div>
       </div>
-    </section>
-    <aside class="pane-r" id="paneCode" aria-label="Visor de código">
-      <div class="ed-head">
-        <div class="crumbs" id="edCrumbs"></div>
-        <div class="ed-acts">
-          <span class="tag tag-warn hidden" id="dirtyPill">Sin guardar</span>
-          <button class="btn-sm" id="editBtn" type="button" title="Alternar edición">Editar</button>
-          <button class="btn-sm" id="saveBtn" type="button" title="Guardar (Ctrl+S)">Guardar</button>
-          <button class="btn-icon" id="closeCodeBtn" type="button" title="Cerrar visor" aria-label="Cerrar visor">×</button>
-        </div>
-      </div>
-      <div class="disk-bar hidden" id="diskBar">
-        <span id="diskBarMsg">El fichero cambió en disco.</span>
-        <div class="ed-acts" id="diskBarActs">
-          <button class="btn-sm" id="reloadBtn" type="button">Recargar</button>
-          <button class="btn-sm" id="overwriteBtn" type="button">Guardar encima</button>
-          <button class="btn-sm btn-danger hidden" id="confirmOverwriteBtn" type="button">Confirmar</button>
-          <button class="btn-sm hidden" id="cancelOverwriteBtn" type="button">Cancelar</button>
-        </div>
-      </div>
-      <div class="outline-pop hidden" id="outlinePop" role="menu"></div>
-      <div class="code-wrap" id="codeWrap" tabindex="0" aria-label="Código fuente"></div>
-      <textarea class="code-edit hidden" id="codeEdit" spellcheck="false" aria-label="Editor de código"></textarea>
     </aside>
   </div>
+
   <footer class="status">
     <div class="st-grp" id="statusLeft"></div>
-    <div class="st-grp"><span id="ramStatus">RAM —</span><span id="jvmStatus" title="">JVM —</span><span class="mono" id="cursorStatus">Ln 1, Col 1</span></div>
+    <div class="st-grp">
+      <span id="ramStatus">RAM —</span>
+      <span id="jvmStatus" title="">JVM —</span>
+      <span class="mono" id="cursorStatus">Ln 1, Col 1</span>
+    </div>
   </footer>
+
   <div class="overlay hidden" id="palOverlay" role="dialog" aria-modal="true" aria-label="Paleta de comandos">
     <div class="palette"><input class="pal-in" id="palInput" type="text" placeholder="Ir a fichero, símbolo (@), línea (:), texto (?) o comando (>)…" aria-label="Buscar en paleta"><div class="pal-list" id="palList"></div></div>
   </div>
 </div>
 <script defer src="/web/core.js"></script>
 <script defer src="/web/app.js"></script>
+<script defer src="/web/editor.js"></script>
+<script defer src="/web/agent.js"></script>
+<script defer src="/web/arreglo-core.js"></script>
+<script defer src="/web/arreglo.js"></script>
+<script defer src="/web/palette.js"></script>
+<script defer src="/web/git.js"></script>
+<script defer src="/web/entrega-core.js"></script>
+<script defer src="/web/entrega.js"></script>
+<script defer src="/web/entrega-checks.js"></script>
+<script defer src="/web/entrega-sonar.js"></script>
 </body>
 </html>

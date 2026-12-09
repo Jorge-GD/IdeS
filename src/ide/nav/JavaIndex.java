@@ -1,13 +1,13 @@
 package ide.nav;
 
-import ide.AppConfig;
-import ide.RepoConfig;
-
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Comparator;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * Fachada principal del indice incremental de navegacion Java para un repositorio.
@@ -21,9 +21,11 @@ public final class JavaIndex {
     private final SymbolStore store;
     private final DefinitionResolver resolver;
     private final UsageFinder usageFinder;
+    private final Predicate<Path> fileFilter;
 
-    private JavaIndex(Path repoRoot, int javaLevel) {
+    private JavaIndex(Path repoRoot, int javaLevel, Predicate<Path> fileFilter) {
         this.repoRoot = repoRoot.toAbsolutePath().normalize();
+        this.fileFilter = fileFilter;
         this.javaLevel = JavaLevelResolver.normalize(javaLevel);
         this.scanner = new JavaFileScanner();
         this.parser = new JavaSourceParser(this.javaLevel);
@@ -33,16 +35,21 @@ public final class JavaIndex {
     }
 
     public static JavaIndex open(Path repoRoot) {
-        return open(repoRoot, null, null);
+        return open(repoRoot, "", Map.of());
     }
 
     public static JavaIndex open(Path repoRoot, int javaLevel) {
-        return new JavaIndex(repoRoot, javaLevel);
+        return new JavaIndex(repoRoot, javaLevel, path -> true);
     }
 
-    public static JavaIndex open(Path repoRoot, RepoConfig repoConfig, AppConfig appConfig) {
-        int level = JavaLevelResolver.resolve(repoRoot, repoConfig, appConfig);
-        return new JavaIndex(repoRoot, level);
+    public static JavaIndex open(Path repoRoot, String javaHome, Map<String, String> configuredJdks) {
+        int level = JavaLevelResolver.resolve(repoRoot, javaHome, configuredJdks);
+        return new JavaIndex(repoRoot, level, path -> true);
+    }
+
+    /** Indice que solo mira los ficheros cuya ruta, relativa al repositorio, cumple el filtro. */
+    public static JavaIndex open(Path repoRoot, Predicate<Path> files) {
+        return new JavaIndex(repoRoot, JavaLevelResolver.resolve(repoRoot), files);
     }
 
     public Path repoRoot() {
@@ -55,6 +62,7 @@ public final class JavaIndex {
 
     public IndexStats update() throws IOException {
         Map<Path, JavaFileScanner.FileMeta> diskFiles = scanner.scan(repoRoot);
+        diskFiles.keySet().removeIf(path -> !fileFilter.test(path));
 
         List<Path> removed = new ArrayList<>();
         for (Path indexed : store.indexedFiles()) {
@@ -116,6 +124,18 @@ public final class JavaIndex {
 
     public List<Usage> usages(String name) {
         return usageFinder.findUsages(repoRoot, store.indexedFiles(), name);
+    }
+
+    /** Rutas relativas de los ficheros indexados. */
+    public Set<Path> indexedFiles() {
+        return store.indexedFiles();
+    }
+
+    /** Aristas de llamada de todos los ficheros indexados. */
+    public List<CallEdge> calls() throws IOException {
+        List<Path> files = new ArrayList<>(store.indexedFiles());
+        files.sort(Comparator.comparing(Path::toString));
+        return new CallScanner(repoRoot, store, parser, resolver).scan(files);
     }
 
     private Path toRelativePath(Path file) {

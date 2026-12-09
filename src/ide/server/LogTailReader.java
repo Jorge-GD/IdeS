@@ -1,5 +1,8 @@
 package ide.server;
 
+import ide.LineClip;
+
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
@@ -10,16 +13,25 @@ import java.nio.file.StandardOpenOption;
 
 /**
  * Lee fragmentos incrementales de stdout.log desde un desplazamiento en bytes sin partir secuencias UTF-8.
+ * Lo que enseña corta cada línea con {@link LineClip}; el fichero del log no se toca.
  */
 public final class LogTailReader {
 
     public static final int DEFAULT_MAX_BYTES = 65_536;
     public static final int MAX_ALLOWED_BYTES = 512 * 1024;
 
+    /** 2.000 caracteres de Java caben en 6.000 bytes de UTF-8 (3 como mucho por carácter). */
+    private static final int HEAD_BYTES = LineClip.MAX_LINE_CHARS * 3 + 8;
+    private static final int SCAN_BLOCK_BYTES = 65_536;
+
     public record Chunk(String text, long offset, long nextOffset, long totalBytes, boolean hasMore) {}
 
     private LogTailReader() {}
 
+    /**
+     * El trozo acaba en un salto de línea, salvo si llega al final del fichero. Una línea más larga que el trozo se lee
+     * entera en este mismo trozo y se enseña cortada; el desplazamiento siguiente cae justo después de ella.
+     */
     public static Chunk read(Path file, long requestedOffset, int maxBytes, boolean finished) throws IOException {
         if (file == null || !Files.isRegularFile(file)) {
             return new Chunk("", 0L, 0L, 0L, false);
@@ -47,11 +59,93 @@ public final class LogTailReader {
             if (!finished || offset + actualRead < totalBytes) {
                 validLen = trimIncompleteTrailingUtf8(raw, actualRead);
             }
-            String text = new String(raw, 0, validLen, StandardCharsets.UTF_8);
-            long nextOffset = offset + validLen;
-            boolean hasMore = nextOffset < totalBytes;
-            return new Chunk(text, offset, nextOffset, totalBytes, hasMore);
+            long nextOffset;
+            String text;
+            if (offset + validLen >= totalBytes) {
+                // Llega al final del fichero: todo lo leido, con la ultima linea aunque no lleve salto
+                text = LineClip.clipLines(new String(raw, 0, validLen, StandardCharsets.UTF_8));
+                nextOffset = offset + validLen;
+            } else {
+                int lastNewline = lastNewline(raw, validLen);
+                if (lastNewline >= 0) {
+                    // Solo las lineas completas: la que queda a medias se lee en la proxima vuelta
+                    text = LineClip.clipLines(new String(raw, 0, lastNewline + 1, StandardCharsets.UTF_8));
+                    nextOffset = offset + lastNewline + 1;
+                } else {
+                    LongLine line = scanLine(channel, offset, totalBytes);
+                    text = line.clipped();
+                    nextOffset = line.endOffset();
+                }
+            }
+            return new Chunk(text, offset, nextOffset, totalBytes, nextOffset < totalBytes);
         }
+    }
+
+    private static int lastNewline(byte[] data, int len) {
+        for (int i = len - 1; i >= 0; i--) {
+            if (data[i] == '\n') {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private record LongLine(String clipped, long endOffset) {}
+
+    /**
+     * Lee una linea que no cabe en el trozo, sin guardarla: se queda con el principio, cuenta los caracteres y
+     * busca el salto de linea. Si no hay (la linea sigue escribiendose o es la ultima), llega hasta el final del fichero.
+     */
+    private static LongLine scanLine(FileChannel channel, long start, long totalBytes) throws IOException {
+        ByteBuffer block = ByteBuffer.allocate(SCAN_BLOCK_BYTES);
+        ByteArrayOutputStream head = new ByteArrayOutputStream(HEAD_BYTES);
+        long chars = 0;
+        long pos = start;
+        boolean terminated = false;
+        while (pos < totalBytes && !terminated) {
+            block.clear();
+            int n = channel.read(block, pos);
+            if (n <= 0) {
+                break;
+            }
+            int used = (int) Math.min(n, totalBytes - pos);
+            byte[] data = block.array();
+            int lineBytes = used;
+            for (int i = 0; i < used; i++) {
+                if (data[i] == '\n') {
+                    lineBytes = i;
+                    terminated = true;
+                    break;
+                }
+            }
+            chars += utf16Units(data, lineBytes);
+            if (head.size() < HEAD_BYTES) {
+                head.write(data, 0, Math.min(lineBytes, HEAD_BYTES - head.size()));
+            }
+            pos += terminated ? lineBytes + 1 : used;
+        }
+        String line = head.toString(StandardCharsets.UTF_8);
+        String shown;
+        if (chars <= LineClip.MAX_LINE_CHARS) {
+            shown = line;
+        } else {
+            int cut = LineClip.cutPoint(line, 0);
+            shown = line.substring(0, cut) + LineClip.moreMarker(chars - cut);
+        }
+        return new LongLine(terminated ? shown + "\n" : shown, pos);
+    }
+
+    /** Caracteres de Java que ocupan estos bytes de UTF-8: cuenta por el primer byte, asi un corte entre dos bloques no importa. */
+    private static long utf16Units(byte[] data, int len) {
+        long units = 0;
+        for (int i = 0; i < len; i++) {
+            int b = data[i] & 0xFF;
+            if ((b & 0xC0) == 0x80) {
+                continue;
+            }
+            units += b >= 0xF0 ? 2 : 1;
+        }
+        return units;
     }
 
     private static int trimIncompleteTrailingUtf8(byte[] data, int len) {

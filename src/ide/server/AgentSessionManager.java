@@ -1,16 +1,24 @@
 package ide.server;
 
 import ide.AgentErrorClassifier;
-import ide.AgentInvocation;
+import ide.AgentMetrics;
 import ide.AgentRunner;
+import ide.AgentWorkflow;
 import ide.AppConfig;
+import ide.ArregloService;
 import ide.ChatStore;
+import ide.EscrituraLock;
+import ide.FotoStore;
 import ide.GitClient;
 import ide.HandoffStore;
-import ide.HandoffTemplate;
 import ide.ProcessTree;
 import ide.RepoConfig;
 import ide.SecretRedactor;
+import ide.SkillCatalog;
+import ide.TaskRegistry;
+import ide.TaskRunner;
+import ide.UltimoStore;
+import ide.VeredictoService;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -21,10 +29,9 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -33,15 +40,22 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public final class AgentSessionManager {
 
-    private static final int MAX_RETAINED_RUNS = 50;
-
     public static final class BusyException extends RuntimeException {
         public BusyException(String message) {
             super(message);
         }
     }
 
-    public record AskLaunch(String runId, String repoId, int redactions) {}
+    public record AskLaunch(
+            String runId, String repoId, int redactions, String fotoId, String fotoWarning, ArregloService.Plan plan) {
+        public AskLaunch(String runId, String repoId, int redactions, String fotoId, String fotoWarning) {
+            this(runId, repoId, redactions, fotoId, fotoWarning, null);
+        }
+
+        public AskLaunch(String runId, String repoId, int redactions) {
+            this(runId, repoId, redactions, "", "", null);
+        }
+    }
 
     public record OutputSnapshot(
             String runId,
@@ -54,7 +68,9 @@ public final class AgentSessionManager {
             int replyRedactions,
             String handoffStatus,
             boolean handoffPending,
-            String handoffError) {}
+            String handoffError,
+            AgentMetrics metrics,
+            ArregloService.Resultado arreglo) {}
 
     public record PendingProposal(
             String repoId,
@@ -70,14 +86,23 @@ public final class AgentSessionManager {
     public record ContextSnapshot(
             String repoId,
             String model,
+            String effort,
+            String defaultSkill,
+            String writeDefaultSkill,
+            List<String> availableModels,
+            List<String> availableEfforts,
             String globalInstructions,
             String globalUpdatedAt,
             String repoInstructions,
             String repoInstructionsUpdatedAt,
             String handoff,
             String handoffUpdatedAt,
+            String tasksContent,
+            String tasksUpdatedAt,
             List<ChatStore.Turn> chat,
             boolean pendingHandoff) {}
+
+    public record DocSaveResult(String kind, String content, String updatedAt) {}
 
     public record CancelResult(String runId, String repoId, boolean cancelled, List<Long> pids) {}
 
@@ -90,6 +115,8 @@ public final class AgentSessionManager {
         volatile boolean timedOut;
         volatile Path stdoutLog;
         volatile int replyRedactions;
+        volatile AgentMetrics metrics = AgentMetrics.empty();
+        volatile ArregloService.Resultado arreglo;
         private String handoffStatus = "NONE";
         private boolean handoffPending;
         private String handoffError = "";
@@ -192,13 +219,16 @@ public final class AgentSessionManager {
     private final AppConfig config;
     private final HandoffStore handoffStore;
     private final ChatStore chatStore;
+    private final SkillCatalog skillCatalog;
+    private final AgentWorkflow workflow;
+    private final ArregloService arreglo;
+    private final GitWorkspaceService gitWorkspaceService;
     private final GitClient git;
-    private final AgentRunner runner;
     private final AtomicLong seq = new AtomicLong();
     private final ConcurrentHashMap<String, AskRun> activeByRepo = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<String, AskRun> runsById = new ConcurrentHashMap<>();
-    private final ConcurrentLinkedDeque<String> runOrder = new ConcurrentLinkedDeque<>();
+    private final RunRetention<AskRun> runs = new RunRetention<>(AskRun::isDone);
     private final ConcurrentHashMap<String, PendingProposal> pendingByRepo = new ConcurrentHashMap<>();
+    private final UltimoStore ultimoStore;
 
     public AgentSessionManager(
             AppConfig config,
@@ -206,11 +236,40 @@ public final class AgentSessionManager {
             ChatStore chatStore,
             GitClient git,
             AgentRunner runner) {
+        this(config, handoffStore, chatStore, git, runner, null);
+    }
+
+    public AgentSessionManager(
+            AppConfig config,
+            HandoffStore handoffStore,
+            ChatStore chatStore,
+            GitClient git,
+            AgentRunner runner,
+            GitWorkspaceService gitWorkspaceService) {
         this.config = config;
+        this.ultimoStore = new UltimoStore(config);
         this.handoffStore = handoffStore;
         this.chatStore = chatStore;
+        this.skillCatalog = new SkillCatalog(config);
+        this.workflow = new AgentWorkflow(config, handoffStore, chatStore, git, runner);
+        this.arreglo = new ArregloService(config,
+                new VeredictoService(config, new FotoStore(config), new TaskRunner(config, new TaskRegistry(config))));
+        this.gitWorkspaceService = gitWorkspaceService;
         this.git = git;
-        this.runner = runner;
+    }
+
+    /** La respuesta con el ultimo resultado de una tarea de escritura de este repo (de la ventana o de la orden); vacio si no hay, o si se descarto, se cerro o salio otra tarea. */
+    public Optional<String> ultimo(String repoId) throws IOException {
+        return ultimoStore.read(repoId);
+    }
+
+    /** Borra el ultimo resultado (cerrar la tarjeta, descartar todo, cerrar la tarea). */
+    public void olvidarUltimo(String repoId) throws IOException {
+        ultimoStore.forget(repoId);
+    }
+
+    public List<SkillCatalog.SkillInfo> listSkills() throws IOException {
+        return skillCatalog.listAll();
     }
 
     public AskLaunch startAsk(
@@ -220,9 +279,49 @@ public final class AgentSessionManager {
             String reqModel,
             String reqEffort,
             boolean noUpdate) throws IOException {
-        if (rawTask == null || rawTask.isBlank()) {
+        return startAsk(repo, rawTask, write, reqModel, reqEffort, "", noUpdate);
+    }
+
+    public AskLaunch startAsk(
+            RepoConfig repo,
+            String rawTask,
+            boolean write,
+            String reqModel,
+            String reqEffort,
+            String reqSkill,
+            boolean noUpdate) throws IOException {
+        return startAsk(repo, rawTask, write, reqModel, reqEffort, reqSkill, noUpdate, "", false, false);
+    }
+
+    /**
+     * test, lanzarIgual y reintentar activan «Arreglar con el test que decide»; en modo escritura sin test
+     * el resultado sale como SIN_TEST con su aviso. Con reintentar la tarea sale del intento anterior.
+     * {@code test == null} es que no se pidió ninguno; un test vacío o en blanco es un error de uso, como en la orden.
+     */
+    public AskLaunch startAsk(
+            RepoConfig repo,
+            String rawTask,
+            boolean write,
+            String reqModel,
+            String reqEffort,
+            String reqSkill,
+            boolean noUpdate,
+            String test,
+            boolean lanzarIgual,
+            boolean reintentar) throws IOException {
+        if (test != null && test.isBlank()) {
+            throw new ArregloService.UsageException(ArregloService.TEST_VACIO);
+        }
+        boolean writeMode = write || reintentar;
+        if (!reintentar && (rawTask == null || rawTask.isBlank())) {
             throw new IllegalArgumentException("El cuerpo con la tarea esta vacio");
         }
+        if (!writeMode && ((test != null && !test.isBlank()) || lanzarIgual)) {
+            throw new ArregloService.UsageException("test y lanzarIgual solo valen con write=true (modo --write)");
+        }
+        String effectiveSkill = SkillCatalog.resolveEffectiveSkill(repo, writeMode, reqSkill, config);
+        SkillCatalog.SkillSelection skillSelection = skillCatalog.resolveById(effectiveSkill);
+
         String runId = "ask-" + seq.incrementAndGet() + "-" + Long.toHexString(System.nanoTime());
         AskRun run = new AskRun(runId, repo.id());
 
@@ -231,29 +330,64 @@ public final class AgentSessionManager {
             throw new BusyException("Ya hay un ask en curso para el repositorio '" + repo.id() + "' (runId=" + prevActive.runId + ")");
         }
 
+        EscrituraLock escritura = null;
         try {
-            SecretRedactor.Result redaction = SecretRedactor.redact(rawTask);
-            String task = redaction.text();
+            // Una tarea de escritura por repo a la vez, tambien frente a la orden: el cerrojo es de fichero.
+            if (writeMode) {
+                escritura = EscrituraLock.acquire(config.escrituraLockFile(repo.id()), repo.id());
+            }
+            ArregloService.Plan plan = writeMode
+                    ? arreglo.plan(repo, new ArregloService.Peticion(rawTask, test == null ? "" : test, lanzarIgual, reintentar))
+                    : null;
+            String task = plan == null ? rawTask : plan.tarea();
+            // Con test, la foto se saca tras pasar el test por primera vez (si ya pasa, no se gasta nada).
+            boolean prepareAfterPrecheck = plan != null && !plan.test().isEmpty();
+            AgentWorkflow.PreparedAsk prepared = null;
+            int redactions;
+            if (prepareAfterPrecheck) {
+                redactions = SecretRedactor.redact(task).totalRedactions();
+            } else {
+                prepared = workflow.prepareAsk(
+                        repo, task, skillSelection, reqModel, reqEffort, writeMode, noUpdate, runId);
+                run.metrics = new AgentMetrics(
+                        0L, prepared.model(), prepared.effort(), prepared.skillId(),
+                        null, null, null, null, null, null, null, null);
+                redactions = prepared.inputRedaction().totalRedactions();
+            }
+            if (plan != null) {
+                run.arreglo = ArregloService.Resultado.enCurso(plan);
+            }
+            runs.register(runId, run);
 
-            String globalInstr = handoffStore.readGlobalInstructions();
-            String repoInstr = handoffStore.readRepoInstructions(repo.id());
-            String handoff = handoffStore.read(repo.id());
-            String conversation = chatStore.formatForPrompt(repo.id(), config.chatTurns(), config.chatMaxBytes());
-            String model = firstNonBlank(reqModel, repo.model(), config.agentModel());
-            String effort = firstNonBlank(reqEffort, repo.effort(), config.agentEffort());
+            AgentWorkflow.PreparedAsk preparedNow = prepared;
+            AskLauncher launcher = (tail, hooks) -> {
+                AgentWorkflow.PreparedAsk p = preparedNow != null ? preparedNow : workflow.prepareAsk(
+                        repo, task, skillSelection, reqModel, reqEffort, writeMode, noUpdate, runId, tail);
+                return workflow.executeAsk(p, hooks);
+            };
+            EscrituraLock held = escritura;
+            if (plan != null) {
+                olvidarUltimo(repo.id());
+            }
+            Thread.startVirtualThread(() -> executeAskAsync(run, repo, plan, launcher, held));
 
-            registerRun(run);
-
-            Thread.startVirtualThread(() -> executeAskAsync(
-                    run, repo, task, write, model, effort, noUpdate,
-                    globalInstr, repoInstr, handoff, conversation));
-
-            return new AskLaunch(runId, repo.id(), redaction.totalRedactions());
+            ide.FotoStore.CaptureOutcome fo = prepared == null ? null : prepared.fotoOutcome();
+            String fotoId = (fo != null && fo.captured()) ? fo.fotoId() : "";
+            String fotoWarning = (fo != null && fo.warning() != null) ? fo.warning() : "";
+            return new AskLaunch(runId, repo.id(), redactions, fotoId, fotoWarning, plan);
         } catch (RuntimeException | IOException e) {
+            if (escritura != null) {
+                escritura.close();
+            }
             activeByRepo.remove(repo.id(), run);
-            runsById.remove(runId);
+            runs.remove(runId);
             throw e;
         }
+    }
+
+    /** Si hay una tarea de escritura en curso en el repo, de esta ventana, de otra o de `ide ask --write`: el cerrojo real. */
+    public boolean escrituraEnCurso(RepoConfig repo) throws IOException {
+        return EscrituraLock.enCurso(config.escrituraLockFile(repo.id()));
     }
 
     public AskLaunch startHandoffUpdate(RepoConfig repo) throws IOException {
@@ -265,26 +399,14 @@ public final class AgentSessionManager {
             throw new BusyException("Ya hay una tarea de agente en curso para el repositorio '" + repo.id() + "' (runId=" + prevActive.runId + ")");
         }
 
-        try {
-            String globalInstr = handoffStore.readGlobalInstructions();
-            String repoInstr = handoffStore.readRepoInstructions(repo.id());
-            String handoff = handoffStore.read(repo.id());
-            String conversation = chatStore.formatForPrompt(repo.id(), config.chatTurns(), config.chatMaxBytes());
-            String effectiveModel = firstNonBlank(config.handoffModel(), repo.model(), config.agentModel());
-
-            registerRun(run);
-            Thread.startVirtualThread(() -> executeHandoffUpdateAsync(
-                    run, repo, effectiveModel, globalInstr, repoInstr, handoff, conversation));
-            return new AskLaunch(runId, repo.id(), 0);
-        } catch (RuntimeException | IOException e) {
-            activeByRepo.remove(repo.id(), run);
-            runsById.remove(runId);
-            throw e;
-        }
+        runs.register(runId, run);
+        olvidarUltimo(repo.id());
+        Thread.startVirtualThread(() -> executeHandoffUpdateAsync(run, repo));
+        return new AskLaunch(runId, repo.id(), 0);
     }
 
     public OutputSnapshot readOutput(String runId, long offset, int maxBytes) throws IOException {
-        AskRun run = runsById.get(runId);
+        AskRun run = runs.get(runId);
         if (run == null) {
             throw new NoSuchFileException("Ejecucion de agente no encontrada: " + runId);
         }
@@ -312,24 +434,95 @@ public final class AgentSessionManager {
                 run.replyRedactions,
                 handoffStatus,
                 handoffPending,
-                handoffError
+                handoffError,
+                run.metrics,
+                run.arreglo
         );
     }
 
     public ContextSnapshot readContext(RepoConfig repo) throws IOException {
-        String model = firstNonBlank(repo.model(), config.agentModel(), config.agentCommand());
+        String configuredModel = AgentWorkflow.firstNonBlank(repo.model(), config.agentModel());
+        String displayModel = AgentWorkflow.firstNonBlank(configuredModel, config.agentCommand());
+        String effort = AgentWorkflow.firstNonBlank(repo.effort(), config.agentEffort());
+        String defaultSkill = AgentWorkflow.firstNonBlank(repo.skill(), config.agentSkill());
+        String writeDefaultSkill = SkillCatalog.resolveEffectiveSkill(repo, true, "", config);
+        List<String> models = new ArrayList<>(config.agentModels());
+        if (!configuredModel.isBlank() && !models.contains(configuredModel)) {
+            models.add(0, configuredModel);
+        }
+        Path tasksFile = config.tasksFile(repo.id());
+        String tasksContent = Files.isRegularFile(tasksFile) ? Files.readString(tasksFile) : "";
         return new ContextSnapshot(
                 repo.id(),
-                model,
+                displayModel,
+                effort,
+                defaultSkill,
+                writeDefaultSkill,
+                List.copyOf(models),
+                config.agentEfforts(),
                 handoffStore.readGlobalInstructions(),
                 shortModifiedDate(config.globalInstructionsFile()),
                 handoffStore.readRepoInstructions(repo.id()),
                 shortModifiedDate(config.repoInstructionsFile(repo.id())),
                 handoffStore.read(repo.id()),
                 shortModifiedDate(config.handoffFile(repo.id())),
+                tasksContent,
+                shortModifiedDate(tasksFile),
                 chatStore.readTurns(repo.id()),
                 hasPendingProposal(repo.id())
         );
+    }
+
+    public DocSaveResult saveDoc(RepoConfig repo, String kind, String content) throws IOException {
+        if (kind == null || kind.isBlank()) {
+            throw new IllegalArgumentException("Parametro 'kind' obligatorio");
+        }
+        String normalizedKind = kind.trim().toLowerCase();
+        String body = (content == null ? "" : content).replace("\r\n", "\n");
+        Path target;
+        String saved;
+        switch (normalizedKind) {
+            case "global" -> {
+                target = config.globalInstructionsFile();
+                saved = writeDocFile(target, body);
+            }
+            case "repo" -> {
+                target = config.repoInstructionsFile(repo.id());
+                saved = writeDocFile(target, body);
+            }
+            case "handoff" -> {
+                ide.HandoffValidator.ValidationResult validation =
+                        new ide.HandoffValidator().validateContent(body, config.handoffMaxBytes());
+                if (!validation.valid()) {
+                    throw new IllegalArgumentException("Handoff invalido: " + validation.error());
+                }
+                handoffStore.applyWithHistory(repo.id(), validation.content());
+                target = config.handoffFile(repo.id());
+                saved = validation.content();
+            }
+            case "tasks" -> {
+                Path tmp = Files.createTempFile("ide-tasks-", ".properties");
+                try {
+                    Files.writeString(tmp, body);
+                    ide.TaskCatalog.load(tmp);
+                } finally {
+                    Files.deleteIfExists(tmp);
+                }
+                target = config.tasksFile(repo.id());
+                saved = writeDocFile(target, body);
+            }
+            default -> throw new IllegalArgumentException("Tipo de documento no soportado: " + kind);
+        }
+        return new DocSaveResult(normalizedKind, saved, shortModifiedDate(target));
+    }
+
+    private static String writeDocFile(Path target, String content) throws IOException {
+        Path parent = target.getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
+        Files.writeString(target, content);
+        return content;
     }
 
     private static final DateTimeFormatter SHORT_DATE =
@@ -374,7 +567,7 @@ public final class AgentSessionManager {
     }
 
     public CancelResult cancelRun(String runId) throws IOException {
-        AskRun run = runsById.get(runId);
+        AskRun run = runs.get(runId);
         if (run == null) {
             throw new NoSuchFileException("Ejecucion de agente no encontrada: " + runId);
         }
@@ -399,7 +592,7 @@ public final class AgentSessionManager {
     public void shutdownAll() {
         List<AskRun> candidates = new ArrayList<>();
         candidates.addAll(activeByRepo.values());
-        for (AskRun run : runsById.values()) {
+        for (AskRun run : runs.values()) {
             if (!run.isDone() && !candidates.contains(run)) {
                 candidates.add(run);
             }
@@ -412,293 +605,197 @@ public final class AgentSessionManager {
         }
     }
 
+    /** Lanza el agente (preparando la foto y el prompt si hace falta) con el texto que va al final del prompt. */
+    @FunctionalInterface
+    private interface AskLauncher {
+        AgentWorkflow.AskOutcome launch(String promptTail, AgentWorkflow.Hooks hooks)
+                throws IOException, InterruptedException;
+    }
+
     private void executeAskAsync(
-            AskRun run,
-            RepoConfig repo,
-            String task,
-            boolean write,
-            String model,
-            String effort,
-            boolean noUpdate,
-            String globalInstr,
-            String repoInstr,
-            String handoff,
-            String conversation) {
+            AskRun run, RepoConfig repo, ArregloService.Plan plan, AskLauncher launcher, EscrituraLock escritura) {
         run.workerThread = Thread.currentThread();
+        Process[] procHolder = new Process[1];
+        ArregloService.Resultado enCurso = run.arreglo;
         try {
-            if (run.isCancelRequested()) {
-                markCancelled(run);
-                return;
-            }
-            String diffBefore = git.diffStat(repo.path());
-            if (run.isCancelRequested()) {
-                markCancelled(run);
-                return;
-            }
-            AgentInvocation taskCall = new AgentInvocation(
-                    repo.id(),
-                    "ask",
-                    HandoffTemplate.askPrompt(globalInstr, repoInstr, handoff, conversation, task),
-                    repo.path(),
-                    repo.javaHome(),
-                    config.agentProfile(),
-                    model,
-                    effort,
-                    repo.agent(),
-                    write,
-                    config.agentTimeoutSec(),
-                    config.agentRetries()
+            AgentWorkflow.Hooks hooks = new AgentWorkflow.Hooks(
+                    dir -> run.stdoutLog = dir.resolve("stdout.log"),
+                    proc -> {
+                        if (procHolder[0] != null) {
+                            run.clearProcess(procHolder[0]);
+                        }
+                        procHolder[0] = proc;
+                        run.attachProcess(proc);
+                    },
+                    run::isCancelRequested
             );
-
-            AgentRunner.RunResult taskResult = executeTracked(run, taskCall, true);
-
-            if (run.isCancelRequested()) {
-                markCancelled(run);
+            AgentWorkflow.AskOutcome outcome;
+            if (plan == null) {
+                outcome = launcher.launch("", hooks);
+            } else {
+                var nullReader = new java.io.BufferedReader(new java.io.StringReader(""));
+                var nullOut = new java.io.PrintStream(
+                        java.io.OutputStream.nullOutputStream(), false, java.nio.charset.StandardCharsets.UTF_8);
+                ArregloService.Resultado res = arreglo.ejecutar(
+                        plan, tail -> launcher.launch(tail, hooks), nullReader, nullOut, nullOut, TaskRunner.RunHooks.NONE);
+                run.arreglo = res;
+                outcome = res.outcome();
+                if (outcome == null) {
+                    run.transition("completed", null, null, null);
+                    return;
+                }
+            }
+            if (outcome.cancelled() || run.isCancelRequested()) {
+                run.requestCancel();
                 return;
             }
+            AgentRunner.RunResult taskResult = outcome.taskResult();
+            if (taskResult != null) {
+                run.exitCode = taskResult.exitCode();
+                run.timedOut = taskResult.timedOut();
+                if (taskResult.timedOut() || taskResult.exitCode() != 0) {
+                    run.metrics = outcome.metrics();
+                    run.transition("failed", null, AgentErrorClassifier.describeFailure(taskResult, ""), null);
+                    return;
+                }
+            }
+            if (outcome.replyRedaction() != null) {
+                run.replyRedactions = outcome.replyRedaction().totalRedactions();
+            }
+            run.metrics = outcome.metrics();
 
-            run.exitCode = taskResult.exitCode();
-            run.timedOut = taskResult.timedOut();
-            if (taskResult.timedOut() || taskResult.exitCode() != 0) {
-                run.transition("failed", null, AgentErrorClassifier.describeFailure(taskResult, ""), null);
-                return;
+            if (outcome.proposal() != null) {
+                storeProposal(run, repo, outcome.proposal());
+                run.transition("completed", null, null, null);
+            } else {
+                String hs = outcome.handoffStatus();
+                String herr = outcome.handoffError();
+                run.transition("completed", hs, (herr == null || herr.isEmpty()) ? null : herr, null);
             }
-
-            SecretRedactor.Result replyRedaction = SecretRedactor.redact(taskResult.stdout());
-            run.replyRedactions = replyRedaction.totalRedactions();
-            String safeReply = replyRedaction.text();
-            if (run.isCancelRequested()) {
-                markCancelled(run);
-                return;
-            }
-            chatStore.appendTurn(repo.id(), task, safeReply, config.chatTurns());
-
-            if (noUpdate || "nunca".equals(config.handoffUpdate())) {
-                run.transition("completed", "SKIPPED", null, null);
-                return;
-            }
-
-            if (run.isCancelRequested()) {
-                markCancelled(run);
-                return;
-            }
-            String diffAfter = git.diffStat(repo.path());
-            boolean changedDuringTask = !diffAfter.equals(diffBefore);
-            if ("auto".equals(config.handoffUpdate()) && !write && !changedDuringTask) {
-                run.transition("completed", "SKIPPED", null, null);
-                return;
-            }
-
-            if (run.isCancelRequested()) {
-                markCancelled(run);
-                return;
-            }
-            String updatePrompt = HandoffTemplate.updatePrompt(
-                    globalInstr, repoInstr, handoff, task, safeReply, diffAfter, config.handoffMaxBytes());
-            String updateModel = firstNonBlank(config.handoffModel(), model);
-
-            AgentInvocation updateCall = new AgentInvocation(
-                    repo.id(),
-                    "handoff-update",
-                    updatePrompt,
-                    repo.path(),
-                    repo.javaHome(),
-                    config.agentProfile(),
-                    updateModel,
-                    config.handoffEffort(),
-                    "",
-                    false,
-                    config.agentTimeoutSec(),
-                    config.agentRetries()
-            );
-            AgentRunner.RunResult updateResult = executeTracked(run, updateCall, false);
-
-            if (run.isCancelRequested()) {
-                markCancelled(run);
-                return;
-            }
-            if (updateResult.timedOut() || updateResult.exitCode() != 0) {
-                run.transition("completed", "UPDATE_FAILED",
-                        AgentErrorClassifier.describeFailure(updateResult, "Fallo handoff-update"), null);
-                return;
-            }
-
-            HandoffStore.Proposal proposal = handoffStore.prepareProposal(
-                    repo.id(), updateResult.stdout(), updateResult.runDir(), config.handoffMaxBytes(), git);
-            if (run.isCancelRequested()) {
-                markCancelled(run);
-                return;
-            }
-            storeProposal(run, repo, proposal);
-            run.transition("completed", null, null, null);
         } catch (InterruptedException e) {
             if (run.isCancelRequested()) {
-                markCancelled(run);
+                run.requestCancel();
             } else {
                 Thread.currentThread().interrupt();
+                if (plan != null && run.arreglo == enCurso) {
+                    run.arreglo = ArregloService.Resultado.interrumpido(plan, procHolder[0] != null, "");
+                }
                 run.transition("failed", null, "Ejecucion interrumpida", null);
             }
         } catch (Exception e) {
             if (run.isCancelRequested()) {
-                markCancelled(run);
+                run.requestCancel();
             } else {
-                run.transition("failed", null,
-                        e.getMessage() == null ? "Error ejecutando ask" : e.getMessage(), null);
+                String message = e.getMessage() == null ? "Error ejecutando ask" : e.getMessage();
+                if (plan != null && run.arreglo == enCurso) {
+                    // Una negativa previa (el test no decide nada) no lanza el agente: va como dato, no solo como texto del fallo
+                    run.arreglo = ArregloService.Resultado.interrumpido(plan, procHolder[0] != null,
+                            e instanceof ArregloService.UsageException ? message : "");
+                }
+                run.transition("failed", null, message, null);
             }
         } finally {
+            run.clearProcess(procHolder[0]);
+            if (plan != null && !run.isCancelRequested() && run.arreglo != null && !run.arreglo.esRechazo()) {
+                // Antes de soltar el cerrojo: quien ve la escritura acabada ya encuentra el resultado
+                try {
+                    ultimoStore.write(repo.id(), run.arreglo, git.currentBranch(repo.path()));
+                } catch (IOException e) {
+                    // Sin resultado guardado la tarjeta no sale; la tarea ya acabo y eso no cambia
+                }
+            }
+            if (escritura != null) {
+                escritura.close();
+            }
             run.markDone();
             activeByRepo.remove(repo.id(), run);
         }
     }
 
-    private void executeHandoffUpdateAsync(
-            AskRun run,
-            RepoConfig repo,
-            String effectiveModel,
-            String globalInstr,
-            String repoInstr,
-            String handoff,
-            String conversation) {
+    private void executeHandoffUpdateAsync(AskRun run, RepoConfig repo) {
         run.workerThread = Thread.currentThread();
+        Process[] procHolder = new Process[1];
         try {
-            if (run.isCancelRequested()) {
-                markCancelled(run);
-                return;
-            }
-            String diffStat = git.diffStat(repo.path());
-            if (run.isCancelRequested()) {
-                markCancelled(run);
-                return;
-            }
-            String updatePrompt = HandoffTemplate.updateFromChatPrompt(
-                    globalInstr, repoInstr, handoff, conversation, diffStat, config.handoffMaxBytes());
-            AgentInvocation updateCall = new AgentInvocation(
-                    repo.id(),
-                    "handoff-update",
-                    updatePrompt,
-                    repo.path(),
-                    repo.javaHome(),
-                    config.agentProfile(),
-                    effectiveModel,
-                    config.handoffEffort(),
-                    "",
-                    false,
-                    config.agentTimeoutSec(),
-                    config.agentRetries()
+            AgentWorkflow.Hooks hooks = new AgentWorkflow.Hooks(
+                    dir -> run.stdoutLog = dir.resolve("stdout.log"),
+                    proc -> {
+                        if (procHolder[0] != null) {
+                            run.clearProcess(procHolder[0]);
+                        }
+                        procHolder[0] = proc;
+                        run.attachProcess(proc);
+                    },
+                    run::isCancelRequested
             );
-            AgentRunner.RunResult res = executeTracked(run, updateCall, true);
-            if (run.isCancelRequested()) {
-                markCancelled(run);
+            AgentWorkflow.HandoffUpdateOutcome outcome = workflow.executeHandoffUpdateFromChat(repo, hooks);
+            if (outcome.cancelled() || run.isCancelRequested()) {
+                run.requestCancel();
                 return;
             }
-            run.exitCode = res.exitCode();
-            run.timedOut = res.timedOut();
-            if (res.timedOut() || res.exitCode() != 0) {
-                run.transition("failed", "UPDATE_FAILED",
-                        AgentErrorClassifier.describeFailure(res, "Fallo handoff-update"), null);
-                return;
+            AgentRunner.RunResult res = outcome.result();
+            if (res != null) {
+                run.exitCode = res.exitCode();
+                run.timedOut = res.timedOut();
+                if (res.timedOut() || res.exitCode() != 0) {
+                    run.transition("failed", "UPDATE_FAILED",
+                            AgentErrorClassifier.describeFailure(res, "Fallo handoff-update"), null);
+                    return;
+                }
             }
-            HandoffStore.Proposal proposal = handoffStore.prepareProposal(
-                    repo.id(), res.stdout(), res.runDir(), config.handoffMaxBytes(), git);
-            if (run.isCancelRequested()) {
-                markCancelled(run);
-                return;
+            if (outcome.proposal() != null) {
+                storeProposal(run, repo, outcome.proposal());
             }
-            storeProposal(run, repo, proposal);
             run.transition("completed", null, null, null);
         } catch (InterruptedException e) {
             if (run.isCancelRequested()) {
-                markCancelled(run);
+                run.requestCancel();
             } else {
                 Thread.currentThread().interrupt();
                 run.transition("failed", null, "Actualizacion de handoff interrumpida", null);
             }
         } catch (Exception e) {
             if (run.isCancelRequested()) {
-                markCancelled(run);
+                run.requestCancel();
             } else {
                 run.transition("failed", null,
                         e.getMessage() == null ? "Error actualizando handoff" : e.getMessage(), null);
             }
         } finally {
+            run.clearProcess(procHolder[0]);
             run.markDone();
             activeByRepo.remove(repo.id(), run);
         }
     }
 
-    private AgentRunner.RunResult executeTracked(AskRun run, AgentInvocation call, boolean captureStdoutLog)
-            throws IOException, InterruptedException {
-        Process[] procHolder = new Process[1];
-        try {
-            return runner.execute(
-                    call,
-                    captureStdoutLog ? dir -> run.stdoutLog = dir.resolve("stdout.log") : null,
-                    proc -> {
-                        procHolder[0] = proc;
-                        run.attachProcess(proc);
-                    },
-                    run::isCancelRequested
-            );
-        } finally {
-            run.clearProcess(procHolder[0]);
-        }
-    }
-
     private void storeProposal(AskRun run, RepoConfig repo, HandoffStore.Proposal proposal) {
-        if ("REJECTED".equals(proposal.status())) {
-            run.transition(null, proposal.status(), proposal.error() == null ? "" : proposal.error(), null);
-        } else if ("PENDING".equals(proposal.status())) {
-            if (!run.transition(null, proposal.status(), null, true)) {
-                return;
-            }
-            pendingByRepo.compute(repo.id(), (k, prev) -> {
-                String notice = prev != null
-                        ? "La propuesta sustituye a la anterior pendiente (runId=" + prev.runId() + ")."
-                        : "";
-                return new PendingProposal(
-                        repo.id(),
-                        run.runId,
-                        proposal.proposedContent(),
-                        proposal.diff(),
-                        proposal.runDir(),
-                        proposal.removedTrampas(),
-                        proposal.removedDecisiones(),
-                        prev != null,
-                        notice
-                );
-            });
-        } else {
-            run.transition(null, proposal.status(), null, null);
-        }
-    }
-
-    private static void markCancelled(AskRun run) {
-        run.requestCancel();
-    }
-
-    private void registerRun(AskRun run) {
-        runsById.put(run.runId, run);
-        runOrder.addLast(run.runId);
-        while (runOrder.size() > MAX_RETAINED_RUNS) {
-            String oldest = runOrder.pollFirst();
-            if (oldest != null) {
-                AskRun candidate = runsById.get(oldest);
-                if (candidate != null && candidate.isDone()) {
-                    runsById.remove(oldest, candidate);
-                } else if (candidate != null) {
-                    runOrder.addLast(oldest);
-                    break;
+        switch (proposal) {
+            case HandoffStore.Proposal.Rejected r ->
+                    run.transition(null, r.statusName(), r.error() == null ? "" : r.error(), null);
+            case HandoffStore.Proposal.Pending p -> {
+                if (!run.transition(null, p.statusName(), null, true)) {
+                    return;
                 }
+                pendingByRepo.compute(repo.id(), (k, prev) -> {
+                    String notice = prev != null
+                            ? "La propuesta sustituye a la anterior pendiente (runId=" + prev.runId() + ")."
+                            : "";
+                    return new PendingProposal(
+                            repo.id(),
+                            run.runId,
+                            p.proposedContent(),
+                            p.diff(),
+                            p.runDir(),
+                            p.removedTrampas(),
+                            p.removedDecisiones(),
+                            prev != null,
+                            notice
+                    );
+                });
             }
+            case HandoffStore.Proposal.NoChanges nc ->
+                    run.transition(null, nc.statusName(), null, null);
+            case HandoffStore.Proposal.Unchanged u ->
+                    run.transition(null, u.statusName(), null, null);
         }
-    }
-
-    private static String firstNonBlank(String... values) {
-        for (String v : values) {
-            if (v != null && !v.isBlank()) {
-                return v.trim();
-            }
-        }
-        return "";
     }
 }

@@ -1,0 +1,1 @@
+{"hecho":false,"motivo":"credenciales","salida":"git pide credenciales: haz el push una vez en tu terminal\nremote: remote: Authentication failed for repo        \nTo /work/remotes/cred.git\n ! [remote rejected] feat/rechazos -> feat/rechazos (pre-receive hook declined)\nerror: falló el empuje de algunas referencias a '/work/remotes/cred.git'"}

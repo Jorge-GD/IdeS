@@ -60,10 +60,24 @@ public final class HandoffTemplate {
             String handoff,
             String conversation,
             String task) {
+        return askPrompt(globalInstructions, repoInstructions, handoff, conversation, "", task);
+    }
+
+    public static String askPrompt(
+            String globalInstructions,
+            String repoInstructions,
+            String handoff,
+            String conversation,
+            String skillContent,
+            String task) {
         StringBuilder sb = new StringBuilder(composeContext(globalInstructions, repoInstructions, handoff, true));
         if (conversation != null && !conversation.isBlank()) {
             sb.append("\n\n---\n\n## Conversación reciente\n\n")
                     .append(conversation.stripTrailing());
+        }
+        if (skillContent != null && !skillContent.isBlank()) {
+            sb.append("\n\n---\n\n## Skill activa\n\n")
+                    .append(skillContent.stripTrailing());
         }
         sb.append("\n\n---\n\n## Tarea solicitada\n\n").append(task).append('\n');
         return sb.toString();

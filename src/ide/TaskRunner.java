@@ -1,6 +1,7 @@
 package ide;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -33,6 +34,15 @@ public final class TaskRunner {
             BiConsumer<Long, Integer> onProcessStarted) {
         public static final RunHooks NONE = new RunHooks(null, null, null, null);
     }
+
+    public record RunOutcome(
+            int exitCode,
+            boolean timedOut,
+            boolean lockRejected,
+            String lockMessage,
+            String stdout,
+            String stderr,
+            long durationMs) {}
 
     private static final DateTimeFormatter RUN_TS = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS");
 
@@ -68,12 +78,11 @@ public final class TaskRunner {
             PrintStream out,
             PrintStream err,
             RunHooks hooks) throws IOException, InterruptedException {
-        RunHooks effectiveHooks = hooks == null ? RunHooks.NONE : hooks;
-        return executeRecursive(
-                repo, catalog, taskName, cliArgs, noWait, portAuto, in, out, err, effectiveHooks, new LinkedHashSet<>());
+        return executeWithOutcome(repo, catalog, taskName, cliArgs, noWait, portAuto, in, out, err, hooks, 0)
+                .exitCode();
     }
 
-    private int executeRecursive(
+    public RunOutcome executeWithOutcome(
             RepoConfig repo,
             Map<String, TaskDefinition> catalog,
             String taskName,
@@ -84,7 +93,26 @@ public final class TaskRunner {
             PrintStream out,
             PrintStream err,
             RunHooks hooks,
-            Set<String> stack) throws IOException, InterruptedException {
+            int timeoutSec) throws IOException, InterruptedException {
+        RunHooks effectiveHooks = hooks == null ? RunHooks.NONE : hooks;
+        return executeRecursive(
+                repo, catalog, taskName, cliArgs, noWait, portAuto, in, out, err, effectiveHooks,
+                new LinkedHashSet<>(), timeoutSec);
+    }
+
+    private RunOutcome executeRecursive(
+            RepoConfig repo,
+            Map<String, TaskDefinition> catalog,
+            String taskName,
+            List<String> cliArgs,
+            boolean noWait,
+            boolean portAuto,
+            BufferedReader in,
+            PrintStream out,
+            PrintStream err,
+            RunHooks hooks,
+            Set<String> stack,
+            int timeoutSec) throws IOException, InterruptedException {
         TaskDefinition task = catalog.get(taskName);
         if (task == null) {
             throw new IllegalArgumentException("Tarea desconocida '" + taskName + "' en repo '" + repo.id() + "'");
@@ -94,25 +122,35 @@ public final class TaskRunner {
         }
         try {
             if (task.hasSteps()) {
+                long t0 = System.nanoTime();
+                StringBuilder allOut = new StringBuilder();
+                StringBuilder allErr = new StringBuilder();
                 for (String step : task.steps()) {
                     out.println("==> [" + repo.id() + "] paso: " + step);
                     out.flush();
-                    int rc = executeRecursive(
-                            repo, catalog, step, cliArgs, noWait, portAuto, in, out, err, hooks, stack);
-                    if (rc != 0) {
-                        err.println("Paso '" + step + "' falló con código " + rc + "; se detiene '" + taskName + "'.");
-                        return rc;
+                    RunOutcome sub = executeRecursive(
+                            repo, catalog, step, cliArgs, noWait, portAuto, in, out, err, hooks, stack, timeoutSec);
+                    allOut.append(sub.stdout());
+                    allErr.append(sub.stderr());
+                    if (sub.lockRejected() || sub.timedOut() || sub.exitCode() != 0) {
+                        if (!sub.lockRejected() && !sub.timedOut()) {
+                            err.println("Paso '" + step + "' falló con código " + sub.exitCode() + "; se detiene '" + taskName + "'.");
+                        }
+                        long dur = (System.nanoTime() - t0) / 1_000_000L;
+                        return new RunOutcome(sub.exitCode(), sub.timedOut(), sub.lockRejected(),
+                                sub.lockMessage(), allOut.toString(), allErr.toString(), dur);
                     }
                 }
-                return 0;
+                long dur = (System.nanoTime() - t0) / 1_000_000L;
+                return new RunOutcome(0, false, false, "", allOut.toString(), allErr.toString(), dur);
             }
-            return executeLeaf(repo, task, cliArgs, noWait, portAuto, in, out, err, hooks);
+            return executeLeaf(repo, task, cliArgs, noWait, portAuto, in, out, err, hooks, timeoutSec);
         } finally {
             stack.remove(taskName);
         }
     }
 
-    private int executeLeaf(
+    private RunOutcome executeLeaf(
             RepoConfig repo,
             TaskDefinition task,
             List<String> cliArgs,
@@ -121,24 +159,49 @@ public final class TaskRunner {
             BufferedReader in,
             PrintStream out,
             PrintStream err,
-            RunHooks hooks) throws IOException, InterruptedException {
+            RunHooks hooks,
+            int timeoutSec) throws IOException, InterruptedException {
         List<TaskRegistry.RunningTask> activeTasks = registry.listActive();
         Set<Long> managed = registry.managedPids(activeTasks);
         warnExternalJavaProcesses(managed, task.isBuild(), err);
 
         if (task.isBuild()) {
-            JvmLock.Handle lockHandle = acquireBuildLock(repo, task, noWait, hooks, err);
+            StringBuilder lockMsg = new StringBuilder();
+            PrintStream errCapture = new PrintStream(new ByteArrayOutputStream(), true, StandardCharsets.UTF_8);
+            JvmLock.Handle lockHandle = acquireBuildLock(repo, task, noWait, hooks, new PrintStream(new OutputStream() {
+                @Override
+                public void write(int b) {
+                    err.write(b);
+                    lockMsg.append((char) b);
+                }
+                @Override
+                public void write(byte[] b, int off, int len) {
+                    err.write(b, off, len);
+                    lockMsg.append(new String(b, off, len, StandardCharsets.UTF_8));
+                }
+            }, true, StandardCharsets.UTF_8));
             if (lockHandle == null) {
-                return 1;
+                return new RunOutcome(1, false, true, lockMsg.toString().trim(), "", lockMsg.toString(), 0L);
             }
             try (lockHandle) {
-                if (!waitForExternalMavenBuilds(noWait, hooks, err)) {
-                    return 1;
+                if (!waitForExternalMavenBuilds(noWait, hooks, new PrintStream(new OutputStream() {
+                    @Override
+                    public void write(int b) {
+                        err.write(b);
+                        lockMsg.append((char) b);
+                    }
+                    @Override
+                    public void write(byte[] b, int off, int len) {
+                        err.write(b, off, len);
+                        lockMsg.append(new String(b, off, len, StandardCharsets.UTF_8));
+                    }
+                }, true, StandardCharsets.UTF_8))) {
+                    return new RunOutcome(1, false, true, lockMsg.toString().trim(), "", lockMsg.toString(), 0L);
                 }
                 if (hooks.onRunning() != null) {
                     hooks.onRunning().run();
                 }
-                return launchAndStream(repo, task, cliArgs, task.port(), hooks, out, err);
+                return launchAndStream(repo, task, cliArgs, task.port(), hooks, out, err, timeoutSec);
             }
         }
 
@@ -148,7 +211,7 @@ public final class TaskRunner {
             if (effectivePort > 0) {
                 Integer chosen = resolveServicePort(effectivePort, activeTasks, portAuto, in, out, err);
                 if (chosen == null) {
-                    return 1;
+                    return new RunOutcome(1, false, false, "", "", "", 0L);
                 }
                 effectivePort = chosen;
             }
@@ -156,7 +219,7 @@ public final class TaskRunner {
         if (hooks.onRunning() != null) {
             hooks.onRunning().run();
         }
-        return launchAndStream(repo, task, cliArgs, effectivePort, hooks, out, err);
+        return launchAndStream(repo, task, cliArgs, effectivePort, hooks, out, err, timeoutSec);
     }
 
     private void warnExternalJavaProcesses(Set<Long> managed, boolean isBuild, PrintStream err) {
@@ -298,14 +361,15 @@ public final class TaskRunner {
         return null;
     }
 
-    private int launchAndStream(
+    private RunOutcome launchAndStream(
             RepoConfig repo,
             TaskDefinition task,
             List<String> cliArgs,
             int effectivePort,
             RunHooks hooks,
             PrintStream out,
-            PrintStream err) throws IOException, InterruptedException {
+            PrintStream err,
+            int timeoutSec) throws IOException, InterruptedException {
         Path workDir = task.dir().isBlank()
                 ? repo.path()
                 : repo.path().resolve(task.dir()).toAbsolutePath().normalize();
@@ -346,12 +410,34 @@ public final class TaskRunner {
 
         Process filterProc = null;
         int exitCode = 1;
+        boolean timedOut = false;
+        BoundedCapture capOut = new BoundedCapture();
+        BoundedCapture capErr = new BoundedCapture();
+        PrintStream outTee = new PrintStream(new OutputStream() {
+            @Override public void write(int b) { out.write(b); capOut.write(b); }
+            @Override public void write(byte[] b, int off, int len) { out.write(b, off, len); capOut.write(b, off, len); }
+        }, true, StandardCharsets.UTF_8);
+        PrintStream errTee = new PrintStream(new OutputStream() {
+            @Override public void write(int b) { err.write(b); capErr.write(b); }
+            @Override public void write(byte[] b, int off, int len) { err.write(b, off, len); capErr.write(b, off, len); }
+        }, true, StandardCharsets.UTF_8);
+        long durationMs = 0L;
         try (OutputStream rawOutFile = Files.newOutputStream(runDir.resolve("salida.txt"));
              OutputStream rawErrFile = Files.newOutputStream(runDir.resolve("error.txt"))) {
             if (task.filter().isBlank()) {
-                Thread tOut = Thread.startVirtualThread(() -> teeStream(proc.getInputStream(), rawOutFile, out));
-                Thread tErr = Thread.startVirtualThread(() -> teeStream(proc.getErrorStream(), rawErrFile, err));
-                exitCode = proc.waitFor();
+                Thread tOut = Thread.startVirtualThread(() -> teeStream(proc.getInputStream(), rawOutFile, outTee));
+                Thread tErr = Thread.startVirtualThread(() -> teeStream(proc.getErrorStream(), rawErrFile, errTee));
+                if (timeoutSec > 0) {
+                    if (!proc.waitFor(timeoutSec, TimeUnit.SECONDS)) {
+                        timedOut = true;
+                        ProcessTree.kill(proc);
+                        exitCode = 1;
+                    } else {
+                        exitCode = proc.exitValue();
+                    }
+                } else {
+                    exitCode = proc.waitFor();
+                }
                 tOut.join(2000);
                 tErr.join(2000);
             } else {
@@ -364,11 +450,21 @@ public final class TaskRunner {
 
                 Thread tOut = Thread.startVirtualThread(() ->
                         pipeWithFullLog(proc.getInputStream(), rawOutFile, activeFilter.getOutputStream()));
-                Thread tErr = Thread.startVirtualThread(() -> teeStream(proc.getErrorStream(), rawErrFile, err));
-                Thread tFilterOut = Thread.startVirtualThread(() -> forwardStream(activeFilter.getInputStream(), out));
-                Thread tFilterErr = Thread.startVirtualThread(() -> forwardStream(activeFilter.getErrorStream(), err));
+                Thread tErr = Thread.startVirtualThread(() -> teeStream(proc.getErrorStream(), rawErrFile, errTee));
+                Thread tFilterOut = Thread.startVirtualThread(() -> forwardStream(activeFilter.getInputStream(), outTee));
+                Thread tFilterErr = Thread.startVirtualThread(() -> forwardStream(activeFilter.getErrorStream(), errTee));
 
-                exitCode = proc.waitFor();
+                if (timeoutSec > 0) {
+                    if (!proc.waitFor(timeoutSec, TimeUnit.SECONDS)) {
+                        timedOut = true;
+                        ProcessTree.kill(proc);
+                        exitCode = 1;
+                    } else {
+                        exitCode = proc.exitValue();
+                    }
+                } else {
+                    exitCode = proc.waitFor();
+                }
                 tOut.join(2000);
                 tErr.join(2000);
                 filterProc.waitFor(10, TimeUnit.SECONDS);
@@ -383,26 +479,23 @@ public final class TaskRunner {
             if (filterProc != null && filterProc.isAlive()) {
                 ProcessTree.kill(filterProc);
             }
-            long durationMs = (System.nanoTime() - startNs) / 1_000_000L;
+            durationMs = (System.nanoTime() - startNs) / 1_000_000L;
             writeTaskMeta(runDir.resolve("meta.properties"), finalCommand, exitCode, durationMs,
                     task, effectivePort, workDir);
         }
-        return exitCode;
+        return new RunOutcome(
+                exitCode,
+                timedOut,
+                false,
+                "",
+                capOut.text(),
+                capErr.text(),
+                durationMs);
     }
 
     private Path allocateTaskRunDir(String repoId, String taskName) throws IOException {
-        Path runsDir = config.runsDir(repoId);
-        Files.createDirectories(runsDir);
         String safeName = taskName.replaceAll("[^a-zA-Z0-9._-]", "_");
-        String base = RUN_TS.format(LocalDateTime.now()) + "-task-" + safeName;
-        Path candidate = runsDir.resolve(base);
-        int seq = 1;
-        while (Files.exists(candidate)) {
-            candidate = runsDir.resolve(base + "-" + seq);
-            seq++;
-        }
-        Files.createDirectories(candidate);
-        return candidate;
+        return config.allocateRunDir(repoId, "task-" + safeName);
     }
 
     private static void teeStream(InputStream src, OutputStream logFile, PrintStream live) {

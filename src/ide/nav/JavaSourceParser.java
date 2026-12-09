@@ -14,6 +14,7 @@ import com.sun.source.util.JavacTask;
 import com.sun.source.util.SourcePositions;
 import com.sun.source.util.Trees;
 
+import javax.lang.model.element.Modifier;
 import javax.tools.Diagnostic;
 import javax.tools.DiagnosticListener;
 import javax.tools.JavaCompiler;
@@ -36,6 +37,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Analiza ficheros .java usando JavacTask.parse() por lotes pequenos sin retener arboles AST.
@@ -250,7 +252,7 @@ public final class JavaSourceParser {
                     methods.add(ms);
                 }
             } else if (member instanceof VariableTree vt) {
-                FieldSymbol fs = extractField(relFile, source, lineStarts, unit, positions, qualifiedName, vt);
+                FieldSymbol fs = extractField(relFile, source, lineStarts, unit, positions, qualifiedName, kind, vt);
                 if (fs != null) {
                     fields.add(fs);
                 }
@@ -326,6 +328,7 @@ public final class JavaSourceParser {
             CompilationUnitTree unit,
             SourcePositions positions,
             String ownerQualified,
+            TypeKind ownerKind,
             VariableTree vt) {
 
         String name = vt.getName() != null ? vt.getName().toString() : "";
@@ -339,7 +342,10 @@ public final class JavaSourceParser {
         String type = vt.getType() != null ? sliceTree(source, unit, positions, vt.getType()) : "";
         List<String> annotations = extractAnnotations(vt.getModifiers().getAnnotations());
         int line = lineAt(lineStarts, startPos);
-        return new FieldSymbol(name, ownerQualified, type, annotations, relFile, line);
+        Set<Modifier> flags = vt.getModifiers().getFlags();
+        boolean implicitConstant = ownerKind == TypeKind.INTERFACE || ownerKind == TypeKind.ANNOTATION;
+        boolean constant = implicitConstant || (flags.contains(Modifier.STATIC) && flags.contains(Modifier.FINAL));
+        return new FieldSymbol(name, ownerQualified, type, annotations, relFile, line, constant);
     }
 
     private static String extractParameterText(
@@ -395,14 +401,6 @@ public final class JavaSourceParser {
         }
         if (typeTree instanceof ParameterizedTypeTree pt) {
             return baseTypeName(pt.getType());
-        }
-        if (typeTree instanceof MemberSelectTree || typeTree instanceof ExpressionTree) {
-            String raw = typeTree.toString();
-            int lt = raw.indexOf('<');
-            if (lt >= 0) {
-                raw = raw.substring(0, lt);
-            }
-            return raw.trim();
         }
         String raw = typeTree.toString();
         int lt = raw.indexOf('<');

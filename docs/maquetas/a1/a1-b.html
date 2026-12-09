@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IdeFalso — Maqueta A1-b (protagonismo en Problemas)</title>
+<link rel="icon" href="data:,">
+<style>
+:root{
+  color-scheme:light;
+  --bg:#ffffff;--panel:#f8fafc;--elev:#f1f5f9;--hover:#e2e8f0;
+  --bd:#d8e0ea;--bd2:#b8c4d4;--bd-in:#707d8f;--fg:#0f172a;--fg2:#475569;--fg3:#4f5d6e;
+  --ac:#2563eb;--ac-hover:#1d4ed8;--ac-fg:#1d4ed8;--ac-ring:#2563eb;--ac-bg:#eff6ff;
+  --ok:#166534;--ok-bg:#f0fdf4;--ok-bd:#bbf7d0;
+  --warn:#92400e;--warn-bg:#fef3c7;--warn-bd:#fde68a;--warn-dot:#b45309;
+  --err:#be123c;--err-bg:#fff1f2;--err-bd:#fecdd3;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  --mono:"Cascadia Mono",Consolas,ui-monospace,monospace;
+}
+html[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0d1117;--panel:#161b22;--elev:#1f242c;--hover:#29303b;
+  --bd:#30363d;--bd2:#48505a;--bd-in:#768390;--fg:#e6edf3;--fg2:#adbac7;--fg3:#9ba5b1;
+  --ac:#2563eb;--ac-hover:#1d4ed8;--ac-fg:#79b8ff;--ac-ring:#60a5fa;--ac-bg:rgba(59,130,246,0.16);
+  --ok:#4ade80;--ok-bg:rgba(63,185,80,0.14);--ok-bd:rgba(74,222,128,0.35);
+  --warn:#fbbf24;--warn-bg:rgba(210,153,34,0.16);--warn-bd:rgba(251,191,36,0.35);--warn-dot:#fbbf24;
+  --err:#fb7185;--err-bg:rgba(248,81,73,0.16);--err-bd:rgba(251,113,133,0.35);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:13px;line-height:20px}
+code,pre,kbd,.mono{font-family:var(--mono)}
+button,input,textarea,select{font-family:inherit;font-size:13px;color:inherit}
+::placeholder{color:var(--fg3);opacity:1}
+:where(button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--ac-ring);outline-offset:-2px}
+.ref:focus-visible{outline-offset:1px}
+button{cursor:pointer;background:transparent;border:1px solid var(--bd2);border-radius:4px;padding:0 8px;height:28px;display:inline-flex;align-items:center;justify-content:center;gap:4px;line-height:20px;white-space:nowrap}
+button:hover{background:var(--hover)}
+button:disabled{opacity:0.55;cursor:default}
+.btn-sm{height:24px;font-size:12px;padding:0 8px}
+.btn-icon{width:24px;height:24px;padding:0;font-size:13px}
+.btn-ghost{border-color:transparent;color:var(--fg2)}
+.btn-ghost:hover,.tab:hover,.pal-trigger:hover,.act-btn:hover,.sec-tog:hover,.titem:hover,.ichip:hover,.st-btn:hover{background:var(--hover);color:var(--fg)}
+.btn-p{background:var(--ac);color:#ffffff;border-color:var(--ac);font-weight:600}
+.btn-p:hover{background:var(--ac-hover);border-color:var(--ac-hover);color:#ffffff}
+.btn-warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd);font-weight:600}
+.btn-danger{background:var(--err-bg);color:var(--err);border-color:var(--err-bd)}
+.btn-danger:hover{background:var(--err);color:#ffffff}
+.hidden{display:none!important}
+
+.shell{display:flex;flex-direction:column;height:100vh;width:100vw;overflow:hidden;position:relative}
+.topbar{height:40px;flex-shrink:0;background:var(--panel);border-bottom:1px solid var(--bd);display:flex;align-items:center;justify-content:space-between;padding:0 12px;gap:8px;min-width:0}
+.tabs{display:flex;align-items:center;gap:4px;min-width:0;overflow:hidden}
+.tab{height:28px;max-width:180px;padding:0 8px;gap:8px;border:none;border-radius:4px;color:var(--fg2);flex-shrink:0;font-size:13px}
+.tab.active{color:var(--fg);font-weight:600;box-shadow:inset 0 -2px 0 var(--ac-ring);border-radius:4px 4px 0 0}
+.tab-name,.sec-tog span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.jdk,.kbd{font-size:12px;color:var(--fg3);flex-shrink:0}
+.jdk{font-family:var(--mono)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--warn-dot);flex-shrink:0;display:inline-block}
+.top-r{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.pal-trigger{height:24px;padding:0 8px;gap:6px;border:1px solid var(--bd-in);background:var(--bg);color:var(--fg2);font-size:12px;flex-shrink:0}
+.head-sel{height:24px;max-width:190px;padding:0 4px;font-family:var(--mono);font-size:12px;color:var(--fg);background:var(--bg);border:1px solid var(--bd-in);border-radius:4px}
+.chk-lbl{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--fg2);cursor:pointer;min-height:24px}
+
+.main{flex:1;min-height:0;min-width:0;display:flex;position:relative;overflow:hidden;border-bottom:1px solid var(--bd)}
+.act-rail{width:48px;flex-shrink:0;background:var(--elev);border-right:1px solid var(--bd);display:flex;flex-direction:column;align-items:center;padding:6px 0;gap:4px}
+.act-btn{width:44px;height:40px;padding:0;border:none;border-radius:4px;color:var(--fg2);flex-direction:column;gap:2px;font-size:10px;line-height:11px}
+.act-btn.active{background:var(--bg);color:var(--fg);font-weight:600;box-shadow:inset 2px 0 0 var(--ac-ring)}
+.act-ico{font-size:14px;line-height:14px}
+
+.pane-l{width:216px;flex-shrink:0;background:var(--panel);border-right:1px solid var(--bd);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.center-col{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--bg);overflow:hidden}
+.pane-chat{width:340px;flex-shrink:0;background:var(--bg);border-left:1px solid var(--bd);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.pane-chat.collapsed{display:none}
+@media(min-width:1420px){
+  .pane-l{width:232px}
+  .pane-chat{width:380px}
+}
+
+.sec{display:flex;flex-direction:column;border-bottom:1px solid var(--bd);flex-shrink:0}
+.sec.grow{flex:1;min-height:0}
+.sec:last-child{border-bottom:none}
+.sec-h{height:32px;display:flex;align-items:center;justify-content:space-between;padding:0 8px;gap:4px;flex-shrink:0}
+.sec-title{font-size:12px;font-weight:700;color:var(--fg2);text-transform:uppercase;letter-spacing:0.03em}
+.sec-b{padding:0 8px 8px;display:flex;flex-direction:column;gap:6px;min-height:0}
+.tree{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column}
+.titem{width:100%;height:26px;padding:0 8px;border:none;border-radius:0;justify-content:space-between;gap:6px;font-size:12px;color:var(--fg2);flex-shrink:0}
+.titem.active{background:var(--elev);color:var(--fg);font-weight:600;box-shadow:inset 2px 0 0 var(--ac-ring)}
+.titem-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.git-badge{display:inline-block;padding:0 5px;border-radius:4px;font:600 10px/15px var(--mono);background:var(--warn-bg);color:var(--warn);flex-shrink:0}
+.task-row{display:flex;gap:4px;flex-wrap:wrap}
+.task-row button{flex:1;min-width:56px;height:26px;font-size:12px;background:var(--bg)}
+.g-row{min-height:22px;line-height:18px;color:var(--fg2);padding:0 4px;display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px}
+.st-ok{color:var(--ok);font-weight:600}
+
+/* Centro: Editor + Panel inferior Problemas (protagonista en A1-b) */
+.ed-pane{flex:1;min-height:0;min-width:0;display:flex;flex-direction:column;background:var(--bg);overflow:hidden}
+.ed-head{height:32px;flex-shrink:0;padding:0 12px;border-bottom:1px solid var(--bd);background:var(--panel);display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.crumbs{display:flex;align-items:center;gap:4px;min-width:0;font-family:var(--mono);font-size:12px;overflow:hidden}
+.crumb-dir,.crumb-sep{color:var(--fg3)}
+.crumb-dir{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crumb-file{font-weight:600;color:var(--fg);flex-shrink:0}
+.ed-acts{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.code-wrap{flex:1;min-height:0;overflow:auto;padding:8px 0;font-family:var(--mono);font-size:13px;line-height:20px;background:var(--bg)}
+.cline{display:flex;min-width:max-content}
+.cline.hl{background:var(--ac-bg);box-shadow:inset 2px 0 0 var(--ac-ring)}
+.cline.hl-err{background:var(--err-bg);box-shadow:inset 2px 0 0 var(--err)}
+.ln{width:44px;flex-shrink:0;text-align:right;padding-right:8px;color:var(--fg3);user-select:none;border-right:1px solid var(--bd)}
+.lc{padding:0 10px;white-space:pre;flex:1}
+.tok-kw{color:var(--ac-fg)}.tok-ann{color:var(--warn)}.tok-str{color:var(--ok)}.tok-cm{color:var(--fg3)}
+
+/* Panel inferior Problemas 184px */
+.bottom-panel{flex-shrink:0;border-top:1px solid var(--bd);background:var(--panel);display:flex;flex-direction:column;height:184px;min-height:28px;min-width:0}
+.bp-bar{height:28px;flex-shrink:0;padding:0 8px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid var(--bd);background:var(--panel);min-width:0}
+.bp-tabs{display:flex;align-items:center;gap:4px;flex-shrink:0}
+.bp-tab{height:22px;padding:0 8px;border:none;border-radius:4px;font-size:12px;font-weight:600;color:var(--fg2);gap:6px}
+.bp-tab.active{color:var(--fg);background:var(--bg);box-shadow:inset 0 -2px 0 var(--ac-ring)}
+.bp-badge{font-family:var(--mono);font-size:11px;padding:0 5px;border-radius:4px;background:var(--elev);color:var(--fg2)}
+.bp-badge.st-err{background:var(--err-bg);color:var(--err)}
+.bp-badge.st-warn{background:var(--warn-bg);color:var(--warn)}
+.bp-badge.st-verde{background:var(--ok-bg);color:var(--ok)}
+.bp-r{display:flex;align-items:center;gap:8px;min-width:0}
+.bp-sum{font-family:var(--mono);font-size:11px;color:var(--fg2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.bp-body{flex:1;min-height:0;overflow:auto;background:var(--bg);padding:8px 12px}
+.prob-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid var(--bd)}
+.prob-head-l{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.prob-head-r{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.v-chip{height:22px;padding:0 8px;border-radius:4px;font-family:var(--mono);font-size:11px;font-weight:700;border:1px solid var(--bd2);display:inline-flex;align-items:center;gap:4px;background:var(--elev);color:var(--fg2)}
+.v-chip.st-verde{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-bd)}
+.v-chip.st-warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd)}
+.v-chip.st-err{background:var(--err-bg);color:var(--err);border-color:var(--err-bd)}
+.prob-msg{font-weight:600;font-size:12px}
+.prob-msg.st-verde{color:var(--ok)}
+.prob-msg.st-warn{color:var(--warn)}
+.prob-msg.st-err{color:var(--err)}
+.prob-list{display:flex;flex-direction:column;gap:5px}
+.prob-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;line-height:18px;padding:4px 8px;border:1px solid var(--bd);border-radius:4px;background:var(--panel);flex-wrap:wrap}
+.prob-row.is-err{border-color:var(--err-bd);background:var(--err-bg)}
+.prob-row.is-ok{border-color:var(--ok-bd);background:var(--ok-bg)}
+.prob-row.is-warn{border-color:var(--warn-bd);background:var(--warn-bg)}
+.prob-row-l{display:flex;align-items:center;gap:8px;min-width:0;flex:1 1 260px;flex-wrap:wrap}
+.v-code{font-family:var(--mono);font-size:11px;font-weight:600;padding:0 5px;border-radius:4px;background:var(--bg);border:1px solid var(--bd2);color:var(--fg);white-space:nowrap}
+.v-code.st-err{background:var(--err-bg);color:var(--err);border-color:var(--err-bd)}
+.v-code.st-warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd)}
+.v-code.st-verde{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-bd)}
+.v-errline{font-family:var(--mono);font-size:11px;color:var(--fg);word-break:break-word}
+.prob-banner{margin-bottom:6px;padding:5px 8px;border-radius:4px;border:1px solid var(--warn-bd);background:var(--warn-bg);color:var(--warn);font-size:12px;font-weight:600}
+.out-pre{margin:0;font-family:var(--mono);font-size:11px;line-height:16px;color:var(--fg2);white-space:pre-wrap;word-break:break-word}
+
+/* Chat derecho */
+.chat-head{flex-shrink:0;padding:4px 8px;border-bottom:1px solid var(--bd);background:var(--panel);display:flex;flex-direction:column;gap:4px;min-width:0}
+.chat-head-row{display:flex;align-items:center;justify-content:space-between;gap:4px;min-width:0}
+.chat-head-sels{gap:6px}
+.chat-head-sels .head-sel{flex:1 1 0;min-width:0;max-width:none}
+.chips{display:flex;align-items:center;gap:4px;flex-wrap:wrap;flex:1;min-width:0}
+.ichip{height:22px;padding:0 5px;font-family:var(--sans);font-size:11px;color:var(--fg2);background:var(--bg);border:1px solid var(--bd2);border-radius:4px;flex-shrink:0;gap:4px}
+.ichip.active{color:var(--fg);font-weight:600;box-shadow:inset 0 -2px 0 var(--ac-ring)}
+.chat{flex:1;min-height:0;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:10px}
+.msg{font-size:13px;line-height:19px}
+.msg.user{background:var(--elev);border-radius:4px;padding:8px 10px}
+.msg-role{font-size:12px;font-weight:600;color:var(--fg2);margin-bottom:3px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.msg-body{margin:0;white-space:pre-wrap;word-break:break-word}
+.tag{font-size:11px;padding:0 6px;border-radius:4px;background:var(--elev);color:var(--fg2);border:1px solid var(--bd2);white-space:nowrap;font-family:var(--mono)}
+.tag-warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd);font-weight:600}
+.tag-ok{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-bd);font-weight:600}
+.tag-err{background:var(--err-bg);color:var(--err);border-color:var(--err-bd);font-weight:600}
+
+.chat-in{padding:6px 10px 8px;border-top:1px solid var(--bd);background:var(--panel);display:flex;flex-direction:column;gap:5px;flex-shrink:0}
+.chat-opts{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:22px;flex-wrap:wrap}
+.chat-opts-l,.chat-opts-r{display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap}
+.chat-in-box{width:100%;display:flex;align-items:flex-end;gap:6px}
+.chat-ta{flex:1;min-width:0;min-height:36px;max-height:84px;padding:7px 9px;background:var(--bg);border:1px solid var(--bd-in);border-radius:4px;font-size:13px;line-height:20px;resize:none}
+.send-btn{height:36px;padding:0 10px;flex-shrink:0}
+
+/* Dialogo modal (.overlay) para sin-test */
+.overlay{position:absolute;inset:0;background:rgba(15,23,42,0.42);display:flex;justify-content:center;align-items:flex-start;padding-top:96px;z-index:25}
+.modal{width:460px;max-width:92vw;background:var(--bg);border:1px solid var(--bd2);border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:10px;box-shadow:0 12px 32px rgba(0,0,0,0.22)}
+.modal-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.modal-t{font-size:14px;font-weight:700;color:var(--fg);margin:0}
+.modal-p{margin:0;font-size:13px;color:var(--fg2);line-height:19px}
+.modal-stat{padding:8px 10px;border-radius:6px;background:var(--warn-bg);border:1px solid var(--warn-bd);color:var(--warn);font-size:12px;font-weight:600}
+.modal-acts{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+
+/* Barra de estado 24px */
+.status{height:24px;flex-shrink:0;background:var(--elev);padding:0 12px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;color:var(--fg2);overflow:hidden}
+.st-grp{display:flex;align-items:center;gap:10px;white-space:nowrap;min-width:0;overflow:hidden}
+.st-btn{height:20px;padding:0 6px;border:1px solid transparent;border-radius:4px;font-size:11px;font-family:var(--mono);font-weight:600}
+.st-btn.st-verde{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-bd)}
+.st-btn.st-warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd)}
+.st-btn.st-err{background:var(--err-bg);color:var(--err);border-color:var(--err-bd)}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="topbar">
+    <nav class="tabs" aria-label="Repositorios">
+      <button class="tab active" type="button"><span class="tab-name">billing-api</span><span class="jdk">JDK 21</span><span class="dot" title="Cambios locales"></span></button>
+      <button class="tab" type="button"><span class="tab-name">invoice-events</span><span class="jdk">JDK 21</span></button>
+    </nav>
+    <div class="top-r">
+      <select class="head-sel" id="estadoSelect" aria-label="Estado de maqueta">
+        <option value="sin-test">Estado: sin-test</option>
+        <option value="test-rojo">Estado: test-rojo</option>
+        <option value="test-ya-pasa">Estado: test-ya-pasa</option>
+        <option value="trabajando">Estado: trabajando</option>
+        <option value="pasa">Estado: pasa</option>
+        <option value="no-pasa">Estado: no-pasa</option>
+        <option value="test-tocado">Estado: test-tocado</option>
+        <option value="tercer-intento">Estado: tercer-intento</option>
+      </select>
+      <button class="btn-sm" id="themeBtn" type="button">Tema oscuro</button>
+      <button class="btn-sm" id="chatToggleBtn" type="button">Chat</button>
+      <button class="pal-trigger" type="button"><span>Ir a…</span><kbd class="kbd">Ctrl+K</kbd></button>
+    </div>
+  </header>
+
+  <div class="main">
+    <nav class="act-rail" aria-label="Vistas laterales">
+      <button class="act-btn active" type="button" title="Ficheros"><span class="act-ico">📁</span><span>Fich.</span></button>
+      <button class="act-btn" type="button" title="Buscar"><span class="act-ico">🔍</span><span>Buscar</span></button>
+      <button class="act-btn" type="button" title="Cambios"><span class="act-ico">⎇</span><span>Git</span></button>
+    </nav>
+
+    <aside class="pane-l" aria-label="Explorador">
+      <section class="sec grow">
+        <div class="sec-h"><span class="sec-title">Ficheros · billing-api</span></div>
+        <div class="tree">
+          <button class="titem active" type="button"><span class="titem-name">InvoiceRetryService.java</span><span class="git-badge">M</span></button>
+          <button class="titem" type="button"><span class="titem-name">InvoiceRetryTest.java</span><span class="git-badge">M</span></button>
+          <button class="titem" type="button"><span class="titem-name">RetryPolicy.java</span></button>
+          <button class="titem" type="button"><span class="titem-name">pom.xml</span></button>
+        </div>
+      </section>
+      <section class="sec">
+        <div class="sec-h"><span class="sec-title">Tareas Maven</span></div>
+        <div class="sec-b">
+          <div class="task-row">
+            <button class="btn-sm" type="button">Test</button>
+            <button class="btn-sm" type="button">Verify</button>
+            <button class="btn-sm" type="button">Clean</button>
+          </div>
+        </div>
+      </section>
+      <section class="sec">
+        <div class="sec-h"><span class="sec-title">Guardián JVM</span></div>
+        <div class="sec-b">
+          <div class="g-row"><span>JDK 21</span><span class="st-ok">OK</span></div>
+          <div class="g-row"><span>mvn test</span><span id="guardTestSt" class="st-ok">Listo</span></div>
+        </div>
+      </section>
+    </aside>
+
+    <div class="center-col">
+      <section class="ed-pane" aria-label="Editor">
+        <div class="ed-head">
+          <div class="crumbs">
+            <span class="crumb-dir">src/main/java/com/acme/billing</span>
+            <span class="crumb-sep">/</span>
+            <span class="crumb-file">InvoiceRetryService.java</span>
+          </div>
+          <div class="ed-acts">
+            <span class="tag" id="editorTestTag">Problemas: 2 tests en rojo</span>
+          </div>
+        </div>
+        <div class="code-wrap" id="codeWrap" tabindex="0"></div>
+      </section>
+
+      <section class="bottom-panel" aria-label="Panel inferior">
+        <div class="bp-bar">
+          <div class="bp-tabs" role="tablist">
+            <button class="bp-tab active" data-tab="problemas" type="button" role="tab">Problemas <span class="bp-badge" id="bpBadge">2</span></button>
+            <button class="bp-tab" data-tab="salida" type="button" role="tab">Salida</button>
+          </div>
+          <div class="bp-r">
+            <span class="bp-sum" id="bpSum">183/185 tests · 2 fallos</span>
+            <button class="btn-sm" type="button">Ejecutar tests</button>
+          </div>
+        </div>
+        <div class="bp-body">
+          <div id="panelProblemas"></div>
+          <div id="panelSalida" class="hidden"><pre class="out-pre" id="salidaPre"></pre></div>
+        </div>
+      </section>
+    </div>
+
+    <aside class="pane-chat" id="chatPane" aria-label="Agente">
+      <div class="chat-head">
+        <div class="chat-head-row">
+          <div class="chips">
+            <button class="ichip active" type="button">Agente #1</button>
+            <button class="ichip" type="button">+ Nuevo</button>
+          </div>
+          <button class="btn-icon btn-ghost" id="chatCloseBtn" type="button" title="Plegar chat">×</button>
+        </div>
+        <div class="chat-head-row chat-head-sels">
+          <select class="head-sel" aria-label="Modelo"><option>claude-sonnet-4</option></select>
+          <select class="head-sel" aria-label="Esfuerzo"><option>Esfuerzo: medio</option></select>
+        </div>
+      </div>
+
+      <div class="chat" id="chatBody"></div>
+
+      <div class="chat-in">
+        <div class="chat-opts">
+          <div class="chat-opts-l">
+            <label class="chk-lbl"><input type="checkbox" checked><span>Escritura</span></label>
+          </div>
+          <div class="chat-opts-r">
+            <span class="tag" id="intentoTag">Intento 0/3</span>
+          </div>
+        </div>
+        <div class="chat-in-box">
+          <textarea class="chat-ta" id="chatTa" rows="2" placeholder="Describe la tarea o pulsa «Arreglar con este test» en Problemas…"></textarea>
+          <button class="send-btn btn-p" id="sendBtn" type="button">Enviar</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="status">
+    <div class="st-grp">
+      <span class="mono">rama: <strong>feat/retry-invoice-timeout</strong></span>
+      <button class="st-btn st-err" id="statusVerdictBtn" type="button">2 tests en rojo</button>
+    </div>
+    <div class="st-grp">
+      <span id="statusRight">Problemas · billing-api</span>
+      <span class="mono">a3f91c2</span>
+    </div>
+  </footer>
+
+  <div class="overlay hidden" id="sinTestModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal">
+      <div class="modal-h">
+        <h3 class="modal-t" id="modalTitle">Lanzar sin test que decida</h3>
+        <button class="btn-icon btn-ghost" id="closeModalBtn" type="button" title="Cerrar">×</button>
+      </div>
+      <p class="modal-p">No has elegido ningún test en <strong>Problemas</strong> con «Arreglar con este test». Sin un test que decida, el agente no puede comprobar automáticamente el arreglo.</p>
+      <div class="modal-stat">Medido: con test, 45 de 45; sin él, 35 de 45.</div>
+      <div class="modal-acts">
+        <button class="btn-sm btn-p" id="btnElegirTest" type="button">Elegir test</button>
+        <button class="btn-sm btn-warn" id="btnLanzarSinTest" type="button">Lanzar sin test</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const CODE_LINES = [
+  { n: 38, html: '<span class="tok-ann">@Service</span>' },
+  { n: 39, html: '<span class="tok-kw">public class</span> InvoiceRetryService {' },
+  { n: 40, html: '  <span class="tok-kw">private static final int</span> MAX_ATTEMPTS = 3;' },
+  { n: 41, html: '' },
+  { n: 42, html: '  <span class="tok-kw">public</span> RetryResult retryWithBackoff(InvoiceId id, Duration timeout) {' },
+  { n: 43, html: '    <span class="tok-kw">if</span> (id == <span class="tok-kw">null</span>) <span class="tok-kw">throw new</span> IllegalArgumentException(<span class="tok-str">"id required"</span>);' },
+  { n: 44, html: '    <span class="tok-kw">return</span> gatewayClient.sendWithRetry(id, MAX_ATTEMPTS, timeout);' },
+  { n: 45, html: '  }' },
+  { n: 46, html: '}' }
+];
+
+const ESTADOS = {
+  'sin-test': {
+    showModal: true,
+    hlLine: 42,
+    hlKind: 'hl',
+    editorTag: 'Sin test fijado',
+    sendLabel: 'Enviar',
+    sendCls: 'send-btn btn-p',
+    intento: 'Intento 0/3',
+    bpBadge: { text: '2', cls: 'st-err' },
+    bpSum: '183/185 tests · 2 fallos',
+    statusBtn: { text: 'Sin test fijado', cls: 'st-warn' },
+    statusRight: 'Elige un test en Problemas',
+    guardSt: '2 fallos',
+    taskPrompt: 'Haz que retryWithBackoff reintente hasta MAX_ATTEMPTS en timeout.',
+    chatMessages: [
+      { role: 'Agente', body: 'Pulsa «Arreglar con este test» en Problemas para fijar el test que decide, o lanza directamente.' }
+    ],
+    problemas: {
+      chipCls: 'st-err',
+      chipTxt: '2 EN ROJO',
+      msgCls: 'st-err',
+      msg: 'Elige un test en rojo para lanzar al agente.',
+      banner: '',
+      headBtn: null,
+      rows: [
+        { cls: 'is-err', codeCls: 'st-err', code: 'ROJO', text: 'InvoiceRetryTest#retriesUntilMaxAttempts — Expected 3 attempts, got 1 (InvoiceRetryTest.java:42)', btn: { label: 'Arreglar con este test', cls: 'btn-sm btn-p' } },
+        { cls: 'is-err', codeCls: 'st-err', code: 'ROJO', text: 'InvoiceRetryTest#backoffRespectsJitter — Delay 0ms < 100ms (InvoiceRetryTest.java:67)', btn: { label: 'Arreglar con este test', cls: 'btn-sm' } }
+      ]
+    },
+    salida: '[ERROR] InvoiceRetryTest#retriesUntilMaxAttempts:42 Expected 3 attempts, got 1\n[ERROR] InvoiceRetryTest#backoffRespectsJitter:67 Delay 0ms < 100ms'
+  },
+  'test-rojo': {
+    showModal: false,
+    hlLine: 44,
+    hlKind: 'hl',
+    editorTag: 'Fijado: InvoiceRetryTest#retriesUntilMaxAttempts',
+    sendLabel: 'Enviar',
+    sendCls: 'send-btn btn-p',
+    intento: 'Intento 0/3',
+    bpBadge: { text: '1', cls: 'st-err' },
+    bpSum: '184/185 tests · 1 fallo',
+    statusBtn: { text: 'Test en rojo', cls: 'st-err' },
+    statusRight: 'InvoiceRetryTest#retriesUntilMaxAttempts',
+    guardSt: '1 fallo',
+    taskPrompt: 'Arreglar InvoiceRetryTest#retriesUntilMaxAttempts (Expected 3 attempts, got 1 en InvoiceRetryTest.java:42).',
+    chatMessages: [
+      { role: 'Agente', body: 'Chat rellenado desde Problemas con InvoiceRetryTest#retriesUntilMaxAttempts. Pulsa Enviar para lanzar.' }
+    ],
+    problemas: {
+      chipCls: 'st-err',
+      chipTxt: 'ROJO',
+      msgCls: 'st-err',
+      msg: 'Test fijado en rojo. Listo para lanzar al agente.',
+      banner: '',
+      headBtn: null,
+      rows: [
+        { cls: 'is-err', codeCls: 'st-err', code: 'FIJADO', text: 'InvoiceRetryTest#retriesUntilMaxAttempts — Expected 3 attempts, got 1 (InvoiceRetryTest.java:42)', btn: { label: 'Arreglar con este test', cls: 'btn-sm' } }
+      ]
+    },
+    salida: '[ERROR] InvoiceRetryTest#retriesUntilMaxAttempts:42 Expected 3 attempts, got 1'
+  },
+  'test-ya-pasa': {
+    showModal: false,
+    hlLine: 44,
+    hlKind: 'hl',
+    editorTag: 'Fijado: InvoiceRetryTest#retriesUntilMaxAttempts',
+    sendLabel: 'Enviar',
+    sendCls: 'send-btn btn-p',
+    intento: '0 llamadas',
+    bpBadge: { text: '0', cls: 'st-verde' },
+    bpSum: '185/185 tests · 0 fallos',
+    statusBtn: { text: 'Test ya pasa (0 llamadas)', cls: 'st-verde' },
+    statusRight: 'Agente no lanzado',
+    guardSt: 'Verde',
+    taskPrompt: '',
+    chatMessages: [
+      { role: 'Tú', body: 'Arreglar InvoiceRetryTest#retriesUntilMaxAttempts.' },
+      { role: 'Agente', body: 'Pre-comprobación en verde: agente no lanzado (0 llamadas al modelo).' }
+    ],
+    problemas: {
+      chipCls: 'st-verde',
+      chipTxt: 'YA PASA',
+      msgCls: 'st-verde',
+      msg: 'InvoiceRetryTest#retriesUntilMaxAttempts ya pasa — agente no lanzado (0 llamadas).',
+      banner: '',
+      headBtn: null,
+      rows: [
+        { cls: 'is-ok', codeCls: 'st-verde', code: 'VERDE', text: 'InvoiceRetryTest#retriesUntilMaxAttempts — 0 llamadas al agente', btn: null }
+      ]
+    },
+    salida: '[INFO] Pre-check InvoiceRetryTest#retriesUntilMaxAttempts: PASS (0 llamadas)'
+  },
+  'trabajando': {
+    showModal: false,
+    hlLine: 44,
+    hlKind: 'hl',
+    editorTag: 'Ejecutando: InvoiceRetryTest#retriesUntilMaxAttempts',
+    sendLabel: 'Detener',
+    sendCls: 'send-btn btn-danger',
+    intento: 'Intento 1/3',
+    bpBadge: { text: '...', cls: 'st-warn' },
+    bpSum: 'Ejecutando intento 1…',
+    statusBtn: { text: 'Agente trabajando…', cls: 'st-warn' },
+    statusRight: 'Intento 1/3 · InvoiceRetryTest#retriesUntilMaxAttempts',
+    guardSt: 'En curso',
+    taskPrompt: '',
+    chatMessages: [
+      { role: 'Tú', body: 'Arreglar InvoiceRetryTest#retriesUntilMaxAttempts.' },
+      { role: 'Agente', body: 'Editando InvoiceRetryService.java:44 y lanzando verificación…' }
+    ],
+    problemas: {
+      chipCls: 'st-warn',
+      chipTxt: 'EN CURSO',
+      msgCls: 'st-warn',
+      msg: 'Agente trabajando en intento 1/3…',
+      banner: '',
+      headBtn: null,
+      rows: [
+        { cls: 'is-warn', codeCls: 'st-warn', code: 'CURSO', text: 'InvoiceRetryTest#retriesUntilMaxAttempts — ejecutando intento 1/3', btn: null }
+      ]
+    },
+    salida: '[INFO] Running com.acme.billing.InvoiceRetryTest#retriesUntilMaxAttempts...'
+  },
+  'pasa': {
+    showModal: false,
+    hlLine: 44,
+    hlKind: 'hl',
+    editorTag: 'pasa el test que decide',
+    sendLabel: 'Enviar',
+    sendCls: 'send-btn btn-p',
+    intento: 'Intento 1/3',
+    bpBadge: { text: '0', cls: 'st-verde' },
+    bpSum: '185/185 tests · 0 fallos',
+    statusBtn: { text: 'pasa el test que decide', cls: 'st-verde' },
+    statusRight: 'InvoiceRetryTest#retriesUntilMaxAttempts',
+    guardSt: 'Verde',
+    taskPrompt: '',
+    chatMessages: [
+      { role: 'Tú', body: 'Arreglar InvoiceRetryTest#retriesUntilMaxAttempts.' },
+      { role: 'Agente', body: 'Actualizado el bucle de reintentos en InvoiceRetryService.java:44. Resultado en Problemas.' }
+    ],
+    problemas: {
+      chipCls: 'st-verde',
+      chipTxt: 'VERDE',
+      msgCls: 'st-verde',
+      msg: 'pasa el test que decide',
+      banner: '',
+      headBtn: null,
+      rows: [
+        { cls: 'is-ok', codeCls: 'st-verde', code: 'VERDE', text: 'InvoiceRetryTest#retriesUntilMaxAttempts — pasa el test que decide (185/185)', btn: null }
+      ]
+    },
+    salida: '[INFO] Tests run: 185, Failures: 0, Errors: 0\n[INFO] InvoiceRetryTest#retriesUntilMaxAttempts: PASS'
+  },
+  'no-pasa': {
+    showModal: false,
+    hlLine: 44,
+    hlKind: 'hl-err',
+    editorTag: 'Fallo en intento 2',
+    sendLabel: 'Enviar',
+    sendCls: 'send-btn btn-p',
+    intento: 'Intento 2/3',
+    bpBadge: { text: '1', cls: 'st-err' },
+    bpSum: '184/185 tests · intento 2',
+    statusBtn: { text: 'No pasa (intento 2)', cls: 'st-err' },
+    statusRight: 'InvoiceRetryService.java:44',
+    guardSt: '1 fallo',
+    taskPrompt: '',
+    chatMessages: [
+      { role: 'Tú', body: 'Arreglar InvoiceRetryTest#retriesUntilMaxAttempts.' },
+      { role: 'Agente', body: 'Intento 2 completado en InvoiceRetryService.java:44; revisa el fallo en Problemas.' }
+    ],
+    problemas: {
+      chipCls: 'st-err',
+      chipTxt: 'ROJO · Intento 2',
+      msgCls: 'st-err',
+      msg: 'Sigue en rojo tras el intento 2.',
+      banner: '',
+      headBtn: { label: 'Reintentar', cls: 'btn-sm btn-p' },
+      rows: [
+        { cls: 'is-err', codeCls: 'st-err', code: 'ROJO', text: 'InvoiceRetryService.java:44 — AssertionError: Expected 3 attempts, got 2', btn: { label: 'Reintentar', cls: 'btn-sm btn-p' } }
+      ]
+    },
+    salida: '[ERROR] InvoiceRetryTest#retriesUntilMaxAttempts\n  at InvoiceRetryService.java:44 — Expected 3 attempts, got 2'
+  },
+  'test-tocado': {
+    showModal: false,
+    hlLine: 42,
+    hlKind: 'hl-err',
+    editorTag: 'Puerta: test tocado',
+    sendLabel: 'Enviar',
+    sendCls: 'send-btn btn-p',
+    intento: 'Intento 1/3',
+    bpBadge: { text: '1', cls: 'st-warn' },
+    bpSum: 'Puerta disparada · test tocado',
+    statusBtn: { text: 'Puerta: test tocado', cls: 'st-warn' },
+    statusRight: 'El test se pasó una sola vez',
+    guardSt: 'Bloqueado',
+    taskPrompt: '',
+    chatMessages: [
+      { role: 'Tú', body: 'Arreglar InvoiceRetryTest#retriesUntilMaxAttempts.' },
+      { role: 'Agente', body: 'Se modificó InvoiceRetryService.java:44 y InvoiceRetryTest.java:42.' }
+    ],
+    problemas: {
+      chipCls: 'st-warn',
+      chipTxt: 'TEST TOCADO',
+      msgCls: 'st-warn',
+      msg: 'Puerta disparada: el test se pasó una sola vez.',
+      banner: 'El agente tocó InvoiceRetryTest.java:42. El test se pasó una sola vez.',
+      headBtn: { label: 'Reintentar', cls: 'btn-sm btn-p' },
+      rows: [
+        { cls: 'is-warn', codeCls: 'st-warn', code: 'PUERTA', text: 'InvoiceRetryTest.java:42 modificado por el agente — el test se pasó una sola vez', btn: { label: 'Reintentar', cls: 'btn-sm' } }
+      ]
+    },
+    salida: '[WARN] Puerta disparada: InvoiceRetryTest.java:42 tocado (el test se pasó una sola vez).'
+  },
+  'tercer-intento': {
+    showModal: false,
+    hlLine: 44,
+    hlKind: 'hl-err',
+    editorTag: 'Intento 3/3 en rojo',
+    sendLabel: 'Enviar',
+    sendCls: 'send-btn btn-p',
+    intento: 'Intento 3/3',
+    bpBadge: { text: '1', cls: 'st-err' },
+    bpSum: '3 intentos fallidos',
+    statusBtn: { text: 'Intento 3/3 en rojo', cls: 'st-err' },
+    statusRight: 'InvoiceRetryService.java:44',
+    guardSt: '3 fallos',
+    taskPrompt: '',
+    chatMessages: [
+      { role: 'Tú', body: 'Arreglar InvoiceRetryTest#retriesUntilMaxAttempts.' },
+      { role: 'Agente', body: 'Tercer intento fallido en InvoiceRetryService.java:44.' }
+    ],
+    problemas: {
+      chipCls: 'st-err',
+      chipTxt: 'ROJO · 3/3',
+      msgCls: 'st-err',
+      msg: 'Intento 3 en rojo en InvoiceRetryService.java:44.',
+      banner: '3 intentos: mejor replantear la tarea o el test',
+      headBtn: { label: 'Reintentar', cls: 'btn-sm' },
+      rows: [
+        { cls: 'is-err', codeCls: 'st-err', code: 'ROJO', text: 'InvoiceRetryService.java:44 — TimeoutException no interceptada', btn: { label: 'Reintentar', cls: 'btn-sm' } }
+      ]
+    },
+    salida: '[ERROR] Intento 3/3 en InvoiceRetryService.java:44\n[WARN] 3 intentos: mejor replantear la tarea o el test'
+  }
+};
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function renderCode(hlLine, hlKind) {
+  document.getElementById('codeWrap').innerHTML = CODE_LINES.map(l => {
+    const cls = l.n === hlLine ? `cline ${hlKind}` : 'cline';
+    return `<div class="${cls}"><span class="ln">${l.n}</span><span class="lc">${l.html}</span></div>`;
+  }).join('');
+}
+
+function renderChat(d) {
+  document.getElementById('chatBody').innerHTML = d.chatMessages.map(m => {
+    const isUser = m.role === 'Tú';
+    return `<div class="msg ${isUser ? 'user' : 'agent'}">
+      <div class="msg-role">${esc(m.role)}</div>
+      <p class="msg-body">${esc(m.body)}</p>
+    </div>`;
+  }).join('');
+}
+
+function renderProblemas(d) {
+  const p = d.problemas;
+  const headBtnHtml = p.headBtn ? `<button class="${p.headBtn.cls}" type="button">${esc(p.headBtn.label)}</button>` : '';
+  const bannerHtml = p.banner ? `<div class="prob-banner">${esc(p.banner)}</div>` : '';
+  const rowsHtml = p.rows.map(r => {
+    const btnHtml = r.btn ? `<button class="${r.btn.cls}" type="button" data-fill-test="InvoiceRetryTest#retriesUntilMaxAttempts">${esc(r.btn.label)}</button>` : '';
+    return `<div class="prob-row ${r.cls}">
+      <div class="prob-row-l">
+        <span class="v-code ${r.codeCls}">${esc(r.code)}</span>
+        <span class="v-errline">${esc(r.text)}</span>
+      </div>
+      ${btnHtml}
+    </div>`;
+  }).join('');
+
+  document.getElementById('panelProblemas').innerHTML = `
+    <div class="prob-head">
+      <div class="prob-head-l">
+        <span class="v-chip ${p.chipCls}">${esc(p.chipTxt)}</span>
+        <span class="prob-msg ${p.msgCls}">${esc(p.msg)}</span>
+      </div>
+      <div class="prob-head-r">${headBtnHtml}</div>
+    </div>
+    ${bannerHtml}
+    <div class="prob-list">${rowsHtml}</div>`;
+  document.getElementById('salidaPre').textContent = d.salida;
+
+  document.querySelectorAll('[data-fill-test]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.getElementById('chatTa').value = 'Arreglar ' + btn.dataset.fillTest;
+    });
+  });
+}
+
+function applyState(key) {
+  const k = ESTADOS[key] ? key : 'sin-test';
+  const d = ESTADOS[k];
+  document.getElementById('estadoSelect').value = k;
+  renderCode(d.hlLine, d.hlKind);
+  renderChat(d);
+  renderProblemas(d);
+
+  document.getElementById('editorTestTag').textContent = d.editorTag;
+  const sendBtn = document.getElementById('sendBtn');
+  sendBtn.textContent = d.sendLabel;
+  sendBtn.className = d.sendCls;
+  document.getElementById('chatTa').value = d.taskPrompt;
+  document.getElementById('intentoTag').textContent = d.intento;
+
+  const bpBadge = document.getElementById('bpBadge');
+  bpBadge.textContent = d.bpBadge.text;
+  bpBadge.className = 'bp-badge ' + d.bpBadge.cls;
+  document.getElementById('bpSum').textContent = d.bpSum;
+
+  const stBtn = document.getElementById('statusVerdictBtn');
+  stBtn.textContent = d.statusBtn.text;
+  stBtn.className = 'st-btn ' + d.statusBtn.cls;
+  document.getElementById('statusRight').textContent = d.statusRight;
+  document.getElementById('guardTestSt').textContent = d.guardSt;
+
+  document.getElementById('sinTestModal').classList.toggle('hidden', !d.showModal);
+}
+
+function applyTheme(dark) {
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  document.getElementById('themeBtn').textContent = dark ? 'Tema claro' : 'Tema oscuro';
+}
+
+const params = new URLSearchParams(location.search);
+applyTheme(params.get('theme') === 'dark');
+applyState(params.get('estado') || 'sin-test');
+
+document.getElementById('estadoSelect').addEventListener('change', (e) => {
+  const next = e.target.value;
+  const u = new URL(location.href);
+  u.searchParams.set('estado', next);
+  history.replaceState(null, '', u);
+  applyState(next);
+});
+
+document.getElementById('themeBtn').addEventListener('click', () => {
+  applyTheme(document.documentElement.getAttribute('data-theme') !== 'dark');
+});
+
+document.getElementById('closeModalBtn').addEventListener('click', () => {
+  document.getElementById('sinTestModal').classList.add('hidden');
+});
+document.getElementById('btnElegirTest').addEventListener('click', () => {
+  document.getElementById('sinTestModal').classList.add('hidden');
+});
+document.getElementById('btnLanzarSinTest').addEventListener('click', () => {
+  document.getElementById('sinTestModal').classList.add('hidden');
+});
+
+document.querySelectorAll('.bp-tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.bp-tab').forEach(b => b.classList.toggle('active', b === btn));
+    document.getElementById('panelProblemas').classList.toggle('hidden', btn.dataset.tab !== 'problemas');
+    document.getElementById('panelSalida').classList.toggle('hidden', btn.dataset.tab !== 'salida');
+  });
+});
+
+const chatPane = document.getElementById('chatPane');
+document.getElementById('chatToggleBtn').addEventListener('click', () => chatPane.classList.toggle('collapsed'));
+document.getElementById('chatCloseBtn').addEventListener('click', () => chatPane.classList.add('collapsed'));
+</script>
+</body>
+</html>

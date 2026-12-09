@@ -1,0 +1,1 @@
+El test que decide es este: {{oraculo.cmd}}. Tiene que pasar. No lo cambies.

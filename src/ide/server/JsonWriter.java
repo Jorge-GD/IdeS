@@ -89,12 +89,24 @@ public final class JsonWriter {
         return name(key).numberValue(value);
     }
 
+    public JsonWriter field(String key, double value) {
+        return name(key).numberValue(value);
+    }
+
     public JsonWriter field(String key, boolean value) {
         return name(key).boolValue(value);
     }
 
     public JsonWriter fieldNull(String key) {
         return name(key).nullValue();
+    }
+
+    /** Escribe un numero (entero o decimal) o null si no hay valor. */
+    public JsonWriter fieldNumberOrNull(String key, Number value) {
+        if (value == null) {
+            return fieldNull(key);
+        }
+        return value instanceof Double d ? field(key, d.doubleValue()) : field(key, value.longValue());
     }
 
     public JsonWriter stringValue(String value) {
@@ -109,6 +121,15 @@ public final class JsonWriter {
     }
 
     public JsonWriter numberValue(long value) {
+        beforeValue();
+        sb.append(value);
+        return this;
+    }
+
+    public JsonWriter numberValue(double value) {
+        if (!Double.isFinite(value)) {
+            return nullValue();
+        }
         beforeValue();
         sb.append(value);
         return this;
@@ -142,6 +163,13 @@ public final class JsonWriter {
             throw new IllegalStateException("JSON sin cerrar correctamente");
         }
         return sb.toString();
+    }
+
+    /** Entrega lo escrito hasta ahora y vacia el buffer: asi un JSON grande sale por trozos sin estar entero en memoria. */
+    public String drain() {
+        String text = sb.toString();
+        sb.setLength(0);
+        return text;
     }
 
     public static String escape(String value) {

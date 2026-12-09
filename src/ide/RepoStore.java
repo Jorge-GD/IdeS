@@ -33,10 +33,6 @@ public final class RepoStore {
         this.config = config;
     }
 
-    public RepoConfig add(String id, Path rawPath, String javaHome) throws IOException {
-        return addWithDetection(id, rawPath, javaHome).repo();
-    }
-
     public AddResult addWithDetection(String id, Path rawPath, String javaHome) throws IOException {
         RepoConfig.validateId(id);
         Path repoPath = rawPath.toAbsolutePath().normalize();

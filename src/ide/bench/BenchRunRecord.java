@@ -6,6 +6,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -35,7 +37,18 @@ public record BenchRunRecord(
         Double costUsd,
         String agentStatus,
         String preamble,
-        String preambleSha) {
+        String preambleSha,
+        String arm,
+        Boolean fichaCubre,
+        Integer fichaChars,
+        Integer mapaQueries,
+        Map<String, Integer> mapaTypes,
+        Boolean suitePassed,
+        String carpeta,
+        String oracleOutcome,
+        Integer oracleTests,
+        String strongKind,
+        Boolean strongPassed) {
 
     public BenchRunRecord {
         touchedFiles = touchedFiles == null ? List.of() : List.copyOf(touchedFiles);
@@ -44,6 +57,151 @@ public record BenchRunRecord(
         agentStatus = agentStatus == null ? "" : agentStatus;
         preamble = preamble == null ? "" : preamble;
         preambleSha = preambleSha == null ? "" : preambleSha;
+        arm = arm == null ? "" : arm;
+        carpeta = carpeta == null ? "" : carpeta;
+        oracleOutcome = oracleOutcome == null ? "" : oracleOutcome;
+        strongKind = strongKind == null ? "" : strongKind;
+        mapaTypes = mapaTypes == null ? null : Collections.unmodifiableMap(new LinkedHashMap<>(mapaTypes));
+    }
+
+    public BenchRunRecord(
+            String taskId,
+            int repeat,
+            boolean passed,
+            boolean envFailure,
+            String envFailureType,
+            double seconds,
+            Double nanoAiu,
+            Integer premiumRequests,
+            String model,
+            String agentVersion,
+            List<String> touchedFiles,
+            boolean suspicious,
+            String agent,
+            Long inputTokens,
+            Long cacheReadTokens,
+            Long cacheWriteTokens,
+            Long outputTokens,
+            Integer turns,
+            Double costUsd,
+            String agentStatus,
+            String preamble,
+            String preambleSha,
+            String arm,
+            Boolean fichaCubre,
+            Integer fichaChars,
+            Integer mapaQueries,
+            Map<String, Integer> mapaTypes,
+            Boolean suitePassed,
+            String carpeta,
+            String oracleOutcome,
+            Integer oracleTests) {
+        this(taskId, repeat, passed, envFailure, envFailureType, seconds, nanoAiu, premiumRequests,
+                model, agentVersion, touchedFiles, suspicious, agent, inputTokens, cacheReadTokens,
+                cacheWriteTokens, outputTokens, turns, costUsd, agentStatus, preamble, preambleSha,
+                arm, fichaCubre, fichaChars, mapaQueries, mapaTypes, suitePassed, carpeta,
+                oracleOutcome, oracleTests, "", null);
+    }
+
+    public BenchRunRecord(
+            String taskId,
+            int repeat,
+            boolean passed,
+            boolean envFailure,
+            String envFailureType,
+            double seconds,
+            Double nanoAiu,
+            Integer premiumRequests,
+            String model,
+            String agentVersion,
+            List<String> touchedFiles,
+            boolean suspicious,
+            String agent,
+            Long inputTokens,
+            Long cacheReadTokens,
+            Long cacheWriteTokens,
+            Long outputTokens,
+            Integer turns,
+            Double costUsd,
+            String agentStatus,
+            String preamble,
+            String preambleSha,
+            String arm,
+            Boolean fichaCubre,
+            Integer fichaChars,
+            Integer mapaQueries,
+            Map<String, Integer> mapaTypes,
+            Boolean suitePassed,
+            String carpeta) {
+        this(taskId, repeat, passed, envFailure, envFailureType, seconds, nanoAiu, premiumRequests,
+                model, agentVersion, touchedFiles, suspicious, agent, inputTokens, cacheReadTokens,
+                cacheWriteTokens, outputTokens, turns, costUsd, agentStatus, preamble, preambleSha,
+                arm, fichaCubre, fichaChars, mapaQueries, mapaTypes, suitePassed, carpeta, "", null, "", null);
+    }
+
+    public BenchRunRecord(
+            String taskId,
+            int repeat,
+            boolean passed,
+            boolean envFailure,
+            String envFailureType,
+            double seconds,
+            Double nanoAiu,
+            Integer premiumRequests,
+            String model,
+            String agentVersion,
+            List<String> touchedFiles,
+            boolean suspicious,
+            String agent,
+            Long inputTokens,
+            Long cacheReadTokens,
+            Long cacheWriteTokens,
+            Long outputTokens,
+            Integer turns,
+            Double costUsd,
+            String agentStatus,
+            String preamble,
+            String preambleSha,
+            String arm,
+            Boolean fichaCubre,
+            Integer fichaChars,
+            Integer mapaQueries,
+            Map<String, Integer> mapaTypes,
+            Boolean suitePassed) {
+        this(taskId, repeat, passed, envFailure, envFailureType, seconds, nanoAiu, premiumRequests,
+                model, agentVersion, touchedFiles, suspicious,
+                agent, inputTokens, cacheReadTokens, cacheWriteTokens, outputTokens, turns, costUsd,
+                agentStatus, preamble, preambleSha, arm, fichaCubre, fichaChars, mapaQueries, mapaTypes,
+                suitePassed, "");
+    }
+
+    public BenchRunRecord(
+            String taskId,
+            int repeat,
+            boolean passed,
+            boolean envFailure,
+            String envFailureType,
+            double seconds,
+            Double nanoAiu,
+            Integer premiumRequests,
+            String model,
+            String agentVersion,
+            List<String> touchedFiles,
+            boolean suspicious,
+            String agent,
+            Long inputTokens,
+            Long cacheReadTokens,
+            Long cacheWriteTokens,
+            Long outputTokens,
+            Integer turns,
+            Double costUsd,
+            String agentStatus,
+            String preamble,
+            String preambleSha) {
+        this(taskId, repeat, passed, envFailure, envFailureType, seconds, nanoAiu, premiumRequests,
+                model, agentVersion, touchedFiles, suspicious,
+                agent, inputTokens, cacheReadTokens, cacheWriteTokens, outputTokens, turns, costUsd,
+                agentStatus, preamble, preambleSha, "", null, null, null, null, null, "");
     }
 
     public BenchRunRecord(
@@ -61,7 +219,7 @@ public record BenchRunRecord(
             boolean suspicious) {
         this(taskId, repeat, passed, envFailure, envFailureType, seconds, nanoAiu, premiumRequests,
                 model, agentVersion, touchedFiles, suspicious,
-                "", null, null, null, null, null, null, "", "", "");
+                "", null, null, null, null, null, null, "", "", "", "", null, null, null, null, null, "");
     }
 
     public String copilotVersion() {
@@ -102,7 +260,21 @@ public record BenchRunRecord(
                 .field("coste_usd", costUsd)
                 .field("estado_agente", agentStatus)
                 .field("preambulo", preamble)
-                .field("preambulo_sha", preambleSha);
+                .field("preambulo_sha", preambleSha)
+                .field("brazo", arm)
+                .field("ficha_cubre", fichaCubre)
+                .field("ficha_caracteres", fichaChars)
+                .field("mapa_consultas", mapaQueries)
+                .fieldCounts("mapa_tipos", mapaTypes)
+                .field("suite_pasa", suitePassed)
+                .field("oraculo", oracleOutcome.isEmpty() ? null : oracleOutcome)
+                .field("oraculo_tests", oracleTests);
+        if (!strongKind.isEmpty()) {
+            b.field("test_fuerte", strongKind).field("test_fuerte_pasa", strongPassed);
+        }
+        if (!carpeta.isEmpty()) {
+            b.field("carpeta", carpeta);
+        }
         return b.build();
     }
 
@@ -158,11 +330,24 @@ public record BenchRunRecord(
             String agentStatus = asString(m.get("estado_agente"), "");
             String preamble = asString(m.get("preambulo"), "");
             String preambleSha = asString(m.get("preambulo_sha"), "");
+            String arm = asString(m.get("brazo"), "");
+            Boolean fichaCubre = asNullableBoolean(m.get("ficha_cubre"));
+            Integer fichaChars = asNullableInt(m.get("ficha_caracteres"));
+            Integer mapaQueries = asNullableInt(m.get("mapa_consultas"));
+            Map<String, Integer> mapaTypes = asCounts(m.get("mapa_tipos"));
+            Boolean suitePassed = asNullableBoolean(m.get("suite_pasa"));
+            String carpeta = asString(m.get("carpeta"), "");
+            String oracleOutcome = asString(m.get("oraculo"), "");
+            Integer oracleTests = asNullableInt(m.get("oraculo_tests"));
+            String strongKind = asString(m.get("test_fuerte"), "");
+            Boolean strongPassed = asNullableBoolean(m.get("test_fuerte_pasa"));
             records.add(new BenchRunRecord(
                     taskId, repeat, passed, envFailure, envType, seconds, nanoAiu, premium, model, version,
                     touchedFiles, suspicious,
                     agent, inputTokens, cacheReadTokens, cacheWriteTokens, outputTokens, turns, costUsd,
-                    agentStatus, preamble, preambleSha));
+                    agentStatus, preamble, preambleSha,
+                    arm, fichaCubre, fichaChars, mapaQueries, mapaTypes, suitePassed, carpeta,
+                    oracleOutcome, oracleTests, strongKind, strongPassed));
         }
         return records;
     }
@@ -178,6 +363,23 @@ public record BenchRunRecord(
             }
         }
         return List.copyOf(out);
+    }
+
+    private static Map<String, Integer> asCounts(Object v) {
+        if (!(v instanceof Map<?, ?> map)) {
+            return null;
+        }
+        Map<String, Integer> out = new LinkedHashMap<>();
+        for (Map.Entry<?, ?> e : map.entrySet()) {
+            if (e.getKey() instanceof String k && e.getValue() instanceof Number n) {
+                out.put(k, n.intValue());
+            }
+        }
+        return out;
+    }
+
+    private static Boolean asNullableBoolean(Object v) {
+        return v instanceof Boolean b ? b : null;
     }
 
     private static String asString(Object v, String fallback) {

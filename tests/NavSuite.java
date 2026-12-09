@@ -1,3 +1,5 @@
+import ide.bench.BenchJson;
+import ide.mapa.MapaCommand;
 import ide.nav.DefinitionCandidate;
 import ide.nav.FieldSymbol;
 import ide.nav.FileOutline;
@@ -8,7 +10,9 @@ import ide.nav.TypeKind;
 import ide.nav.TypeSymbol;
 import ide.nav.Usage;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -17,6 +21,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Stream;
 
@@ -45,7 +50,17 @@ public final class NavSuite {
                 new TestCase("04_syntaxErrorTolerated", NavSuite::test04_syntaxErrorTolerated),
                 new TestCase("05_usagesExactWordOnly", NavSuite::test05_usagesExactWordOnly),
                 new TestCase("06_findTypeAndFindMethod", NavSuite::test06_findTypeAndFindMethod),
-                new TestCase("07_javaLevelConfiguration", NavSuite::test07_javaLevelConfiguration)
+                new TestCase("07_javaLevelConfiguration", NavSuite::test07_javaLevelConfiguration),
+                new TestCase("08_mapaLlamadoresYLlamados", NavSuite::test08_mapaLlamadoresYLlamados),
+                new TestCase("09_mapaCaminoEImpacto", NavSuite::test09_mapaCaminoEImpacto),
+                new TestCase("10_mapaTopeDe30YDetallado", NavSuite::test10_mapaTopeDe30YDetallado),
+                new TestCase("11_mapaFichaTextoYJson", NavSuite::test11_mapaFichaTextoYJson),
+                new TestCase("12_mapaFichaPresupuestoYFormato", NavSuite::test12_mapaFichaPresupuestoYFormato),
+                new TestCase("13_mapaFichaIgnoraTestYSinNombres", NavSuite::test13_mapaFichaIgnoraTestYSinNombres),
+                new TestCase("14_mapaRegistroDeUso", NavSuite::test14_mapaRegistroDeUso),
+                new TestCase("15_mapaErroresYAyuda", NavSuite::test15_mapaErroresYAyuda),
+                new TestCase("16_mapaCastEntreParentesisYTipoHeredado", NavSuite::test16_mapaCastEntreParentesisYTipoHeredado),
+                new TestCase("17_mapaFichaClaseSinConstantesYMetodoSuelto", NavSuite::test17_mapaFichaClaseSinConstantesYMetodoSuelto)
         );
 
         int passed = 0;
@@ -300,6 +315,418 @@ public final class NavSuite {
                 StandardCharsets.UTF_8);
         JavaIndex fromPom = JavaIndex.open(pomRepo);
         assertEquals(17, fromPom.javaLevel(), "Nivel detectado desde pom.xml");
+    }
+
+    private static final Path MAPA_FIXTURE = WORKSPACE.resolve("tests/fixtures/mapa-repo");
+    private static final String MAIN = "src/main/java/demo/";
+
+    private record MapaRun(int code, String out, String err) {}
+
+    private static MapaRun mapa(Path cwd, String... args) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ByteArrayOutputStream err = new ByteArrayOutputStream();
+        int code = MapaCommand.handle(args, cwd,
+                new PrintStream(out, true, StandardCharsets.UTF_8),
+                new PrintStream(err, true, StandardCharsets.UTF_8));
+        return new MapaRun(code, out.toString(StandardCharsets.UTF_8), err.toString(StandardCharsets.UTF_8));
+    }
+
+    private static String mapaOut(String... args) {
+        MapaRun run = mapa(MAPA_FIXTURE, args);
+        assertEquals(0, run.code(), "codigo de salida de " + String.join(" ", args) + " (err: " + run.err() + ")");
+        return run.out();
+    }
+
+    private static void test08_mapaLlamadoresYLlamados(Path workDir) throws Exception {
+        // llamada estatica (Strings.shout) y llamada dentro de metodo normal
+        assertEquals("""
+                App.banner/0 %sApp.java:20
+                EnglishGreeter.greet/1 %sEnglishGreeter.java:4
+                SpanishGreeter.greet/1 %sSpanishGreeter.java:4
+                """.formatted(MAIN, MAIN, MAIN),
+                mapaOut("--dir", MAPA_FIXTURE.toString(), "--sin-registro", "llamadores", "Strings.shout"),
+                "llamadores Strings.shout");
+
+        // llamada dentro de una lambda cuenta para el metodo que la contiene
+        assertEquals("App.run/1 " + MAIN + "App.java:14\n",
+                mapaOut("--dir", MAPA_FIXTURE.toString(), "--sin-registro", "llamadores", "Greeter.greet"),
+                "llamadores Greeter.greet (lambda)");
+
+        // interfaz con dos implementaciones: el destino de la interfaz es firme; las implementaciones, con ?
+        assertEquals("App.run/1 " + MAIN + "App.java:14 ?\n",
+                mapaOut("--dir", MAPA_FIXTURE.toString(), "--sin-registro", "llamadores", "EnglishGreeter.greet"),
+                "llamadores EnglishGreeter.greet");
+        assertEquals("App.run/1 " + MAIN + "App.java:14 ?\n",
+                mapaOut("--dir", MAPA_FIXTURE.toString(), "--sin-registro", "llamadores", "SpanishGreeter.greet"),
+                "llamadores SpanishGreeter.greet");
+
+        // cadena a().b().c(): el receptor se resuelve por el tipo de retorno
+        assertEquals("App.run/1 " + MAIN + "App.java:14\n",
+                mapaOut("--dir", MAPA_FIXTURE.toString(), "--sin-registro", "llamadores", "Printer.prefix"),
+                "llamadores Printer.prefix (cadena)");
+
+        // sobrecarga: la aridad separa print/2 de print/1; print/1 es dudoso entre print(String) y print(Object)
+        assertEquals("App.run/1 " + MAIN + "App.java:14\n",
+                mapaOut("--dir", MAPA_FIXTURE.toString(), "--sin-registro", "llamadores", "Printer.print/2"),
+                "llamadores Printer.print/2");
+        assertEquals("""
+                App.run/1 %sApp.java:14 ?
+                Printer.print/2 %sPrinter.java:9 ?
+                """.formatted(MAIN, MAIN),
+                mapaOut("--dir", MAPA_FIXTURE.toString(), "--sin-registro", "llamadores", "Printer.print/1"),
+                "llamadores Printer.print/1");
+        assertEquals("""
+                App.run/1 %sApp.java:14
+                Printer.print/2 %sPrinter.java:9 ?
+                """.formatted(MAIN, MAIN),
+                mapaOut("--dir", MAPA_FIXTURE.toString(), "--sin-registro", "llamadores", "Printer.print"),
+                "llamadores Printer.print (todas las sobrecargas)");
+
+        // nadie llama a Main.main
+        assertEquals("Sin resultados.\n",
+                mapaOut("--dir", MAPA_FIXTURE.toString(), "--sin-registro", "llamadores", "Main.main"),
+                "llamadores sin resultados");
+
+        // llamados: primero los firmes, despues los dudosos; las llamadas al JDK no salen
+        assertEquals("""
+                Greeter.greet/1 %sGreeter.java:4
+                Printer.print/2 %sPrinter.java:9
+                Printer.indent/1 %sPrinter.java:19
+                Printer.prefix/1 %sPrinter.java:23
+                EnglishGreeter.greet/1 %sEnglishGreeter.java:4 ?
+                Printer.print/1 %sPrinter.java:5 ?
+                Printer.print/1 %sPrinter.java:15 ?
+                SpanishGreeter.greet/1 %sSpanishGreeter.java:4 ?
+                """.formatted(MAIN, MAIN, MAIN, MAIN, MAIN, MAIN, MAIN, MAIN),
+                mapaOut("--dir", MAPA_FIXTURE.toString(), "--sin-registro", "llamados", "App.run"),
+                "llamados App.run");
+        assertEquals("""
+                App.run/1 %sApp.java:14
+                App.banner/0 %sApp.java:20
+                """.formatted(MAIN, MAIN),
+                mapaOut("--dir", MAPA_FIXTURE.toString(), "--sin-registro", "llamados", "Main.main"),
+                "llamados Main.main");
+    }
+
+    private static void test09_mapaCaminoEImpacto(Path workDir) throws Exception {
+        assertEquals("""
+                Main.main/1 %sMain.java:7
+                App.banner/0 %sApp.java:20
+                Strings.shout/1 %sStrings.java:13
+                """.formatted(MAIN, MAIN, MAIN),
+                mapaOut("--dir", MAPA_FIXTURE.toString(), "--sin-registro", "camino", "Main.main", "Strings.shout"),
+                "camino Main.main -> Strings.shout");
+
+        // solo hay camino por una arista dudosa: el ultimo metodo sale con ?
+        assertEquals("""
+                Main.main/1 %sMain.java:7
+                App.run/1 %sApp.java:14
+                EnglishGreeter.greet/1 %sEnglishGreeter.java:4 ?
+                """.formatted(MAIN, MAIN, MAIN),
+                mapaOut("--dir", MAPA_FIXTURE.toString(), "--sin-registro", "camino", "Main.main", "EnglishGreeter.greet"),
+                "camino por arista dudosa");
+
+        assertEquals("No hay camino de Strings.shout a Main.main en 6 saltos o menos.\n",
+                mapaOut("--dir", MAPA_FIXTURE.toString(), "--sin-registro", "camino", "Strings.shout", "Main.main"),
+                "camino inexistente");
+
+        assertEquals("""
+                Main.main/1 %sMain.java:7
+                [test] AppTest src/test/java/demo/AppTest.java:5
+                """.formatted(MAIN),
+                mapaOut("--dir", MAPA_FIXTURE.toString(), "--sin-registro", "impacto", "App.run"),
+                "impacto App.run");
+
+        assertEquals("""
+                App.banner/0 %sApp.java:20
+                EnglishGreeter.greet/1 %sEnglishGreeter.java:4
+                SpanishGreeter.greet/1 %sSpanishGreeter.java:4
+                Main.main/1 %sMain.java:7
+                App.run/1 %sApp.java:14 ?
+                [test] AppTest src/test/java/demo/AppTest.java:5 ?
+                """.formatted(MAIN, MAIN, MAIN, MAIN, MAIN),
+                mapaOut("--dir", MAPA_FIXTURE.toString(), "--sin-registro", "impacto", "Strings.shout"),
+                "impacto Strings.shout (2 saltos)");
+
+        // impacto de un fichero: los llamadores de sus metodos, sin contar los del propio fichero
+        assertEquals("""
+                App.banner/0 %sApp.java:20
+                EnglishGreeter.greet/1 %sEnglishGreeter.java:4
+                SpanishGreeter.greet/1 %sSpanishGreeter.java:4
+                Main.main/1 %sMain.java:7
+                App.run/1 %sApp.java:14 ?
+                [test] AppTest src/test/java/demo/AppTest.java:5 ?
+                """.formatted(MAIN, MAIN, MAIN, MAIN, MAIN),
+                mapaOut("--dir", MAPA_FIXTURE.toString(), "--sin-registro", "impacto", MAIN + "Strings.java"),
+                "impacto por fichero");
+    }
+
+    private static void test10_mapaTopeDe30YDetallado(Path workDir) throws Exception {
+        Path repo = workDir.resolve("tope");
+        Path pkg = repo.resolve("src/main/java/t");
+        Files.createDirectories(pkg);
+        Files.writeString(pkg.resolve("Target.java"),
+                "package t;\n\npublic class Target {\n    public void hit() {\n    }\n}\n", StandardCharsets.UTF_8);
+        for (int i = 1; i <= 35; i++) {
+            String name = String.format("Caller%02d", i);
+            Files.writeString(pkg.resolve(name + ".java"),
+                    "package t;\n\npublic class " + name + " {\n    public void go() {\n        new Target().hit();\n    }\n}\n",
+                    StandardCharsets.UTF_8);
+        }
+        String out = mapaOut("--dir", repo.toString(), "--sin-registro", "llamadores", "Target.hit");
+        List<String> lines = List.of(out.split("\n"));
+        assertEquals(31, lines.size(), "30 resultados y la linea de resto");
+        assertEquals("Caller01.go/0 src/main/java/t/Caller01.java:4", lines.get(0), "primera linea");
+        assertEquals("Caller30.go/0 src/main/java/t/Caller30.java:4", lines.get(29), "linea 30");
+        assertEquals("+5 más", lines.get(30), "resto");
+
+        String detailed = mapaOut("--dir", MAPA_FIXTURE.toString(), "--sin-registro", "llamadores", "Strings.shout", "--detallado");
+        assertEquals("""
+                App.banner/0 %sApp.java:20 | String banner()
+                EnglishGreeter.greet/1 %sEnglishGreeter.java:4 | String greet(String name)
+                SpanishGreeter.greet/1 %sSpanishGreeter.java:4 | String greet(String name)
+                """.formatted(MAIN, MAIN, MAIN), detailed, "--detallado añade la firma");
+    }
+
+    private static final String INSTRUCTION = "Corrige App.run: el separador sale mal. Mira banner() y Strings.\n";
+
+    private static final String FICHA_F1 = """
+            App %sApp.java:5
+            App.run/1 %sApp.java:14
+              llamado por: Main.main/1
+              llama a: Greeter.greet/1, Printer.print/2, Printer.indent/1, Printer.prefix/1, EnglishGreeter.greet/1?, Printer.print/1?, SpanishGreeter.greet/1?
+            App.banner/0 %sApp.java:20
+              llamado por: Main.main/1
+              llama a: Strings.shout/1
+            Strings %sStrings.java:3
+              constantes: SEPARATOR, LIMIT, SECRET
+            """.formatted(MAIN, MAIN, MAIN, MAIN);
+
+    private static Path writeInstruction(Path workDir, String text) throws IOException {
+        Path file = workDir.resolve("instruccion.md");
+        Files.writeString(file, text, StandardCharsets.UTF_8);
+        return file;
+    }
+
+    private static void test11_mapaFichaTextoYJson(Path workDir) throws Exception {
+        Path instruction = writeInstruction(workDir, INSTRUCTION);
+        assertEquals(FICHA_F1,
+                mapaOut("--dir", MAPA_FIXTURE.toString(), "--sin-registro", "ficha", "--instruccion", instruction.toString()),
+                "ficha F1 en texto");
+
+        String json = mapaOut("--dir", MAPA_FIXTURE.toString(), "--sin-registro", "ficha",
+                "--instruccion", instruction.toString(), "--json");
+        assertTrue(json.endsWith("\n") && json.indexOf('\n') == json.length() - 1, "--json imprime una sola linea");
+        Map<String, Object> parsed = BenchJson.parseObject(json.trim()).orElseThrow(
+                () -> new AssertionError("--json no es un objeto JSON: " + json));
+        assertEquals(FICHA_F1, parsed.get("texto"), "texto del JSON");
+        assertEquals(List.of(
+                MAIN + "App.java", MAIN + "Main.java", MAIN + "Greeter.java", MAIN + "Printer.java",
+                MAIN + "EnglishGreeter.java", MAIN + "SpanishGreeter.java", MAIN + "Strings.java"),
+                parsed.get("ficheros"), "ficheros de src/main que salen en la ficha");
+    }
+
+    private static void test12_mapaFichaPresupuestoYFormato(Path workDir) throws Exception {
+        Path instruction = writeInstruction(workDir, INSTRUCTION);
+        String base = "--dir";
+
+        // 80 tokens (320 caracteres): caben la clase y el primer metodo; el segundo no cabe ni recortado y se corta ahi
+        String firstBlockOnly = """
+                App %sApp.java:5
+                App.run/1 %sApp.java:14
+                  llamado por: Main.main/1
+                  llama a: Greeter.greet/1, Printer.print/2, Printer.indent/1, Printer.prefix/1, EnglishGreeter.greet/1?, Printer.print/1?, SpanishGreeter.greet/1?
+                """.formatted(MAIN, MAIN);
+        assertEquals(firstBlockOnly,
+                mapaOut(base, MAPA_FIXTURE.toString(), "--sin-registro", "ficha", "--instruccion", instruction.toString(),
+                        "--presupuesto", "80"),
+                "presupuesto 80: solo la clase y el primer metodo");
+
+        // 55 tokens (220 caracteres): el bloque del metodo se recorta quitando destinos de «llama a»
+        String trimmed = """
+                App %sApp.java:5
+                App.run/1 %sApp.java:14
+                  llamado por: Main.main/1
+                  llama a: Greeter.greet/1, Printer.print/2, Printer.indent/1, Printer.prefix/1, EnglishGreeter.greet/1? +2 más
+                """.formatted(MAIN, MAIN);
+        String trimmedJson = mapaOut(base, MAPA_FIXTURE.toString(), "--sin-registro", "ficha",
+                "--instruccion", instruction.toString(), "--presupuesto", "55", "--json");
+        Map<String, Object> parsed = BenchJson.parseObject(trimmedJson.trim()).orElseThrow();
+        assertEquals(trimmed, parsed.get("texto"), "presupuesto 55: bloque recortado");
+        assertEquals(List.of(MAIN + "App.java", MAIN + "Main.java", MAIN + "Greeter.java", MAIN + "Printer.java",
+                MAIN + "EnglishGreeter.java"), parsed.get("ficheros"), "ficheros solo de lo que sale");
+        assertTrue(((String) parsed.get("texto")).length() <= 55 * 4, "texto dentro del presupuesto");
+
+        // formato F2: una arista por linea
+        assertEquals("""
+                App %sApp.java:5
+                Main.main/1 -> App.run/1
+                App.run/1 -> Greeter.greet/1
+                App.run/1 -> Printer.print/2
+                App.run/1 -> Printer.indent/1
+                App.run/1 -> Printer.prefix/1
+                App.run/1 -> EnglishGreeter.greet/1?
+                App.run/1 -> Printer.print/1?
+                App.run/1 -> SpanishGreeter.greet/1?
+                Main.main/1 -> App.banner/0
+                App.banner/0 -> Strings.shout/1
+                Strings %sStrings.java:3
+                  constantes: SEPARATOR, LIMIT, SECRET
+                """.formatted(MAIN, MAIN),
+                mapaOut(base, MAPA_FIXTURE.toString(), "--sin-registro", "ficha", "--instruccion", instruction.toString(),
+                        "--formato", "f2"),
+                "ficha F2");
+    }
+
+    private static void test13_mapaFichaIgnoraTestYSinNombres(Path workDir) throws Exception {
+        // AppTest y runsApp() solo existen en src/test: la ficha no los ve
+        Path onlyTests = writeInstruction(workDir, "Revisa AppTest y runsApp() porque falla.\n");
+        assertEquals("{\"texto\":\"\",\"ficheros\":[]}\n",
+                mapaOut("--dir", MAPA_FIXTURE.toString(), "--sin-registro", "ficha",
+                        "--instruccion", onlyTests.toString(), "--json"),
+                "sin nombres reconocidos con --json");
+        assertEquals("", mapaOut("--dir", MAPA_FIXTURE.toString(), "--sin-registro", "ficha",
+                "--instruccion", onlyTests.toString()), "sin nombres reconocidos en texto");
+
+        // App.run lo llama AppTest, pero la ficha no lo cuenta como llamador
+        Path instruction = writeInstruction(workDir, "Cambia App.run\n");
+        String out = mapaOut("--dir", MAPA_FIXTURE.toString(), "--sin-registro", "ficha", "--instruccion", instruction.toString());
+        assertTrue(!out.contains("AppTest") && !out.contains("runsApp"), "la ficha no usa src/test: " + out);
+    }
+
+    private static void test14_mapaRegistroDeUso(Path workDir) throws Exception {
+        Path repo = workDir.resolve("registro");
+        copyTree(MAPA_FIXTURE, repo);
+        Path log = repo.resolve(".idefalso/mapa-uso.jsonl");
+
+        MapaRun first = mapa(workDir, "--dir", repo.toString(), "llamadores", "Strings.shout");
+        assertEquals(0, first.code(), "llamadores con registro");
+        assertTrue(Files.isRegularFile(log), "crea .idefalso/mapa-uso.jsonl");
+
+        Path instruction = writeInstruction(workDir, INSTRUCTION);
+        MapaRun silent = mapa(workDir, "--dir", repo.toString(), "--sin-registro", "ficha",
+                "--instruccion", instruction.toString(), "--json");
+        assertEquals(0, silent.code(), "ficha --sin-registro");
+        assertEquals(1, Files.readAllLines(log, StandardCharsets.UTF_8).size(), "--sin-registro no escribe");
+
+        MapaRun ficha = mapa(workDir, "--dir", repo.toString(), "ficha", "--instruccion", instruction.toString());
+        assertEquals(0, ficha.code(), "ficha con registro");
+        List<String> lines = Files.readAllLines(log, StandardCharsets.UTF_8);
+        assertEquals(2, lines.size(), "una linea por llamada");
+
+        Map<String, Object> one = BenchJson.parseObject(lines.get(0)).orElseThrow();
+        assertEquals("llamadores", one.get("pregunta"), "pregunta");
+        assertEquals(List.of("Strings.shout"), one.get("args"), "args");
+        assertEquals(3L, ((Number) one.get("resultados")).longValue(), "resultados");
+        assertEquals((long) first.out().length(), ((Number) one.get("caracteres")).longValue(), "caracteres de la salida");
+        assertTrue(((Number) one.get("ms")).longValue() >= 0, "ms");
+        assertTrue(one.get("ts") instanceof String s && s.startsWith("20") && s.endsWith("Z"), "ts ISO-8601: " + one.get("ts"));
+
+        Map<String, Object> two = BenchJson.parseObject(lines.get(1)).orElseThrow();
+        assertEquals("ficha", two.get("pregunta"), "pregunta de la ficha");
+        assertEquals(4L, ((Number) two.get("resultados")).longValue(), "bloques de la ficha: 2 clases y 2 metodos");
+
+        // lee el codigo actual en cada llamada: sin cache dentro del repo
+        Path banner = repo.resolve("src/main/java/demo/App.java");
+        Files.writeString(banner, Files.readString(banner, StandardCharsets.UTF_8)
+                .replace("return Strings.shout(\"app\");", "return \"app\";"), StandardCharsets.UTF_8);
+        MapaRun after = mapa(workDir, "--dir", repo.toString(), "--sin-registro", "llamadores", "Strings.shout");
+        assertTrue(!after.out().contains("App.banner"), "el cambio en App.java se ve en la siguiente llamada: " + after.out());
+        assertTrue(!Files.exists(repo.resolve(".idefalso/cache")), "sin cache dentro del repo");
+    }
+
+    private static void test15_mapaErroresYAyuda(Path workDir) throws Exception {
+        MapaRun help = mapa(workDir, "--help");
+        assertEquals(0, help.code(), "--help");
+        assertTrue(help.out().contains("ide mapa llamadores") && help.out().contains("Ejemplo"),
+                "--help lleva un ejemplo: " + help.out());
+
+        MapaRun unknown = mapa(workDir, "--dir", MAPA_FIXTURE.toString(), "--sin-registro", "inventada");
+        assertEquals(1, unknown.code(), "pregunta desconocida");
+        assertTrue(unknown.err().contains("Pregunta desconocida"), "mensaje en español: " + unknown.err());
+
+        MapaRun missing = mapa(workDir, "--dir", MAPA_FIXTURE.toString(), "--sin-registro", "llamadores", "Nada.noExiste");
+        assertEquals(1, missing.code(), "metodo inexistente");
+        assertTrue(missing.err().contains("No encuentro"), "mensaje de no encontrado: " + missing.err());
+
+        MapaRun noArgs = mapa(workDir, "--dir", MAPA_FIXTURE.toString(), "--sin-registro", "llamadores");
+        assertEquals(1, noArgs.code(), "falta el argumento");
+        assertTrue(noArgs.err().contains("Uso:"), "muestra el uso: " + noArgs.err());
+    }
+
+    /** Dos fallos reales del resolutor que la bateria con jsoup y commons-lang destapo. */
+    private static void test16_mapaCastEntreParentesisYTipoHeredado(Path workDir) throws Exception {
+        Path repo = workDir.resolve("casos");
+        Path pkg = repo.resolve("src/main/java/c");
+        Files.createDirectories(pkg);
+        write(pkg, "Node", "package c;\n\npublic class Node {\n    public void remove() {\n    }\n}\n");
+        write(pkg, "Other", "package c;\n\npublic class Other {\n    public void remove() {\n    }\n}\n");
+        write(pkg, "Caster", "package c;\n\npublic class Caster {\n    public void run(Object o) {\n"
+                + "        ((Node) o).remove();\n    }\n}\n");
+        write(pkg, "Task", "package c;\n\npublic interface Task {\n    void run();\n}\n");
+        write(pkg, "Gadget", "package c;\n\npublic interface Gadget {\n    void run();\n}\n");
+        write(pkg, "Base", "package c;\n\npublic class Base {\n    public abstract static class Inner implements Task {\n    }\n}\n");
+        write(pkg, "Fake", "package c;\n\npublic class Fake {\n    public abstract static class Inner implements Gadget {\n"
+                + "        public void run() {\n        }\n    }\n}\n");
+        write(pkg, "Child", "package c;\n\npublic class Child extends Base {\n    public static class Impl extends Inner {\n"
+                + "        public void run() {\n        }\n    }\n}\n");
+        write(pkg, "Runner", "package c;\n\npublic class Runner {\n    public void go(Gadget g) {\n        g.run();\n    }\n}\n");
+        String dir = repo.toString();
+
+        assertEquals("Caster.run/1 src/main/java/c/Caster.java:4\n",
+                mapaOut("--dir", dir, "--sin-registro", "llamadores", "Node.remove"), "el cast entre parentesis fija el receptor");
+        assertEquals("""
+                Gadget.run/0 src/main/java/c/Gadget.java:4
+                Fake.Inner.run/0 src/main/java/c/Fake.java:5 ?
+                """, mapaOut("--dir", dir, "--sin-registro", "llamados", "Runner.go"),
+                "Child.Impl extiende Base.Inner (Task), no el homonimo Fake.Inner (Gadget)");
+    }
+
+    /** Cada clase que nombra la instruccion sale con su fichero, tenga o no constantes; y un metodo suelto con muchos duenos se queda con los nombrados. */
+    private static void test17_mapaFichaClaseSinConstantesYMetodoSuelto(Path workDir) throws Exception {
+        Path repo = workDir.resolve("ficha");
+        Path pkg = repo.resolve("src/main/java/f");
+        Files.createDirectories(pkg);
+        write(pkg, "Tag", "package f;\n\npublic class Tag {\n    public void close() {\n    }\n}\n");
+        write(pkg, "Opts", "package f;\n\npublic class Opts {\n    private static final long serialVersionUID = 1L;\n"
+                + "    public static final int A = 1;\n    public static final int B = 2;\n}\n");
+        for (String name : List.of("Range", "DoubleRange", "LongRange", "IntRange", "Other")) {
+            write(pkg, name, "package f;\n\npublic class " + name + " {\n    public boolean contains(int v) {\n        return true;\n    }\n}\n");
+        }
+        String dir = repo.toString();
+        String f = "src/main/java/f/";
+
+        Path tags = writeInstruction(workDir, "Anade Tag.Recover y revisa Opts.\n");
+        assertEquals("""
+                Tag %sTag.java:3
+                Opts %sOpts.java:3
+                  constantes: A, B
+                """.formatted(f, f), mapaOut("--dir", dir, "--sin-registro", "ficha", "--instruccion", tags.toString()),
+                "una clase sin constantes sale con su fichero; serialVersionUID no es una constante que contar");
+        assertEquals(List.of(f + "Tag.java", f + "Opts.java"), BenchJson.parseObject(
+                mapaOut("--dir", dir, "--sin-registro", "ficha", "--instruccion", tags.toString(), "--json").trim())
+                .orElseThrow().get("ficheros"), "los ficheros de las clases salen en --json");
+
+        Path named = writeInstruction(workDir, "Corrige DoubleRange y Range: contains() falla.\n");
+        assertEquals("""
+                DoubleRange %sDoubleRange.java:3
+                Range %sRange.java:3
+                DoubleRange.contains/1 %sDoubleRange.java:4
+                  llamado por: -
+                  llama a: -
+                Range.contains/1 %sRange.java:4
+                  llamado por: -
+                  llama a: -
+                """.formatted(f, f, f, f), mapaOut("--dir", dir, "--sin-registro", "ficha", "--instruccion", named.toString()),
+                "contains() existe en 5 clases: solo salen las que nombra la instruccion");
+
+        Path unnamed = writeInstruction(workDir, "Revisa contains() porque falla.\n");
+        assertEquals("", mapaOut("--dir", dir, "--sin-registro", "ficha", "--instruccion", unnamed.toString()),
+                "un metodo suelto en 5 clases y sin ninguna nombrada se descarta");
+    }
+
+    private static void write(Path pkg, String name, String source) throws IOException {
+        Files.writeString(pkg.resolve(name + ".java"), source, StandardCharsets.UTF_8);
     }
 
     private static void runBenchmark() throws Exception {

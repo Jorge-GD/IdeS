@@ -4,9 +4,24 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Properties;
 
 public final class FakeAgent {
+
+    /** Las opciones que usan los perfiles de Copilot, tal como las lista `copilot --help`. */
+    private static final String HELP_TEXT = String.join("\n",
+            "Usage: fake-agent [options]",
+            "  -s, --silent",
+            "  --no-ask-user",
+            "  --no-auto-update",
+            "  --deny-tool [<tools>...]",
+            "  --allow-tool [<tools>...]",
+            "  --disable-builtin-mcps",
+            "  --model <model>",
+            "  --output-format <format>",
+            "  --max-ai-credits <n>");
 
     public static void main(String[] args) throws Exception {
         if (args.length == 2 && "--child-sleep".equals(args[0])) {
@@ -20,6 +35,12 @@ public final class FakeAgent {
             return;
         }
 
+        if (args.length == 1 && "--help".equals(args[0])) {
+            // Como `copilot --help`: no es una llamada al modelo, no cuenta ni se registra.
+            System.out.println(HELP_TEXT);
+            return;
+        }
+
         String stdinPrompt = new String(System.in.readAllBytes(), StandardCharsets.UTF_8);
         String argPrompt = extractPromptArg(args);
         String promptSource = classifyPromptSource(stdinPrompt, argPrompt);
@@ -27,15 +48,29 @@ public final class FakeAgent {
         int callNum = nextCallNumber();
         String mode = resolveMode(callNum);
         appendLogIfConfigured(args, stdinPrompt, argPrompt, promptSource, prompt, callNum, mode);
+        String markerFile = System.getenv("FAKE_AGENT_MARKER_FILE");
+        if (markerFile != null && !markerFile.isBlank()) {
+            Path mp = Path.of(markerFile.trim());
+            if (mp.getParent() != null) {
+                Files.createDirectories(mp.getParent());
+            }
+            Files.writeString(mp, mode + "\n", StandardCharsets.UTF_8);
+        }
 
         switch (mode) {
             case "echo" -> handleEcho(args, prompt);
+            case "dump_env" -> handleDumpEnv();
             case "reply" -> handleReply(callNum);
             case "bench" -> handleBench(args, callNum);
             case "stream_chunks" -> handleStreamChunks();
             case "emit_bytes" -> handleEmitBytes();
+            case "long_lines" -> handleLongLines();
             case "no_changes" -> System.out.println("SIN_CAMBIOS");
             case "touch_repo_file" -> handleTouchRepoFile();
+            case "foto_51_mutate" -> handleFoto51Mutate();
+            case "foto_51_mutate_and_add" -> handleFoto51MutateAndAdd();
+            case "foto_51_commit" -> handleFoto51Commit();
+            case "mutate_spec" -> handleMutateSpec();
             case "handoff_from_file" -> handleHandoffFromFile();
             case "sleep" -> {
                 String customErr = System.getenv("FAKE_AGENT_STDERR");
@@ -149,9 +184,64 @@ public final class FakeAgent {
                 + "PATH=" + nullToEmpty(System.getenv("PATH")) + "\n"
                 + "CWD=" + System.getProperty("user.dir") + "\n"
                 + "PROMPT_LEN=" + prompt.length() + "\n"
+                + "IDE_ON_PATH=" + (ideOnPath() ? "si" : "no") + "\n"
+                + "PROBE=" + existingProbePaths() + "\n"
                 + "---\n";
         Files.writeString(p, entry, StandardCharsets.UTF_8,
                 StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+    }
+
+    private static boolean ideOnPath() {
+        String path = System.getenv("PATH");
+        if (path == null) {
+            return false;
+        }
+        for (String dir : path.split(java.io.File.pathSeparator)) {
+            if (!dir.isEmpty() && (Files.isExecutable(Path.of(dir, "ide")) || Files.isExecutable(Path.of(dir, "ide.cmd")))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Rutas de FAKE_AGENT_PROBE (separadas por comas) que existen en el directorio actual. */
+    private static String existingProbePaths() {
+        String probe = System.getenv("FAKE_AGENT_PROBE");
+        if (probe == null || probe.isBlank()) {
+            return "";
+        }
+        List<String> found = new ArrayList<>();
+        for (String rel : probe.split(",")) {
+            if (Files.exists(Path.of(rel.trim()))) {
+                found.add(rel.trim());
+            }
+        }
+        return String.join(",", found);
+    }
+
+    /** Si el PATH trae `ide`, lanza las consultas de FAKE_AGENT_IDE_CALLS ("pregunta:argumento;..."). */
+    private static void runIdeCalls() throws Exception {
+        String calls = System.getenv("FAKE_AGENT_IDE_CALLS");
+        if (calls == null || calls.isBlank() || !ideOnPath()) {
+            return;
+        }
+        for (String call : calls.split(";")) {
+            String[] parts = call.split(":", 2);
+            Process p = new ProcessBuilder("ide", "mapa", parts[0], parts.length > 1 ? parts[1] : "")
+                    .redirectErrorStream(true)
+                    .start();
+            p.getInputStream().readAllBytes();
+            if (p.waitFor() != 0) {
+                System.err.println("FakeAgent: ide mapa fallo en " + call);
+                System.exit(3);
+            }
+        }
+    }
+
+    private static void handleDumpEnv() {
+        for (var entry : System.getenv().entrySet()) {
+            System.out.println("ENV:" + entry.getKey() + "=" + entry.getValue());
+        }
     }
 
     private static void handleEcho(String[] args, String prompt) {
@@ -234,11 +324,97 @@ public final class FakeAgent {
         System.out.flush();
     }
 
+    /** C2: ANTES, N lineas de M caracteres y DESPUES. Por defecto 30 lineas de 200.000 (6 MB en tres lineas por MB). */
+    private static void handleLongLines() {
+        int lines = (int) parseLongEnv("FAKE_AGENT_LONG_LINES", 30L);
+        int chars = (int) parseLongEnv("FAKE_AGENT_LONG_LINE_CHARS", 200_000L);
+        String line = "x".repeat(chars);
+        System.out.println("ANTES");
+        for (int i = 0; i < lines; i++) {
+            System.out.println(line);
+        }
+        System.out.println("DESPUES");
+        System.out.flush();
+    }
+
     private static void handleTouchRepoFile() throws IOException {
         Path readme = Path.of("README.md");
         String existing = Files.exists(readme) ? Files.readString(readme, StandardCharsets.UTF_8) : "";
         Files.writeString(readme, existing + "\nModificado por FakeAgent\n", StandardCharsets.UTF_8);
+        String extraCreate = System.getenv("FAKE_AGENT_CREATE_FILE");
+        if (extraCreate != null && !extraCreate.isBlank()) {
+            Path extra = Path.of(extraCreate.trim());
+            if (extra.getParent() != null) {
+                Files.createDirectories(extra.getParent());
+            }
+            Files.writeString(extra, "Creado por FakeAgent\n", StandardCharsets.UTF_8);
+        }
         System.out.println("MODIFIED_README");
+    }
+
+    private static void handleFoto51Mutate() throws IOException {
+        Files.writeString(Path.of("a.txt"), "agente cambio a\n", StandardCharsets.UTF_8);
+        Files.writeString(Path.of("b.txt"), "agente cambio b\n", StandardCharsets.UTF_8);
+        Files.write(Path.of("nuevo-usuario.bin"), new byte[]{1, 2, 3, 4, 5});
+        Files.writeString(Path.of("c.txt"), "recreado por agente\n", StandardCharsets.UTF_8);
+        Files.deleteIfExists(Path.of("dir/d.txt"));
+        Files.createDirectories(Path.of("agente/sub"));
+        Files.writeString(Path.of("agente/nuevo.txt"), "nuevo agente\n", StandardCharsets.UTF_8);
+        Files.writeString(Path.of("agente/sub/otro.txt"), "otro agente\n", StandardCharsets.UTF_8);
+        System.out.println("FOTO51_MUTATED");
+    }
+
+    private static void handleFoto51MutateAndAdd() throws Exception {
+        handleFoto51Mutate();
+        runGit("add", "-A");
+        System.out.println("FOTO51_ADDED");
+    }
+
+    private static void handleFoto51Commit() throws Exception {
+        Files.writeString(Path.of("a.txt"), "commit del agente\n", StandardCharsets.UTF_8);
+        runGit("add", "a.txt");
+        runGit("-c", "user.name=FakeAgent", "-c", "user.email=fake@local", "-c", "commit.gpgsign=false",
+                "commit", "-m", "agent commit");
+        System.out.println("FOTO51_COMMITTED");
+    }
+
+    private static void handleMutateSpec() throws Exception {
+        String specPath = System.getenv("FAKE_AGENT_MUTATE_SPEC");
+        if (specPath == null || specPath.isBlank()) {
+            throw new IllegalStateException("Falta FAKE_AGENT_MUTATE_SPEC");
+        }
+        Thread.sleep(parseLongEnv("FAKE_AGENT_MUTATE_DELAY_MS", 0L));
+        for (String line : Files.readAllLines(Path.of(specPath), StandardCharsets.UTF_8)) {
+            if (line.isBlank() || line.startsWith("#")) {
+                continue;
+            }
+            if (line.startsWith("TEXT ")) {
+                String rest = line.substring(5);
+                int sp = rest.indexOf(' ');
+                String rel = sp >= 0 ? rest.substring(0, sp) : rest;
+                String text = sp >= 0 ? rest.substring(sp + 1).replace("\\n", "\n") : "";
+                Path target = Path.of(rel);
+                if (target.getParent() != null) {
+                    Files.createDirectories(target.getParent());
+                }
+                Files.writeString(target, text, StandardCharsets.UTF_8);
+            } else if (line.startsWith("DELETE ")) {
+                Files.deleteIfExists(Path.of(line.substring(7).trim()));
+            }
+        }
+        System.out.println("MUTATED_BY_SPEC");
+    }
+
+    private static void runGit(String... gitArgs) throws Exception {
+        List<String> cmd = new ArrayList<>();
+        cmd.add("git");
+        cmd.addAll(List.of(gitArgs));
+        Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
+        String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        int code = p.waitFor();
+        if (code != 0) {
+            throw new IllegalStateException("git fallo (" + code + "): " + out);
+        }
     }
 
     private static void handleHandoffFromFile() throws IOException {
@@ -384,6 +560,7 @@ public final class FakeAgent {
         if (sleepMs > 0) {
             Thread.sleep(sleepMs);
         }
+        runIdeCalls();
 
         switch (action) {
             case "env_quota" -> {
@@ -408,7 +585,10 @@ public final class FakeAgent {
             }
             case "solve" -> {
                 String commit = resolveBenchValue(rules, callNum, "commit", "FAKE_AGENT_SOLVE_COMMIT", null, "");
-                if (!commit.isBlank()) {
+                // FAKE_AGENT_SOLVE_NEEDS_ARG: solo arregla si la llamada trae ese argumento (p. ej. --allow-tool=write).
+                String needsArg = System.getenv("FAKE_AGENT_SOLVE_NEEDS_ARG");
+                boolean mayWrite = needsArg == null || needsArg.isBlank() || List.of(args).contains(needsArg.trim());
+                if (mayWrite && !commit.isBlank()) {
                     Process p = new ProcessBuilder("git", "checkout", commit, "--", ".")
                             .redirectErrorStream(true)
                             .start();
@@ -418,7 +598,7 @@ public final class FakeAgent {
                         System.err.println("FakeAgent git checkout fallo: " + out);
                         System.exit(3);
                     }
-                } else {
+                } else if (mayWrite) {
                     String file = resolveBenchValue(rules, callNum, "file", "FAKE_AGENT_SOLVE_FILE", null, "");
                     if (!file.isBlank()) {
                         String content = resolveBenchValue(rules, callNum, "content", "FAKE_AGENT_SOLVE_CONTENT", null, "");

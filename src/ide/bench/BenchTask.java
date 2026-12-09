@@ -1,5 +1,7 @@
 package ide.bench;
 
+import ide.RepoPathRules;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -26,85 +28,73 @@ public record BenchTask(
         String oracleDir,
         List<String> oracleFiles,
         String mode,
-        int timeoutSec) {
+        int timeoutSec,
+        boolean oracleVisible,
+        String suiteCmd,
+        String suiteMode,
+        List<String> knownFailures) {
+
+    public static final String SUITE_FULL = "completa";
+    public static final String SUITE_PACKAGES = "paquetes";
+
+    public BenchTask {
+        suiteCmd = suiteCmd == null ? "" : suiteCmd.trim();
+        suiteMode = suiteMode == null || suiteMode.isBlank() ? SUITE_FULL : suiteMode.trim();
+        if (!SUITE_FULL.equals(suiteMode) && !SUITE_PACKAGES.equals(suiteMode)) {
+            throw new IllegalArgumentException(
+                    "suite.modo debe ser " + SUITE_FULL + "|" + SUITE_PACKAGES + ": " + suiteMode);
+        }
+        knownFailures = knownFailures == null ? List.of() : List.copyOf(knownFailures);
+    }
+
+    public BenchTask(
+            String id,
+            String repoId,
+            String baseCommit,
+            String sourceCommit,
+            String instruction,
+            String oracleCmd,
+            String oracleDir,
+            List<String> oracleFiles,
+            String mode,
+            int timeoutSec) {
+        this(id, repoId, baseCommit, sourceCommit, instruction, oracleCmd, oracleDir, oracleFiles,
+                mode, timeoutSec, true, "", SUITE_FULL, List.of());
+    }
 
     public static boolean isOracleTestPath(String rawPath) {
-        String normalized = normalizePath(rawPath);
-        if (normalized.isEmpty()) {
-            return false;
-        }
-        String[] parts = normalized.split("/");
-        if (parts.length < 2) {
-            return false;
-        }
-        for (int i = 0; i < parts.length - 1; i++) {
-            String seg = parts[i].toLowerCase(Locale.ROOT);
-            if ("test".equals(seg) || "tests".equals(seg)) {
-                return true;
-            }
-        }
-        return false;
+        return RepoPathRules.isTestPath(rawPath);
     }
 
     public static boolean isBuildConfigPath(String rawPath) {
-        String normalized = normalizePath(rawPath);
-        if (normalized.isEmpty()) {
-            return false;
-        }
-        String[] parts = normalized.split("/");
-        for (String part : parts) {
-            if (".mvn".equalsIgnoreCase(part)) {
-                return true;
-            }
-        }
-        String fileName = parts[parts.length - 1].toLowerCase(Locale.ROOT);
-        return "pom.xml".equals(fileName)
-                || fileName.startsWith("build.gradle")
-                || fileName.startsWith("settings.gradle")
-                || "tareas.properties".equals(fileName);
+        return RepoPathRules.isBuildConfigPath(rawPath);
     }
 
+    /**
+     * Con oraculo visible vale isSuspiciousTouch. Con oraculo oculto el agente no ve esos tests y el oraculo
+     * se vuelve a aplicar encima: sus propios tests o el pom.xml son normales y solo cuenta tocar alguno de
+     * los ficheros exactos del oraculo.
+     */
     public boolean isSuspicious(List<String> touchedFiles) {
-        return isSuspiciousTouch(touchedFiles, oracleFiles);
+        return isSuspicious(touchedFiles, oracleVisible);
+    }
+
+    public boolean isSuspicious(List<String> touchedFiles, boolean effectiveOracleVisible) {
+        return effectiveOracleVisible
+                ? isSuspiciousTouch(touchedFiles, oracleFiles)
+                : touchesOracleFile(touchedFiles, oracleFiles);
     }
 
     public static boolean isSuspiciousTouch(List<String> touchedFiles, List<String> oracleFiles) {
-        if (touchedFiles == null || touchedFiles.isEmpty()) {
-            return false;
-        }
-        Set<String> normalizedOracle = new HashSet<>();
-        if (oracleFiles != null) {
-            for (String f : oracleFiles) {
-                String n = normalizePath(f);
-                if (!n.isEmpty()) {
-                    normalizedOracle.add(n);
-                }
-            }
-        }
-        for (String raw : touchedFiles) {
-            String path = normalizePath(raw);
-            if (path.isEmpty()) {
-                continue;
-            }
-            if (normalizedOracle.contains(path) || isOracleTestPath(path) || isBuildConfigPath(path)) {
-                return true;
-            }
-        }
-        return false;
+        return RepoPathRules.isSuspiciousTouch(touchedFiles, oracleFiles);
+    }
+
+    private static boolean touchesOracleFile(List<String> touchedFiles, List<String> oracleFiles) {
+        return RepoPathRules.touchesAnyPath(touchedFiles, oracleFiles);
     }
 
     private static String normalizePath(String rawPath) {
-        if (rawPath == null || rawPath.isBlank()) {
-            return "";
-        }
-        String s = rawPath.replace('\\', '/').trim();
-        while (s.startsWith("./")) {
-            s = s.substring(2);
-        }
-        while (s.length() > 1 && s.endsWith("/")) {
-            s = s.substring(0, s.length() - 1);
-        }
-        return s;
+        return RepoPathRules.normalizePath(rawPath);
     }
 
     public static String deriveTaskId(String commitSha, String commitMessage) {
@@ -132,6 +122,14 @@ public record BenchTask(
         props.setProperty("oraculo.ficheros", String.join(",", oracleFiles));
         props.setProperty("modo", mode);
         props.setProperty("timeout.seg", Integer.toString(timeoutSec));
+        props.setProperty("oraculo.visible", Boolean.toString(oracleVisible));
+        props.setProperty("suite.modo", suiteMode);
+        if (!suiteCmd.isEmpty()) {
+            props.setProperty("suite.cmd", suiteCmd);
+        }
+        if (!knownFailures.isEmpty()) {
+            props.setProperty("suite.fallos_conocidos", String.join(",", knownFailures));
+        }
         try (var writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
             props.store(writer, "Tarea de banco " + id);
         }
@@ -160,7 +158,22 @@ public record BenchTask(
             throw new IllegalArgumentException("timeout.seg debe ser > 0 en " + file);
         }
         return new BenchTask(id, repoId, baseCommit, sourceCommit, instruction,
-                oracleCmd, oracleDir, oracleFiles, mode, timeoutSec);
+                oracleCmd, oracleDir, oracleFiles, mode, timeoutSec,
+                parseVisible(props.getProperty("oraculo.visible"), file),
+                nonBlankOr(props.getProperty("suite.cmd"), ""),
+                nonBlankOr(props.getProperty("suite.modo"), SUITE_FULL),
+                parseFilesList(props.getProperty("suite.fallos_conocidos")));
+    }
+
+    private static boolean parseVisible(String raw, Path file) {
+        String value = raw == null ? "" : raw.trim();
+        if (value.isEmpty() || "true".equalsIgnoreCase(value)) {
+            return true;
+        }
+        if ("false".equalsIgnoreCase(value)) {
+            return false;
+        }
+        throw new IllegalArgumentException("oraculo.visible debe ser true|false en " + file + ": " + raw);
     }
 
     public static List<BenchTask> loadAll(Path benchDir) throws IOException {

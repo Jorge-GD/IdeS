@@ -22,7 +22,18 @@ public record AgentProfile(
     public static final String DEFAULT_BASE_ARGS = "-s --no-ask-user --no-auto-update";
     public static final String DEFAULT_READONLY_ARGS =
             "--deny-tool=write --deny-tool=shell --deny-tool=memory --deny-tool=url --disable-builtin-mcps";
-    public static final String DEFAULT_WRITE_ARGS = "--allow-tool=write";
+    public static final List<String> DENIED_AGENT_COMMANDS = List.of(
+            "git push",
+            "ide commit",
+            "ide push",
+            "ide pr"
+    );
+    public static final String DEFAULT_WRITE_ARGS =
+            "--allow-tool=write --disable-builtin-mcps"
+                    + " \"--deny-tool=shell(git push)\""
+                    + " \"--deny-tool=shell(ide commit)\""
+                    + " \"--deny-tool=shell(ide push)\""
+                    + " \"--deny-tool=shell(ide pr)\"";
     public static final String DEFAULT_MODEL_FLAG = "--model";
     public static final String DEFAULT_EFFORT_FLAG = "--reasoning-effort";
     public static final String DEFAULT_AGENT_FLAG = "--agent";
@@ -103,18 +114,47 @@ public record AgentProfile(
                 modelFlag, effortFlag, agentFlag, promptFlag);
     }
 
+    public AgentProfile withCopilotOptions(boolean noCustomInstructions, List<String> writeShellTools) {
+        String nextBase = baseArgs == null ? "" : baseArgs;
+        if (noCustomInstructions && !CommandLine.splitArgs(nextBase).contains("--no-custom-instructions")) {
+            nextBase = nextBase.isBlank() ? "--no-custom-instructions" : nextBase + " --no-custom-instructions";
+        }
+        String nextWrite = writeArgs == null ? "" : writeArgs;
+        if (writeShellTools != null && !writeShellTools.isEmpty()) {
+            List<String> existing = CommandLine.splitArgs(nextWrite);
+            StringBuilder sb = new StringBuilder(nextWrite);
+            for (String rawTool : writeShellTools) {
+                if (rawTool == null || rawTool.isBlank()) {
+                    continue;
+                }
+                String tool = rawTool.trim();
+                if (!tool.matches("[a-zA-Z0-9._-]+")) {
+                    throw new IllegalArgumentException("Herramienta shell invalida en agent.writeShellTools: '" + rawTool + "'");
+                }
+                String flag = "--allow-tool=shell(" + tool + ")";
+                if (!existing.contains(flag)) {
+                    if (!sb.isEmpty()) {
+                        sb.append(' ');
+                    }
+                    sb.append(flag);
+                }
+            }
+            nextWrite = sb.toString();
+        }
+        return new AgentProfile(command, nextBase, readonlyArgs, nextWrite,
+                modelFlag, effortFlag, agentFlag, promptFlag);
+    }
+
     public static final List<String> DROPPED_ENV_VARS = List.of(
             "COPILOT_ALLOW_ALL",
             "COPILOT_SKILLS_DIRS",
-            "COPILOT_CUSTOM_INSTRUCTIONS_DIRS"
+            "COPILOT_CUSTOM_INSTRUCTIONS_DIRS",
+            "IDEFALSO_TOKEN"
     );
     public static final Map<String, String> FORCED_ENV_VARS = Map.of(
-            "COPILOT_AUTO_UPDATE", "false"
+            "COPILOT_AUTO_UPDATE", "false",
+            "IDEFALSO_AGENTE", "1"
     );
-
-    public static List<String> splitArgs(String raw) {
-        return CommandLine.splitArgs(raw);
-    }
 
     /**
      * Devuelve una copia del perfil sustituyendo el modo silencioso (-s) por salida JSONL

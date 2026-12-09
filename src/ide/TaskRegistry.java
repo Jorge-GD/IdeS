@@ -49,7 +49,7 @@ public final class TaskRegistry {
         Files.createDirectories(runningDir);
         String fileName = sanitize(repo) + "__" + sanitize(task) + "__" + pid + ".properties";
         Path target = runningDir.resolve(fileName);
-        Path tmp = runningDir.resolve(fileName + ".tmp." + runnerPid);
+        Path tmp = Files.createTempFile(runningDir, fileName + "." + runnerPid + ".", ".tmp");
 
         Properties props = new Properties();
         props.setProperty("repo", repo);
@@ -61,10 +61,18 @@ public final class TaskRegistry {
         props.setProperty("startedAt", startedAt.toString());
         props.setProperty("command", command == null ? "" : command);
 
-        try (var writer = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
-            props.store(writer, null);
+        try {
+            try (var writer = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
+                props.store(writer, null);
+            }
+            try {
+                Files.move(tmp, target, java.nio.file.StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (java.nio.file.AtomicMoveNotSupportedException e) {
+                Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(tmp);
         }
-        Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
 
         Thread hook = new Thread(() -> {
             if (!ProcessHandle.of(pid).map(ProcessHandle::isAlive).orElse(false)) {

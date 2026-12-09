@@ -26,6 +26,7 @@ public final class FakeTask {
             case "spawn_sleep" -> handleSpawnSleep(args);
             case "filter" -> handleFilter(args);
             case "flood" -> handleFlood(args);
+            case "surefire" -> handleSurefire(args);
             default -> {
                 System.err.println("Subcomando FakeTask desconocido: " + args[0]);
                 System.exit(2);
@@ -241,6 +242,146 @@ public final class FakeTask {
         System.err.flush();
         for (int i = 0; i < outKb; i++) {
             System.out.print(chunk);
+        }
+        System.out.flush();
+    }
+
+    private static void handleSurefire(String[] args) throws Exception {
+        String specPath = null;
+        String argsOut = null;
+        List<String> extraArgs = new ArrayList<>();
+        for (int i = 1; i < args.length; i++) {
+            if ("--spec".equals(args[i]) && i + 1 < args.length) {
+                specPath = args[++i];
+            } else if ("--args-out".equals(args[i]) && i + 1 < args.length) {
+                argsOut = args[++i];
+            } else {
+                extraArgs.add(args[i]);
+            }
+        }
+        java.util.Properties props = new java.util.Properties();
+        if (specPath != null && !specPath.isBlank()) {
+            try (var reader = Files.newBufferedReader(Path.of(specPath), StandardCharsets.UTF_8)) {
+                props.load(reader);
+            }
+        }
+        if (argsOut == null || argsOut.isBlank()) {
+            argsOut = props.getProperty("argsOut", "");
+        }
+        if (!argsOut.isBlank()) {
+            writeAtomic(Path.of(argsOut), String.join("\n", extraArgs) + (extraArgs.isEmpty() ? "" : "\n"));
+        }
+        long sleepMs = Long.parseLong(props.getProperty("sleepMs", "0").trim());
+        if (sleepMs > 0) {
+            Thread.sleep(sleepMs);
+        }
+        int callNum = 0;
+        String counterFile = props.getProperty("counterFile", "").trim();
+        if (!counterFile.isBlank()) {
+            Path cp = Path.of(counterFile);
+            int prev = 0;
+            if (Files.exists(cp)) {
+                String raw = Files.readString(cp, StandardCharsets.UTF_8).trim();
+                if (!raw.isEmpty()) {
+                    prev = Integer.parseInt(raw);
+                }
+            }
+            callNum = prev + 1;
+            writeAtomic(cp, Integer.toString(callNum));
+        }
+        String callPrefix = callNum > 0 ? ("call." + callNum + ".") : "";
+        String stdout = (callNum > 0 && props.containsKey(callPrefix + "stdout"))
+                ? props.getProperty(callPrefix + "stdout", "")
+                : props.getProperty("stdout", "");
+        if (!stdout.isEmpty()) {
+            System.out.print(stdout.endsWith("\n") ? stdout : stdout + "\n");
+            System.out.flush();
+        }
+        String stderr = (callNum > 0 && props.containsKey(callPrefix + "stderr"))
+                ? props.getProperty(callPrefix + "stderr", "")
+                : props.getProperty("stderr", "");
+        if (!stderr.isEmpty()) {
+            System.err.print(stderr.endsWith("\n") ? stderr : stderr + "\n");
+            System.err.flush();
+        }
+        floodStdout(Long.parseLong(props.getProperty(callPrefix + "floodBytes", props.getProperty("floodBytes", "0")).trim()));
+        Path reportsDir = Path.of("target", "surefire-reports");
+        java.util.Map<String, String> xmlEntries = new java.util.LinkedHashMap<>();
+        for (String key : props.stringPropertyNames()) {
+            if (key.startsWith("xml.")) {
+                xmlEntries.put(key.substring("xml.".length()), props.getProperty(key));
+            }
+        }
+        if (callNum > 0) {
+            String callXmlPrefix = callPrefix + "xml.";
+            for (String key : props.stringPropertyNames()) {
+                if (key.startsWith(callXmlPrefix)) {
+                    xmlEntries.put(key.substring(callXmlPrefix.length()), props.getProperty(key));
+                }
+            }
+        }
+        long xmlSystemOutBytes = Long.parseLong(
+                props.getProperty(callPrefix + "xmlSystemOutBytes", props.getProperty("xmlSystemOutBytes", "0")).trim());
+        long xmlMessageBytes = Long.parseLong(
+                props.getProperty(callPrefix + "xmlMessageBytes", props.getProperty("xmlMessageBytes", "0")).trim());
+        for (var entry : xmlEntries.entrySet()) {
+            Files.createDirectories(reportsDir);
+            writeReport(reportsDir.resolve(entry.getKey()), inflateMessage(entry.getValue(), xmlMessageBytes), xmlSystemOutBytes);
+        }
+        // reportsDenied=true: el directorio de informes queda sin permisos (la prueba los devuelve al acabar)
+        if (Boolean.parseBoolean(props.getProperty(callPrefix + "reportsDenied", props.getProperty("reportsDenied", "false")).trim())) {
+            Files.setPosixFilePermissions(reportsDir, java.util.Set.of());
+        }
+        long sleepAfterMs = Long.parseLong(props.getProperty("sleepAfterMs", "0").trim());
+        if (sleepAfterMs > 0) {
+            Thread.sleep(sleepAfterMs);
+        }
+        String exitRaw = (callNum > 0 && props.containsKey(callPrefix + "exit"))
+                ? props.getProperty(callPrefix + "exit", "0")
+                : props.getProperty("exit", "0");
+        int exitCode = Integer.parseInt(exitRaw.trim());
+        if (exitCode != 0) {
+            System.exit(exitCode);
+        }
+    }
+
+    /** Con messageBytes > 0, el primer atributo message="..." del informe pasa a medir justo eso (una 'x' repetida). */
+    private static String inflateMessage(String xml, long messageBytes) {
+        int open = xml.indexOf("message=\"");
+        if (messageBytes <= 0 || open < 0) {
+            return xml;
+        }
+        open += "message=\"".length();
+        return xml.substring(0, open) + "x".repeat((int) messageBytes) + xml.substring(xml.indexOf('"', open));
+    }
+
+    /** El informe tal cual; con systemOutBytes > 0, ademas un system-out de ese tamano dentro del ultimo testcase. */
+    private static void writeReport(Path file, String xml, long systemOutBytes) throws IOException {
+        if (systemOutBytes <= 0) {
+            Files.writeString(file, xml, StandardCharsets.UTF_8);
+            return;
+        }
+        int at = xml.lastIndexOf("</testcase>");
+        if (at < 0) {
+            at = xml.lastIndexOf("</testsuite>");
+        }
+        String line = "x".repeat(199) + "\n";
+        try (var w = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
+            w.write(xml, 0, at);
+            w.write("<system-out><![CDATA[\n");
+            for (long written = 0; written < systemOutBytes; written += line.length()) {
+                w.write(line);
+            }
+            w.write("]]></system-out>");
+            w.write(xml, at, xml.length() - at);
+        }
+    }
+
+    /** Un test que escribe mucho por la salida: lineas de 200 'x' hasta sumar los bytes pedidos. */
+    private static void floodStdout(long bytes) {
+        byte[] line = ("x".repeat(199) + "\n").getBytes(StandardCharsets.UTF_8);
+        for (long written = 0; written < bytes; written += line.length) {
+            System.out.write(line, 0, line.length);
         }
         System.out.flush();
     }

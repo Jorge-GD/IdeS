@@ -1,6 +1,7 @@
 package ide.nav;
 
 import com.sun.source.tree.AnnotationTree;
+import com.sun.source.tree.ArrayAccessTree;
 import com.sun.source.tree.AssignmentTree;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompilationUnitTree;
@@ -11,11 +12,13 @@ import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.ImportTree;
 import com.sun.source.tree.InstanceOfTree;
 import com.sun.source.tree.LambdaExpressionTree;
+import com.sun.source.tree.LiteralTree;
 import com.sun.source.tree.MemberReferenceTree;
 import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.NewClassTree;
+import com.sun.source.tree.ParenthesizedTree;
 import com.sun.source.tree.ParameterizedTypeTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.TypeCastTree;
@@ -37,11 +40,32 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 
 /**
  * Resuelve candidatos de definicion en (fichero, linea, columna) priorizando contexto y sobrecargas.
  */
 public final class DefinitionResolver {
+
+    /** Si {@code java.lang.<Nombre>} existe: la consulta por reflexion es cara cuando falla, y el resultado no cambia. */
+    private static final Map<String, Boolean> JAVA_LANG_TYPES = new ConcurrentHashMap<>();
+
+    /** Los rangos desde aqui son candidatos por nombre, sin tipo resuelto: dudosos. */
+    static final int HEURISTIC_RANK = 200;
+
+    /** Con mas candidatos que estos a igual rango, un nombre sin tipo es demasiado comun para ser util. */
+    private static final int MAX_HEURISTIC_TARGETS = 3;
+    private static final Set<String> OBJECT_METHODS = Set.of(
+            "equals", "hashCode", "toString", "getClass", "clone", "finalize", "notify", "notifyAll", "wait");
+    private static final Set<String> PRIMITIVES = Set.of(
+            "int", "long", "short", "byte", "char", "boolean", "float", "double", "void");
+    private static final Pattern TYPE_VARIABLE = Pattern.compile("[A-Z][0-9]?");
+
+    /** Destinos de una llamada y si son seguros (un unico destino con tipo resuelto). */
+    public record CallTargets(List<MethodSymbol> methods, boolean certain) {
+        static final CallTargets NONE = new CallTargets(List.of(), false);
+    }
 
     private final Path repoRoot;
     private final SymbolStore store;
@@ -53,7 +77,11 @@ public final class DefinitionResolver {
             TypeSymbol enclosingType,
             Map<String, String> localVarTypes) {}
 
-    private record RankedCandidate(DefinitionCandidate candidate, int rank, int tieBreaker) {}
+    private record RankedCandidate(DefinitionCandidate candidate, int rank, int tieBreaker, MethodSymbol method) {
+        RankedCandidate(DefinitionCandidate candidate, int rank, int tieBreaker) {
+            this(candidate, rank, tieBreaker, null);
+        }
+    }
 
     public DefinitionResolver(Path repoRoot, SymbolStore store, JavaSourceParser parser) {
         this.repoRoot = repoRoot;
@@ -107,11 +135,6 @@ public final class DefinitionResolver {
 
         // 3. Llamada a metodo: foo(...) o expr.foo(...)
         if (parent instanceof MethodInvocationTree inv && inv.getMethodSelect() == leaf) {
-            return resolveMethodInvocation(inv, ctx);
-        }
-        if (leaf instanceof MemberSelectTree ms
-                && parent instanceof MethodInvocationTree inv
-                && inv.getMethodSelect() == ms) {
             return resolveMethodInvocation(inv, ctx);
         }
         if (leaf instanceof MethodInvocationTree inv) {
@@ -389,7 +412,195 @@ public final class DefinitionResolver {
         return resolveMethodCall(name, qual, -1, ctx);
     }
 
+    /**
+     * Resuelve una invocacion o una referencia a metodo de un fichero ya parseado, para el grafo de llamadas.
+     * Una llamada sobre un receptor externo al repositorio (JDK, librerias) no tiene destinos. Los candidatos
+     * por nombre, sin tipo resuelto, solo valen cuando no se sabe el tipo del receptor.
+     */
+    CallTargets resolveCall(JavaSourceParser.ParsedFile parsed, FileSymbols fs, TreePath path, boolean inLocalClass) {
+        Tree leaf = path.getLeaf();
+        String name;
+        ExpressionTree receiver = null;
+        int argCount = -1;
+        if (leaf instanceof MethodInvocationTree inv) {
+            argCount = inv.getArguments().size();
+            if (inv.getMethodSelect() instanceof IdentifierTree id) {
+                name = id.getName().toString();
+            } else if (inv.getMethodSelect() instanceof MemberSelectTree ms) {
+                name = ms.getIdentifier().toString();
+                receiver = ms.getExpression();
+            } else {
+                return CallTargets.NONE;
+            }
+        } else if (leaf instanceof MemberReferenceTree ref) {
+            name = ref.getName().toString();
+            receiver = ref.getQualifierExpression();
+        } else {
+            return CallTargets.NONE;
+        }
+
+        long start = parsed.positions().getStartPosition(parsed.unit(), leaf);
+        ScopeContext ctx = buildContext(fs, parsed.unit(), parsed.positions(), path, (int) Math.max(0, start));
+        boolean explicitReceiver = receiver != null && !isThisIdentifier(receiver) && !isSuperIdentifier(receiver);
+        boolean receiverTyped = false;
+        if (explicitReceiver) {
+            if (isExternalExpression(receiver, ctx)) {
+                return CallTargets.NONE;
+            }
+            receiverTyped = !resolveExpressionTypes(receiver, ctx).isEmpty();
+        }
+
+        List<RankedCandidate> methods = new ArrayList<>();
+        for (RankedCandidate rc : rankMethodCall(name, receiver, argCount, ctx)) {
+            if (rc.method() != null && !rc.method().constructor() && isCompatible(rc.method(), argCount)) {
+                methods.add(rc);
+            }
+        }
+        if (methods.isEmpty()) {
+            return CallTargets.NONE;
+        }
+        methods.sort(Comparator.comparingInt(RankedCandidate::rank).thenComparingInt(RankedCandidate::tieBreaker));
+        RankedCandidate best = methods.get(0);
+        boolean resolved = best.rank() < HEURISTIC_RANK;
+        if (!resolved) {
+            boolean typeUnknown = explicitReceiver ? !receiverTyped : inLocalClass;
+            if (!typeUnknown || OBJECT_METHODS.contains(name)) {
+                return CallTargets.NONE;
+            }
+        }
+        List<MethodSymbol> group = new ArrayList<>();
+        for (RankedCandidate rc : methods) {
+            if (rc.rank() == best.rank() && rc.tieBreaker() == best.tieBreaker()) {
+                group.add(rc.method());
+            }
+        }
+        if (!resolved && group.size() > MAX_HEURISTIC_TARGETS) {
+            return CallTargets.NONE;
+        }
+        return new CallTargets(List.copyOf(group), resolved && group.size() == 1);
+    }
+
+    /** Todos los supertipos del tipo (el propio tipo incluido), segun el indice. */
+    List<TypeSymbol> typeHierarchy(TypeSymbol type) {
+        return collectTypeHierarchy(type, store.fileSymbols(type.file()));
+    }
+
+    private static boolean isCompatible(MethodSymbol m, int argCount) {
+        return argCount < 0
+                || m.parameterCount() == argCount
+                || (m.varargs() && argCount >= m.parameterCount() - 1);
+    }
+
+    private boolean isExternalExpression(ExpressionTree expr, ScopeContext ctx) {
+        if (expr instanceof LiteralTree) {
+            return true;
+        }
+        if (expr instanceof ParenthesizedTree paren) {
+            return isExternalExpression(paren.getExpression(), ctx);
+        }
+        if (expr instanceof ArrayAccessTree access) {
+            return isExternalExpression(access.getExpression(), ctx);
+        }
+        if (expr instanceof TypeCastTree cast) {
+            return isExternalType(JavaSourceParser.baseTypeName(cast.getType()), ctx);
+        }
+        if (expr instanceof NewClassTree nc) {
+            return nc.getEnclosingExpression() == null
+                    && isExternalType(JavaSourceParser.baseTypeName(nc.getIdentifier()), ctx);
+        }
+        if (expr instanceof IdentifierTree id) {
+            String name = id.getName().toString();
+            if ("this".equals(name) || "super".equals(name)) {
+                return false;
+            }
+            String varType = ctx.localVarTypes().get(name);
+            if (varType != null) {
+                return isExternalType(varType, ctx);
+            }
+            return Character.isUpperCase(name.charAt(0))
+                    && !TYPE_VARIABLE.matcher(name).matches()
+                    && resolveTypeSymbols(name, ctx).isEmpty();
+        }
+        if (expr instanceof MemberSelectTree ms) {
+            return isExternalMemberSelect(ms, ctx);
+        }
+        if (expr instanceof MethodInvocationTree inv) {
+            return returnsExternalType(inv, ctx);
+        }
+        return false;
+    }
+
+    private boolean isExternalMemberSelect(MemberSelectTree ms, ScopeContext ctx) {
+        String text = ms.toString();
+        if (!resolveTypeSymbols(text, ctx).isEmpty()) {
+            return false;
+        }
+        if (text.startsWith("java.") || text.startsWith("javax.")) {
+            return true;
+        }
+        ExpressionTree left = ms.getExpression();
+        if (isExternalExpression(left, ctx)) {
+            return true;
+        }
+        String field = ms.getIdentifier().toString();
+        for (TypeSymbol leftType : resolveExpressionTypes(left, ctx)) {
+            for (TypeSymbol owner : typeHierarchy(leftType)) {
+                for (FieldSymbol f : store.fieldsByOwner(owner.qualifiedName())) {
+                    if (f.name().equals(field)) {
+                        return isExternalType(f.type(), contextOf(owner, ctx));
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private boolean returnsExternalType(MethodInvocationTree inv, ScopeContext ctx) {
+        String name;
+        List<TypeSymbol> receiverTypes;
+        if (inv.getMethodSelect() instanceof IdentifierTree id) {
+            name = id.getName().toString();
+            receiverTypes = ctx.enclosingType() != null ? List.of(ctx.enclosingType()) : List.of();
+        } else if (inv.getMethodSelect() instanceof MemberSelectTree ms) {
+            name = ms.getIdentifier().toString();
+            receiverTypes = resolveExpressionTypes(ms.getExpression(), ctx);
+        } else {
+            return false;
+        }
+        int argCount = inv.getArguments().size();
+        for (TypeSymbol receiverType : receiverTypes) {
+            for (TypeSymbol owner : typeHierarchy(receiverType)) {
+                MethodSymbol best = findBestMethodInOwner(owner.qualifiedName(), name, argCount);
+                if (best != null && !best.returnType().isEmpty()) {
+                    return isExternalType(best.returnType(), contextOf(owner, ctx));
+                }
+            }
+        }
+        return false;
+    }
+
+    private boolean isExternalType(String typeText, ScopeContext ctx) {
+        String type = stripGenerics(typeText);
+        if (type.isEmpty() || "var".equals(type) || TYPE_VARIABLE.matcher(type).matches()) {
+            return false;
+        }
+        return PRIMITIVES.contains(type) || resolveTypeSymbols(type, ctx).isEmpty();
+    }
+
+    private ScopeContext contextOf(TypeSymbol owner, ScopeContext fallback) {
+        FileSymbols ownerFs = store.fileSymbols(owner.file());
+        return new ScopeContext(ownerFs != null ? ownerFs : fallback.fileSymbols(), owner.packageName(), owner, Map.of());
+    }
+
     private List<DefinitionCandidate> resolveMethodCall(
+            String methodName,
+            ExpressionTree receiverExpr,
+            int argCount,
+            ScopeContext ctx) {
+        return finalizeRanked(rankMethodCall(methodName, receiverExpr, argCount, ctx));
+    }
+
+    private List<RankedCandidate> rankMethodCall(
             String methodName,
             ExpressionTree receiverExpr,
             int argCount,
@@ -402,6 +613,7 @@ public final class DefinitionResolver {
         if (receiverExpr == null || isThisIdentifier(receiverExpr)) {
             if (ctx.enclosingType() != null) {
                 addHierarchyMethods(ctx.enclosingType(), ctx.fileSymbols(), methodName, argCount, 0, ranked, seenKeys);
+                addOuterTypeMethods(ctx.enclosingType(), methodName, argCount, ranked, seenKeys);
             }
             if (receiverExpr == null) {
                 // Imports estaticos exactos y comodines estaticos
@@ -415,8 +627,8 @@ public final class DefinitionResolver {
                     }
                 }
             }
-            addHeuristicMethods(methodName, argCount, ctx, 200, ranked, seenKeys);
-            return finalizeRanked(ranked);
+            addHeuristicMethods(methodName, argCount, ctx, HEURISTIC_RANK, ranked, seenKeys);
+            return ranked;
         }
 
         // Caso B: super.foo(...)
@@ -425,8 +637,8 @@ public final class DefinitionResolver {
             for (int i = 1; i < hierarchy.size(); i++) {
                 addOwnerMethods(hierarchy.get(i).qualifiedName(), methodName, argCount, i * 10, ranked, seenKeys);
             }
-            addHeuristicMethods(methodName, argCount, ctx, 200, ranked, seenKeys);
-            return finalizeRanked(ranked);
+            addHeuristicMethods(methodName, argCount, ctx, HEURISTIC_RANK, ranked, seenKeys);
+            return ranked;
         }
 
         // Caso C: receptor con tipo resoluble (variable, campo, llamada encadenada, new, nombre de clase)
@@ -441,8 +653,29 @@ public final class DefinitionResolver {
         }
 
         // Respaldo heuristico requerido por el contrato: misma clase > importados > mismo paquete > resto
-        addHeuristicMethods(methodName, argCount, ctx, 300, ranked, seenKeys);
-        return finalizeRanked(ranked);
+        addHeuristicMethods(methodName, argCount, ctx, HEURISTIC_RANK + 100, ranked, seenKeys);
+        return ranked;
+    }
+
+    /** Metodos de los tipos que contienen lexicamente al tipo dado: una clase interna ve los de su externa. */
+    private void addOuterTypeMethods(
+            TypeSymbol inner,
+            String methodName,
+            int argCount,
+            List<RankedCandidate> ranked,
+            Set<String> seenKeys) {
+        TypeSymbol current = inner;
+        for (int depth = 1; !current.enclosingType().isEmpty(); depth++) {
+            List<TypeSymbol> outers = store.typesByQualifiedName(current.enclosingType());
+            if (outers.isEmpty()) {
+                return;
+            }
+            current = outers.get(0);
+            FileSymbols outerFs = store.fileSymbols(current.file());
+            if (outerFs != null) {
+                addHierarchyMethods(current, outerFs, methodName, argCount, 50 * depth, ranked, seenKeys);
+            }
+        }
     }
 
     private void addHierarchyMethods(
@@ -486,7 +719,8 @@ public final class DefinitionResolver {
                 int argPenalty = overloadPenalty(m, argCount);
                 String key = m.file() + ":" + m.startLine() + ":" + m.signature();
                 if (seenKeys.add(key)) {
-                    ranked.add(new RankedCandidate(toCandidate(m), baseRank + argPenalty, Math.abs(m.parameterCount() - Math.max(0, argCount))));
+                    ranked.add(new RankedCandidate(toCandidate(m), baseRank + argPenalty,
+                            Math.abs(m.parameterCount() - Math.max(0, argCount)), m));
                 }
                 any = true;
             }
@@ -537,7 +771,8 @@ public final class DefinitionResolver {
             ranked.add(new RankedCandidate(
                     toCandidate(m),
                     baseRank + scopeTier * 10 + argPenalty,
-                    Math.abs(m.parameterCount() - Math.max(0, argCount))));
+                    Math.abs(m.parameterCount() - Math.max(0, argCount)),
+                    m));
         }
     }
 
@@ -676,6 +911,12 @@ public final class DefinitionResolver {
             }
             return resolveTypeSymbols(JavaSourceParser.baseTypeName(nc.getIdentifier()), ctx);
         }
+        if (expr instanceof ParenthesizedTree paren) {
+            return resolveExpressionTypes(paren.getExpression(), ctx);
+        }
+        if (expr instanceof ArrayAccessTree access) {
+            return resolveExpressionTypes(access.getExpression(), ctx);
+        }
         if (expr instanceof TypeCastTree cast) {
             return resolveTypeSymbols(JavaSourceParser.baseTypeName(cast.getType()), ctx);
         }
@@ -760,6 +1001,11 @@ public final class DefinitionResolver {
     }
 
     private List<TypeSymbol> collectTypeHierarchy(TypeSymbol start, FileSymbols fs) {
+        return collectTypeHierarchy(start, fs, true);
+    }
+
+    /** {@code preferInherited}: elige entre supertipos homonimos el que hereda un tipo contenedor (ver {@link #preferInheritedMember}). */
+    private List<TypeSymbol> collectTypeHierarchy(TypeSymbol start, FileSymbols fs, boolean preferInherited) {
         List<TypeSymbol> result = new ArrayList<>();
         Set<String> visited = new HashSet<>();
         Deque<TypeSymbol> queue = new ArrayDeque<>();
@@ -772,7 +1018,7 @@ public final class DefinitionResolver {
             FileSymbols curFs = store.fileSymbols(current.file());
             ScopeContext curCtx = new ScopeContext(curFs != null ? curFs : fs, current.packageName(), current, Map.of());
             for (String sup : current.supertypes()) {
-                for (TypeSymbol supSym : resolveTypeSymbols(sup, curCtx)) {
+                for (TypeSymbol supSym : preferInheritedMember(resolveTypeSymbols(sup, curCtx), sup, current, preferInherited)) {
                     if (visited.add(supSym.qualifiedName())) {
                         queue.add(supSym);
                     }
@@ -780,6 +1026,29 @@ public final class DefinitionResolver {
             }
         }
         return result;
+    }
+
+    /**
+     * Un supertipo de nombre simple puede ser un tipo miembro heredado por el tipo que lo contiene
+     * ({@code class A extends Base { class B extends Inner {} }}, con {@code Inner} en {@code Base}).
+     * Si hay varios candidatos, gana el que es miembro de la jerarquia de un tipo contenedor.
+     */
+    private List<TypeSymbol> preferInheritedMember(
+            List<TypeSymbol> candidates, String name, TypeSymbol type, boolean enabled) {
+        if (!enabled || candidates.size() < 2 || type.enclosingType().isEmpty()) {
+            return candidates;
+        }
+        String simple = stripGenerics(name);
+        for (TypeSymbol outer : store.typesByQualifiedName(type.enclosingType())) {
+            for (TypeSymbol ancestor : collectTypeHierarchy(outer, store.fileSymbols(outer.file()), false)) {
+                for (TypeSymbol candidate : candidates) {
+                    if (candidate.qualifiedName().equals(ancestor.qualifiedName() + "." + simple)) {
+                        return List.of(candidate);
+                    }
+                }
+            }
+        }
+        return candidates;
     }
 
     private List<DefinitionCandidate> resolveTypeCandidates(String typeName, ScopeContext ctx) {
@@ -1004,34 +1273,17 @@ public final class DefinitionResolver {
         Tree leaf = path.getLeaf();
         Tree parent = parentPath.getLeaf();
 
-        if (parent instanceof VariableTree vt && vt.getType() == leaf) {
-            return true;
-        }
-        if (parent instanceof MethodTree mt && mt.getReturnType() == leaf) {
-            return true;
-        }
-        if (parent instanceof ParameterizedTypeTree) {
-            return true;
-        }
-        if (parent instanceof NewClassTree nc && nc.getIdentifier() == leaf) {
-            return true;
-        }
-        if (parent instanceof ClassTree ct && (ct.getExtendsClause() == leaf || ct.getImplementsClause().contains(leaf))) {
-            return true;
-        }
-        if (parent instanceof TypeCastTree tc && tc.getType() == leaf) {
-            return true;
-        }
-        if (parent instanceof InstanceOfTree io && io.getType() == leaf) {
-            return true;
-        }
-        if (parent instanceof MemberSelectTree ms && ms.getExpression() == leaf) {
-            return isTypePosition(parentPath);
-        }
-        if (parent instanceof AssignmentTree) {
-            return false;
-        }
-        return false;
+        return switch (parent) {
+            case VariableTree vt when vt.getType() == leaf -> true;
+            case MethodTree mt when mt.getReturnType() == leaf -> true;
+            case ParameterizedTypeTree _ -> true;
+            case NewClassTree nc when nc.getIdentifier() == leaf -> true;
+            case ClassTree ct when ct.getExtendsClause() == leaf || ct.getImplementsClause().contains(leaf) -> true;
+            case TypeCastTree tc when tc.getType() == leaf -> true;
+            case InstanceOfTree io when io.getType() == leaf -> true;
+            case MemberSelectTree ms when ms.getExpression() == leaf -> isTypePosition(parentPath);
+            default -> false;
+        };
     }
 
     private static String extractTypeTextAtLeaf(TreePath path) {
@@ -1077,6 +1329,10 @@ public final class DefinitionResolver {
         if (simpleName.isEmpty() || !Character.isUpperCase(simpleName.charAt(0))) {
             return false;
         }
+        return JAVA_LANG_TYPES.computeIfAbsent(simpleName, DefinitionResolver::existsInJavaLang);
+    }
+
+    private static boolean existsInJavaLang(String simpleName) {
         try {
             Class.forName("java.lang." + simpleName, false, Object.class.getClassLoader());
             return true;

@@ -30,7 +30,7 @@ public final class AgentErrorClassifier {
             new Rule("monthly quota|payment required|out of credits|credits? (exhausted|limit)", "cuota agotada"),
             new Rule("quota_exceeded|\"?statusCode\"?:\\s*402\\b", "cuota agotada"),
             new Rule("ENOTFOUND|ECONNRESET|ETIMEDOUT|getaddrinfo|\\bproxy\\b", "red"),
-            new Rule("not authenticated|please log ?in|token (has )?expired|\\b401\\b", "autenticación"),
+            new Rule("not authenticated|please log ?in|token (has )?expired|authentication (failed|timed out|required)|\\b401\\b", "autenticación"),
             new Rule("rate limit|\\b429\\b|quota", "límite de ritmo"),
             new Rule("model .* (is )?(not found|not available|unsupported)", "modelo")
     );

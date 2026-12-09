@@ -9,5 +9,6 @@ public record FieldSymbol(
         String type,
         List<String> annotations,
         Path file,
-        int line) {
+        int line,
+        boolean constant) {
 }

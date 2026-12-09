@@ -49,10 +49,6 @@ public final class ChatStore {
         return parseTurns(raw.replace("\r\n", "\n"));
     }
 
-    public String formatForPrompt(String repoId, int maxTurns) throws IOException {
-        return formatForPrompt(repoId, maxTurns, Integer.MAX_VALUE);
-    }
-
     public String formatForPrompt(String repoId, int maxTurns, int maxBytes) throws IOException {
         List<Turn> turns = new ArrayList<>(trimTurns(readTurns(repoId), maxTurns));
         if (turns.isEmpty()) {
@@ -280,19 +276,7 @@ public final class ChatStore {
     }
 
     private static void writeChatAtomically(Path chatFile, String content) throws IOException {
-        Path parent = chatFile.getParent();
-        Files.createDirectories(parent);
-        Path tmp = Files.createTempFile(parent, "chat.md." + ProcessHandle.current().pid() + ".", ".tmp");
-        try {
-            Files.writeString(tmp, content, StandardCharsets.UTF_8);
-            try {
-                Files.move(tmp, chatFile, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException e) {
-                Files.move(tmp, chatFile, StandardCopyOption.REPLACE_EXISTING);
-            }
-        } finally {
-            Files.deleteIfExists(tmp);
-        }
+        AppConfig.writeStringAtomically(chatFile, content);
     }
 
     private static Path allocateArchiveFile(Path historyDir) {

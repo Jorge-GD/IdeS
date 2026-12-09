@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 /**
@@ -27,6 +28,8 @@ public final class BenchReport {
             int validRuns,
             int envFailures,
             int suspiciousRuns,
+            int suitePassedRuns,
+            int suiteMeasuredRuns,
             Double accuracy,
             boolean passAll,
             Double meanCredits,
@@ -46,6 +49,8 @@ public final class BenchReport {
             int totalPassedRuns,
             int totalEnvFailures,
             int totalSuspiciousRuns,
+            int totalSuitePassed,
+            int totalSuiteMeasured,
             double meanAccuracy,
             double passHatK,
             double standardError,
@@ -66,25 +71,30 @@ public final class BenchReport {
             int taskCount,
             double meanRelChange,
             double standardError,
-            double margin95,
+            double margin,
             int lowerCount,
             int higherCount,
             int equalCount,
             boolean significant,
             String verdict) {}
 
+    public record SuiteDiff(
+            int taskCount, double meanDiff, double standardError, double margin, boolean significant, String verdict) {}
+
     public record ComparisonResult(
             String labelA,
             String labelB,
+            double z,
             int commonTaskCount,
             double meanDiff,
             double standardError,
-            double margin95,
+            double margin,
             int winsA,
             int winsB,
             int ties,
             boolean significant,
             String verdict,
+            SuiteDiff suiteDiff,
             RelativeMetricDiff secondsDiff,
             RelativeMetricDiff tokensDiff,
             RelativeMetricDiff costUsdDiff) {}
@@ -144,6 +154,8 @@ public final class BenchReport {
         int totalPassed = 0;
         int totalEnv = 0;
         int totalSuspicious = 0;
+        int totalSuitePassed = 0;
+        int totalSuiteMeasured = 0;
         double sumCredits = 0.0;
         int creditCount = 0;
         double sumInTok = 0.0;
@@ -168,6 +180,8 @@ public final class BenchReport {
             int valid = 0;
             int env = 0;
             int suspicious = 0;
+            int suitePassed = 0;
+            int suiteMeasured = 0;
             double taskCredits = 0.0;
             int taskCreditCount = 0;
             double taskInTok = 0.0;
@@ -201,6 +215,14 @@ public final class BenchReport {
                 if (rec.suspicious()) {
                     suspicious++;
                     totalSuspicious++;
+                }
+                if (rec.suitePassed() != null) {
+                    suiteMeasured++;
+                    totalSuiteMeasured++;
+                    if (rec.suitePassed()) {
+                        suitePassed++;
+                        totalSuitePassed++;
+                    }
                 }
                 Double c = rec.credits();
                 if (c != null && Double.isFinite(c)) {
@@ -275,7 +297,7 @@ public final class BenchReport {
             Double meanTaskSeconds = valid > 0 ? taskSeconds / valid : null;
 
             taskStats.put(taskId, new TaskStat(
-                    taskId, passed, valid, env, suspicious, acc, passAll,
+                    taskId, passed, valid, env, suspicious, suitePassed, suiteMeasured, acc, passAll,
                     meanTaskCredits, meanTaskInTok, meanTaskCrTok, meanTaskCwTok, meanTaskOutTok,
                     meanTaskTokens, meanTaskTurns, meanTaskCostUsd, meanTaskSeconds));
             if (acc != null) {
@@ -304,25 +326,57 @@ public final class BenchReport {
 
         return new ModelSummary(
                 label, n, totalValid, totalPassed, totalEnv, totalSuspicious,
-                meanAcc, passHatK, se, margin95, meanCredits,
+                totalSuitePassed, totalSuiteMeasured, meanAcc, passHatK, se, margin95, meanCredits,
                 meanInTok, meanCrTok, meanCwTok, meanOutTok, meanTokens, meanTurns,
                 meanCostUsd, totalCostUsd, meanSeconds,
                 Collections.unmodifiableMap(taskStats));
     }
 
     public static ComparisonResult compare(ModelSummary a, ModelSummary b) {
+        return compare(a, b, Z_95);
+    }
+
+    /**
+     * Compara dos etiquetas por tareas comunes. El intervalo es +-z*EE: 1,96 para una comparacion y
+     * mayor (p. ej. 2,5 con Bonferroni para 4) cuando se fijan varias antes de medir.
+     */
+    public static ComparisonResult compare(ModelSummary a, ModelSummary b, double z) {
+        if (!(z > 0.0) || !Double.isFinite(z)) {
+            throw new IllegalArgumentException("z debe ser un numero > 0: " + z);
+        }
+        PairedDiff accuracy = pairedDiff(a, b, z, TaskStat::accuracy);
+        String verdict = verdictFor(accuracy, a.label(), b.label());
+        PairedDiff suite = pairedDiff(a, b, z, BenchReport::suiteRate);
+        SuiteDiff suiteDiff = suite.n() == 0 ? null : new SuiteDiff(
+                suite.n(), suite.mean(), suite.se(), suite.margin(),
+                suite.significant(), verdictFor(suite, a.label(), b.label()));
+
+        return new ComparisonResult(
+                a.label(), b.label(), z, accuracy.n(), accuracy.mean(), accuracy.se(), accuracy.margin(),
+                accuracy.winsA(), accuracy.winsB(), accuracy.ties(), accuracy.significant(), verdict,
+                suiteDiff,
+                compareRelativeMetric(a, b, z, TaskStat::meanSeconds),
+                compareRelativeMetric(a, b, z, TaskStat::meanTokens),
+                compareRelativeMetric(a, b, z, TaskStat::meanCostUsd));
+    }
+
+    private record PairedDiff(
+            int n, double mean, double se, double margin, int winsA, int winsB, int ties, boolean significant) {}
+
+    private static PairedDiff pairedDiff(
+            ModelSummary a, ModelSummary b, double z, Function<TaskStat, Double> rate) {
         List<Double> diffs = new ArrayList<>();
         int winsA = 0;
         int winsB = 0;
         int ties = 0;
-
         for (Map.Entry<String, TaskStat> entry : a.taskStats().entrySet()) {
-            TaskStat statA = entry.getValue();
             TaskStat statB = b.taskStats().get(entry.getKey());
-            if (statA.accuracy() == null || statB == null || statB.accuracy() == null) {
+            Double rateA = rate.apply(entry.getValue());
+            Double rateB = statB == null ? null : rate.apply(statB);
+            if (rateA == null || rateB == null) {
                 continue;
             }
-            double diff = statA.accuracy() - statB.accuracy();
+            double diff = rateA - rateB;
             diffs.add(diff);
             if (diff > 1e-12) {
                 winsA++;
@@ -332,33 +386,33 @@ public final class BenchReport {
                 ties++;
             }
         }
-
         int n = diffs.size();
         double meanDiff = n > 0 ? mean(diffs) : 0.0;
         double se = standardError(diffs);
-        double margin95 = Double.isNaN(se) ? Double.NaN : Z_95 * se;
-        boolean significant = n >= 2
-                && !Double.isNaN(margin95)
-                && Math.abs(meanDiff) >= 1e-12
-                && Math.abs(meanDiff) >= margin95;
-        String verdict = !significant
-                ? "sin diferencia"
-                : (meanDiff > 0 ? "gana " + a.label() : "gana " + b.label());
+        double margin = Double.isNaN(se) ? Double.NaN : z * se;
+        return new PairedDiff(n, meanDiff, se, margin, winsA, winsB, ties, isSignificant(n, meanDiff, margin));
+    }
 
-        RelativeMetricDiff secondsDiff = compareRelativeMetric(a, b, TaskStat::meanSeconds);
-        RelativeMetricDiff tokensDiff = compareRelativeMetric(a, b, TaskStat::meanTokens);
-        RelativeMetricDiff costUsdDiff = compareRelativeMetric(a, b, TaskStat::meanCostUsd);
+    private static boolean isSignificant(int n, double mean, double margin) {
+        return n >= 2 && !Double.isNaN(margin) && Math.abs(mean) >= 1e-12 && Math.abs(mean) >= margin;
+    }
 
-        return new ComparisonResult(
-                a.label(), b.label(), n, meanDiff, se, margin95,
-                winsA, winsB, ties, significant, verdict,
-                secondsDiff, tokensDiff, costUsdDiff);
+    private static String verdictFor(PairedDiff diff, String labelA, String labelB) {
+        if (!diff.significant()) {
+            return "sin diferencia";
+        }
+        return diff.mean() > 0 ? "gana " + labelA : "gana " + labelB;
+    }
+
+    private static Double suiteRate(TaskStat t) {
+        return t.suiteMeasuredRuns() == 0 ? null : (double) t.suitePassedRuns() / t.suiteMeasuredRuns();
     }
 
     private static RelativeMetricDiff compareRelativeMetric(
             ModelSummary a,
             ModelSummary b,
-            java.util.function.Function<TaskStat, Double> getter) {
+            double z,
+            Function<TaskStat, Double> getter) {
         List<Double> rels = new ArrayList<>();
         int lower = 0;
         int higher = 0;
@@ -390,15 +444,12 @@ public final class BenchReport {
         int n = rels.size();
         double meanRel = mean(rels);
         double se = standardError(rels);
-        double margin95 = Double.isNaN(se) ? Double.NaN : Z_95 * se;
-        boolean significant = n >= 2
-                && !Double.isNaN(margin95)
-                && Math.abs(meanRel) >= 1e-12
-                && Math.abs(meanRel) >= margin95;
+        double margin = Double.isNaN(se) ? Double.NaN : z * se;
+        boolean significant = isSignificant(n, meanRel, margin);
         String verdict = !significant
                 ? "sin diferencia"
                 : (meanRel < 0 ? "menor en " + b.label() : "menor en " + a.label());
-        return new RelativeMetricDiff(n, meanRel, se, margin95, lower, higher, equal, significant, verdict);
+        return new RelativeMetricDiff(n, meanRel, se, margin, lower, higher, equal, significant, verdict);
     }
 
     public static String formatReport(String benchName, List<ModelSummary> summaries) {
@@ -410,7 +461,7 @@ public final class BenchReport {
         }
         for (ModelSummary s : summaries) {
             sb.append("\nModelo/etiqueta: ").append(s.label()).append('\n');
-            sb.append("Tarea\tAciertos\tAcierto\tpass^k\tCred.\tEnt.\tCacheL\tCacheE\tSal.\tTokens\tTurnos\tUSD\tTiempo(s)\tEntorno\tSospech.\n");
+            sb.append("Tarea\tAciertos\tAcierto\tpass^k\tCred.\tEnt.\tCacheL\tCacheE\tSal.\tTokens\tTurnos\tUSD\tTiempo(s)\tSuite\tEntorno\tSospech.\n");
             for (TaskStat t : s.taskStats().values()) {
                 String hits = t.passedRuns() + "/" + t.validRuns();
                 String accStr = t.accuracy() == null ? "N/A" : formatPct(t.accuracy());
@@ -424,6 +475,7 @@ public final class BenchReport {
                 String turnsStr = t.meanTurns() == null ? "—" : String.format(Locale.ROOT, "%.1f", t.meanTurns());
                 String usdStr = t.meanCostUsd() == null ? "-" : String.format(Locale.ROOT, "$%.4f", t.meanCostUsd());
                 String secStr = t.meanSeconds() == null ? "-" : String.format(Locale.ROOT, "%.2f", t.meanSeconds());
+                String suiteStr = t.suiteMeasuredRuns() == 0 ? "-" : t.suitePassedRuns() + "/" + t.suiteMeasuredRuns();
                 sb.append(t.taskId()).append('\t')
                         .append(hits).append('\t')
                         .append(accStr).append('\t')
@@ -437,6 +489,7 @@ public final class BenchReport {
                         .append(turnsStr).append('\t')
                         .append(usdStr).append('\t')
                         .append(secStr).append('\t')
+                        .append(suiteStr).append('\t')
                         .append(t.envFailures()).append('\t')
                         .append(t.suspiciousRuns()).append('\n');
             }
@@ -456,12 +509,35 @@ public final class BenchReport {
             String costPart = s.meanCostUsd() == null ? ""
                     : String.format(Locale.ROOT, " | coste medio=$%.4f (total $%.4f)",
                             s.meanCostUsd(), s.totalCostUsd());
+            String suitePart = s.totalSuiteMeasured() == 0 ? ""
+                    : String.format(Locale.ROOT, " | suite_pasa=%d/%d", s.totalSuitePassed(), s.totalSuiteMeasured());
             sb.append(String.format(Locale.ROOT,
-                    "TOTAL (%d tareas, %d/%d ejecuciones validas): acierto %s %s | pass^k=%.2f | cred. medios=%s | tokens medios=%s%s | turnos medios=%s%s | tiempo medio=%.2f s | %d fallo(s) de entorno | %d sospechosa(s)%n",
+                    "TOTAL (%d tareas, %d/%d ejecuciones validas): acierto %s %s | pass^k=%.2f | cred. medios=%s | tokens medios=%s%s | turnos medios=%s%s | tiempo medio=%.2f s%s | %d fallo(s) de entorno | %d sospechosa(s)%n",
                     s.validTaskCount(), s.totalPassedRuns(), s.totalValidRuns(),
                     formatPct(s.meanAccuracy()), errBand, s.passHatK(),
-                    totalCred, totalTok, tokBreakdown, turnsPart, costPart, s.meanSeconds(),
+                    totalCred, totalTok, tokBreakdown, turnsPart, costPart, s.meanSeconds(), suitePart,
                     s.totalEnvFailures(), s.totalSuspiciousRuns()));
+        }
+        return sb.toString();
+    }
+
+    /**
+     * Los falsos verdes de un brazo con test del modelo fuerte: ejecuciones en que pasa ese test y falla el juez.
+     * Solo cuentan las ejecuciones validas (sin fallo de entorno) en que el agente tuvo un test.
+     */
+    public static String formatFalseGreens(String label, List<BenchRunRecord> records) {
+        List<BenchRunRecord> withTest = records.stream()
+                .filter(r -> !r.envFailure() && r.strongPassed() != null).toList();
+        List<BenchRunRecord> falseGreens = withTest.stream()
+                .filter(r -> r.strongPassed() && !r.passed()).toList();
+        StringBuilder sb = new StringBuilder();
+        sb.append(String.format(Locale.ROOT,
+                "Falsos verdes de '%s': %d de %d ejecuciones (pasa el test del modelo fuerte y falla el juez)%n",
+                label, falseGreens.size(), records.size()));
+        sb.append(String.format(Locale.ROOT, "Con test del modelo fuerte medido: %d; pasan su test: %d%n",
+                withTest.size(), withTest.stream().filter(BenchRunRecord::strongPassed).count()));
+        for (BenchRunRecord r : falseGreens) {
+            sb.append(String.format(Locale.ROOT, "  %s rep %d (clase %s)%n", r.taskId(), r.repeat(), r.strongKind()));
         }
         return sb.toString();
     }
@@ -470,15 +546,20 @@ public final class BenchReport {
         StringBuilder sb = new StringBuilder();
         sb.append(String.format(Locale.ROOT, "=== Comparacion %s: %s vs %s ===%n",
                 benchName, cmp.labelA(), cmp.labelB()));
-        String errBand = Double.isNaN(cmp.margin95())
-                ? "N/A (n<2)"
-                : String.format(Locale.ROOT, "±%.1f%% (EE=%.4f)", cmp.margin95() * 100.0, cmp.standardError());
         sb.append(String.format(Locale.ROOT, "Tareas comunes: %d%n", cmp.commonTaskCount()));
+        sb.append("Intervalo: ±").append(cmp.z()).append("·EE\n");
         sb.append(String.format(Locale.ROOT, "Diferencia media (%s - %s): %+.1f%% %s%n",
-                cmp.labelA(), cmp.labelB(), cmp.meanDiff() * 100.0, errBand));
+                cmp.labelA(), cmp.labelB(), cmp.meanDiff() * 100.0,
+                formatErrorBand(cmp.margin(), cmp.standardError())));
         sb.append(String.format(Locale.ROOT, "Por tarea: gana %s=%d, gana %s=%d, empates=%d%n",
                 cmp.labelA(), cmp.winsA(), cmp.labelB(), cmp.winsB(), cmp.ties()));
         sb.append("Veredicto: ").append(cmp.verdict()).append('\n');
+        SuiteDiff suite = cmp.suiteDiff();
+        if (suite != null) {
+            sb.append(String.format(Locale.ROOT, "suite_pasa (%s - %s): %+.1f%% %s | %d tareas | %s%n",
+                    cmp.labelA(), cmp.labelB(), suite.meanDiff() * 100.0,
+                    formatErrorBand(suite.margin(), suite.standardError()), suite.taskCount(), suite.verdict()));
+        }
         if (cmp.secondsDiff() != null || cmp.tokensDiff() != null || cmp.costUsdDiff() != null) {
             sb.append(String.format(Locale.ROOT, "Coste (cambio relativo %s -> %s):%n",
                     cmp.labelA(), cmp.labelB()));
@@ -493,11 +574,15 @@ public final class BenchReport {
         if (d == null) {
             return;
         }
-        String errBand = Double.isNaN(d.margin95())
-                ? "N/A (n<2)"
-                : String.format(Locale.ROOT, "±%.1f%% (EE=%.4f)", d.margin95() * 100.0, d.standardError());
         sb.append(String.format(Locale.ROOT, "  %s: %+.1f%% %s | baja en %d/%d tareas | %s%n",
-                label, d.meanRelChange() * 100.0, errBand, d.lowerCount(), d.taskCount(), d.verdict()));
+                label, d.meanRelChange() * 100.0, formatErrorBand(d.margin(), d.standardError()),
+                d.lowerCount(), d.taskCount(), d.verdict()));
+    }
+
+    private static String formatErrorBand(double margin, double standardError) {
+        return Double.isNaN(margin)
+                ? "N/A (n<2)"
+                : String.format(Locale.ROOT, "±%.1f%% (EE=%.4f)", margin * 100.0, standardError);
     }
 
     private static String formatRounded(Double v) {
