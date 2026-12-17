@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IdeFalso — Variante A (Clásica)</title>
+<style>
+:root{
+  --bg:#ffffff;--panel:#f8fafc;--elev:#f1f5f9;--hover:#e2e8f0;--bd:#e2e8f0;--bd2:#cbd5e1;
+  --fg:#0f172a;--fg2:#475569;--fg3:#526071;--ac:#2563eb;--ac-fg:#1d4ed8;--ac-bg:#eff6ff;--ac-bd:#bfdbfe;
+  --ok:#15803d;--ok-bg:#f0fdf4;--ok-bd:#bbf7d0;--warn:#92400e;--warn-bg:#fffbeb;--warn-bd:#fde68a;
+  --err:#be123c;--err-bg:#fff1f2;--err-bd:#fecdd3;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  --mono:"Cascadia Mono",Consolas,ui-monospace,monospace;
+}
+html[data-theme="dark"]{
+  --bg:#0d1117;--panel:#161b22;--elev:#1f242c;--hover:#29303b;--bd:#30363d;--bd2:#444c56;
+  --fg:#e6edf3;--fg2:#9aa4b2;--fg3:#8b949e;--ac:#2563eb;--ac-fg:#60a5fa;--ac-bg:rgba(59,130,246,0.14);--ac-bd:rgba(59,130,246,0.42);
+  --ok:#4ade80;--ok-bg:rgba(63,185,80,0.12);--ok-bd:rgba(63,185,80,0.35);
+  --warn:#fbbf24;--warn-bg:rgba(210,153,34,0.14);--warn-bd:rgba(210,153,34,0.38);
+  --err:#fb7185;--err-bg:rgba(248,81,73,0.14);--err-bd:rgba(248,81,73,0.38);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:13px;line-height:1.45}
+code,pre,.mono{font-family:var(--mono)}
+button,input,textarea{font-family:inherit;font-size:inherit;color:inherit}
+button{cursor:pointer;background:transparent;border:1px solid var(--bd);border-radius:4px;padding:4px 8px;line-height:1.2}
+button:hover{background:var(--hover)}
+.shell{display:flex;flex-direction:column;height:100vh;width:100vw;overflow:hidden}
+.topbar{height:48px;flex-shrink:0;background:var(--panel);border-bottom:1px solid var(--bd);display:flex;align-items:center;justify-content:space-between;padding:0 12px;gap:8px}
+.top-l,.top-r,.tabs,.toggles{display:flex;align-items:center;gap:8px;min-width:0}
+.brand{font-weight:700;font-size:14px;padding-right:12px;border-right:1px solid var(--bd);white-space:nowrap}
+.tab{height:32px;display:inline-flex;align-items:center;gap:6px;padding:0 10px;border:1px solid transparent;background:transparent;color:var(--fg2);white-space:nowrap}
+.tab.active{background:var(--ac-bg);color:var(--ac-fg);border-color:var(--ac-bd);font-weight:600}
+.jdk{font-size:11px;font-family:var(--mono);padding:1px 5px;border:1px solid var(--bd2);border-radius:3px;color:var(--fg2);background:var(--bg)}
+.tbtn{height:28px;font-size:12px;color:var(--fg2);white-space:nowrap}
+.tbtn.on{background:var(--ac-bg);color:var(--ac-fg);border-color:var(--ac-bd)}
+.main{flex:1;min-height:0;display:flex;overflow:hidden}
+.pane-l{width:224px;flex-shrink:0;background:var(--panel);border-right:1px solid var(--bd);display:flex;flex-direction:column;min-height:0}
+.pane-c{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--bg)}
+.pane-r{width:368px;flex-shrink:0;background:var(--panel);border-left:1px solid var(--bd);display:flex;flex-direction:column;min-height:0}
+.hidden{display:none!important}
+.ph{height:32px;flex-shrink:0;padding:0 12px;border-bottom:1px solid var(--bd);display:flex;align-items:center;justify-content:space-between;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--fg2);background:var(--panel)}
+.search-box{padding:8px;border-bottom:1px solid var(--bd)}
+.search-box input{width:100%;height:28px;padding:0 8px;background:var(--bg);border:1px solid var(--bd2);border-radius:4px;font-size:12px}
+.tree{flex:1;min-height:0;overflow:auto;padding:4px 0}
+.titem{display:flex;align-items:center;gap:6px;width:100%;text-align:left;border:none;border-radius:0;padding:5px 12px;font-size:12px;color:var(--fg2)}
+.titem:hover{background:var(--elev);color:var(--fg)}
+.titem.active{background:var(--ac-bg);color:var(--ac-fg);font-weight:600}
+.tdir{font-size:11px;color:var(--fg3);padding:6px 12px 2px;font-family:var(--mono)}
+.ed-head{height:32px;flex-shrink:0;padding:0 12px;border-bottom:1px solid var(--bd);background:var(--panel);display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.ed-path{font-family:var(--mono);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ed-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.pill{font-size:11px;padding:2px 6px;border-radius:3px;border:1px solid var(--bd2);color:var(--fg2);white-space:nowrap}
+.pill.warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd)}
+.pill.ok{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-bd)}
+.pill.err{background:var(--err-bg);color:var(--err);border-color:var(--err-bd)}
+.pill.ac{background:var(--ac-bg);color:var(--ac-fg);border-color:var(--ac-bd)}
+.disk-bar{flex-shrink:0;padding:6px 12px;background:var(--warn-bg);color:var(--warn);border-bottom:1px solid var(--warn-bd);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px}
+.ed-split{flex:1;min-height:0;display:flex;overflow:hidden}
+.code-wrap{flex:1;min-width:0;min-height:0;overflow:auto;padding:8px 0;font-family:var(--mono);font-size:12px;line-height:20px}
+.cline{display:flex;min-width:max-content;padding-right:16px}
+.cline.hl{background:var(--ac-bg)}
+.ln{width:44px;flex-shrink:0;text-align:right;padding-right:12px;color:var(--fg3);user-select:none;border-right:1px solid var(--bd)}
+.lc{padding-left:12px;white-space:pre;outline:none;min-width:420px}
+.outline{width:196px;flex-shrink:0;border-left:1px solid var(--bd);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+.olist{flex:1;overflow:auto;padding:4px 0}
+.oitem{width:100%;text-align:left;border:none;border-radius:0;padding:5px 10px;display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--fg2)}
+.oitem:hover{background:var(--elev);color:var(--fg)}
+.oitem.active{background:var(--ac-bg);color:var(--ac-fg);font-weight:600}
+.inst-box{border-bottom:1px solid var(--bd);padding:8px 12px;background:var(--bg);flex-shrink:0}
+.inst-tabs{display:flex;gap:4px;margin-bottom:6px;flex-wrap:wrap}
+.itab{font-size:11px;font-family:var(--mono);padding:3px 8px;border:1px solid var(--bd);background:var(--panel);color:var(--fg2)}
+.itab.active{background:var(--ac-bg);color:var(--ac-fg);border-color:var(--ac-bd);font-weight:600}
+.inst-pre{margin:0;padding:6px 8px;background:var(--panel);border:1px solid var(--bd);border-radius:4px;font-size:11px;line-height:1.4;color:var(--fg2);max-height:72px;overflow:auto;white-space:pre-wrap}
+.chat{flex:1;min-height:0;overflow:auto;padding:8px 12px;display:flex;flex-direction:column;gap:8px}
+.msg{padding:8px;border:1px solid var(--bd);border-radius:4px;background:var(--bg);font-size:12px}
+.msg.user{background:var(--elev)}
+.msg-role{font-size:11px;font-weight:700;color:var(--fg2);margin-bottom:3px}
+.ref{color:var(--ac-fg);font-family:var(--mono);font-size:11px;text-decoration:underline;border:none;padding:0;background:transparent}
+.diff-card{margin:0 12px 8px;border:1px solid var(--ac-bd);background:var(--bg);border-radius:4px;padding:8px;flex-shrink:0}
+.diff-head{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:600;margin-bottom:6px}
+.diff-pre{margin:0 0 8px;padding:6px 8px;background:var(--panel);border:1px solid var(--bd);border-radius:4px;font-size:11px;line-height:1.4;white-space:pre-wrap;overflow-x:auto}
+.d-del{color:var(--err);display:block}.d-add{color:var(--ok);display:block}
+.btn-p{background:var(--ac);color:#ffffff;border-color:var(--ac);font-weight:600}
+.btn-p:hover{background:var(--ac-fg)}
+.chat-in{padding:8px 12px;border-top:1px solid var(--bd);display:flex;gap:8px;flex-shrink:0}
+.chat-in input{flex:1;min-width:0;height:30px;padding:0 8px;background:var(--bg);border:1px solid var(--bd2);border-radius:4px;font-size:12px}
+.bottom{height:144px;flex-shrink:0;border-top:1px solid var(--bd);background:var(--panel);display:flex;flex-direction:column}
+.bottom-body{flex:1;min-height:0;padding:8px 12px;display:grid;grid-template-columns:280px 1fr;gap:12px;overflow:hidden}
+.task-btns{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start}
+.guardian-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;align-content:start;font-size:12px;overflow:auto}
+.g-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px;background:var(--bg);border:1px solid var(--bd);border-radius:4px;min-width:0}
+.g-txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.status{height:28px;flex-shrink:0;border-top:1px solid var(--bd);background:var(--elev);padding:0 12px;display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--fg2);gap:12px}
+.st-grp{display:flex;align-items:center;gap:12px;white-space:nowrap;overflow:hidden}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="topbar">
+    <div class="top-l">
+      <div class="brand">IdeFalso</div>
+      <nav class="tabs" id="repoTabs"></nav>
+    </div>
+    <div class="top-r">
+      <div class="toggles">
+        <button class="tbtn on" data-pane="tree">Árbol</button>
+        <button class="tbtn on" data-pane="outline">Esquema</button>
+        <button class="tbtn on" data-pane="agent">Agente</button>
+        <button class="tbtn on" data-pane="tasks">Tareas</button>
+      </div>
+      <button class="tbtn" id="themeBtn">Tema: Claro</button>
+    </div>
+  </header>
+
+  <div class="main">
+    <aside class="pane-l" id="paneTree">
+      <div class="ph"><span>Ficheros</span><span class="mono" id="branchLbl"></span></div>
+      <div class="search-box"><input id="treeSearch" type="text" placeholder="Buscar fichero o clase..."></div>
+      <div class="tree" id="treeList"></div>
+    </aside>
+
+    <section class="pane-c">
+      <div class="ed-head">
+        <span class="ed-path" id="edPath"></span>
+        <div class="ed-actions">
+          <span class="pill warn hidden" id="dirtyPill">Sin guardar</span>
+          <button id="saveBtn">Guardar</button>
+        </div>
+      </div>
+      <div class="disk-bar" id="diskBar">
+        <span>Aviso: el fichero cambió en disco (modificado externamente hace 4 s).</span>
+        <div class="ed-actions">
+          <button id="reloadBtn">Recargar</button>
+          <button id="ignoreBtn">Ignorar</button>
+        </div>
+      </div>
+      <div class="ed-split">
+        <div class="code-wrap" id="codeWrap"></div>
+        <aside class="outline" id="paneOutline">
+          <div class="ph"><span>Esquema</span><span id="outlineClass"></span></div>
+          <div class="olist" id="outlineList"></div>
+        </aside>
+      </div>
+    </section>
+
+    <aside class="pane-r" id="paneAgent">
+      <div class="ph"><span>Agente del repo</span><span class="mono" id="agentModel"></span></div>
+      <div class="inst-box">
+        <div class="inst-tabs" id="instTabs">
+          <button class="itab active" data-inst="global">1. global.md</button>
+          <button class="itab" data-inst="repo">2. instrucciones.md</button>
+          <button class="itab" data-inst="handoff">3. handoff.md</button>
+        </div>
+        <pre class="inst-pre" id="instBody"></pre>
+      </div>
+      <div class="chat" id="chatList"></div>
+      <div class="diff-card" id="diffCard">
+        <div class="diff-head">
+          <span>Cambio propuesto en handoff.md</span>
+          <span class="pill ac" id="diffBadge">Pendiente</span>
+        </div>
+        <pre class="diff-pre" id="diffPre"></pre>
+        <div class="ed-actions" id="diffActions">
+          <button class="btn-p" id="applyDiff">Aplicar</button>
+          <button id="discardDiff">Descartar</button>
+        </div>
+      </div>
+      <div class="chat-in">
+        <input id="chatInput" type="text" placeholder="Pregunta al agente del repo...">
+        <button class="btn-p" id="sendBtn">Enviar</button>
+      </div>
+    </aside>
+  </div>
+
+  <section class="bottom" id="paneTasks">
+    <div class="ph">
+      <span>Tareas y guardián de JVM</span>
+      <span id="taskFeedback" class="mono">Listo</span>
+    </div>
+    <div class="bottom-body">
+      <div>
+        <div class="task-btns" id="taskBtns">
+          <button class="btn-p" data-task="build">build</button>
+          <button data-task="test">test</button>
+          <button data-task="run">run :8080</button>
+          <button data-task="stop">stop</button>
+        </div>
+        <div style="margin-top:8px;font-size:11px;color:var(--fg2)" id="taskCmdHint"></div>
+      </div>
+      <div class="guardian-grid" id="guardianGrid"></div>
+    </div>
+  </section>
+
+  <footer class="status">
+    <div class="st-grp">
+      <span>RAM libre: <strong>2,4 GB</strong> / 8,0 GB</span>
+      <span id="jvmStatus">JVM activas: 3 (1 build, 1 servicio, 1 ajena PID 2104)</span>
+    </div>
+    <div class="st-grp mono">
+      <span id="cursorStatus">orders-api | JDK 21 | UTF-8 LF | Ln 15</span>
+    </div>
+  </footer>
+</div>
+
+<script>
+const GLOBAL_MD = "Responder en español. Nunca tocar pom.xml sin pedirlo. Tests con JUnit 5 sin Mockito.";
+const REPOS = {
+  "orders-api": {
+    jdk: "JDK 21", branch: "feat/discount-cap", model: "claude-sonnet-4",
+    repoInst: "Repo Spring Boot 3.3. Regla de negocio: descuento máximo 30% en pedidos B2B.",
+    handoff: "## Estado actual\nImplementado tope 30% en OrderService.applyDiscount.\n## Siguiente paso\nAñadir test para pedidos cancelados.",
+    diffAdd: "+ [23-11] Tope 30% validado en OrderService.java:22",
+    diffDel: "- [23-11] Pendiente revisar tope de descuento",
+    files: {
+      "src/main/java/com/acme/orders/OrderService.java": {
+        diskChanged: true,
+        outline: [{name:"OrderService",line:10},{name:"createOrder(OrderCmd)",line:16},{name:"applyDiscount(Long, int)",line:22},{name:"cancelOrder(Long)",line:29},{name:"findPending()",line:36}],
+        lines: [
+          "package com.acme.orders;","","import org.springframework.stereotype.Service;",
+          "import org.springframework.transaction.annotation.Transactional;","import java.math.BigDecimal;","import java.util.List;","",
+          "@Service","@Transactional","public class OrderService {",
+          "  private static final int MAX_DISCOUNT_PCT = 30;","  private final OrderRepository repo;","",
+          "  public OrderService(OrderRepository repo) { this.repo = repo; }","",
+          "  public Order createOrder(OrderCmd cmd) {",
+          "    if (cmd.items().isEmpty()) throw new IllegalArgumentException(\"empty\");",
+          "    Order order = Order.pending(cmd.customerId(), cmd.total());","    return repo.save(order);","  }","",
+          "  public Order applyDiscount(Long id, int percent) {",
+          "    if (percent < 0 || percent > MAX_DISCOUNT_PCT) throw new IllegalArgumentException(\"max 30%\");",
+          "    Order order = repo.findById(id).orElseThrow();","    order.setDiscountPercent(percent);","    return repo.save(order);","  }","",
+          "  public void cancelOrder(Long id) {",
+          "    Order order = repo.findById(id).orElseThrow();",
+          "    if (order.isShipped()) throw new IllegalStateException(\"shipped\");","    order.markCancelled();","  }","",
+          "  @Transactional(readOnly = true)","  public List<Order> findPending() {","    return repo.findByStatus(\"PENDING\");","  }","}"
+        ]
+      },
+      "src/main/java/com/acme/orders/OrderController.java": {
+        diskChanged: false, outline: [{name:"OrderController",line:6},{name:"create(OrderCmd)",line:9},{name:"discount(Long, int)",line:11}],
+        lines: ["package com.acme.orders;","","import org.springframework.web.bind.annotation.*;","","@RestController","@RequestMapping(\"/api/orders\")","public class OrderController {","  private final OrderService service;","  public OrderController(OrderService s) { this.service = s; }","  @PostMapping public Order create(@RequestBody OrderCmd c) { return service.createOrder(c); }","  @PostMapping(\"/{id}/discount\") public Order discount(@PathVariable Long id, @RequestParam int pct) { return service.applyDiscount(id, pct); }","}"]
+      },
+      "src/main/resources/application.yml": {
+        diskChanged: false, outline: [{name:"server.port: 8080",line:2}],
+        lines: ["server:","  port: 8080","spring:","  application:","    name: orders-api"]
+      },
+      "pom.xml": {
+        diskChanged: false, outline: [{name:"orders-api:1.4.0",line:3}],
+        lines: ["<project>","  <modelVersion>4.0.0</modelVersion>","  <artifactId>orders-api</artifactId>","  <properties><java.version>21</java.version></properties>","</project>"]
+      }
+    },
+    chat: [
+      {role:"Usuario", text:"Revisa si applyDiscount respeta el límite B2B antes de lanzar los tests."},
+      {role:"Agente", html:'Validado en <button class="ref" data-file="src/main/java/com/acme/orders/OrderService.java" data-line="22">OrderService.java:22</button>: lanza <code>IllegalArgumentException</code> si supera <code>MAX_DISCOUNT_PCT</code> (30). Falta cubrir <code>cancelOrder</code> en <button class="ref" data-file="src/main/java/com/acme/orders/OrderService.java" data-line="29">OrderService.java:29</button>.'}
+    ]
+  },
+  "billing-core": {
+    jdk: "JDK 11", branch: "main", model: "claude-haiku-4",
+    repoInst: "Librería de facturación. Mantener compatibilidad Java 11 (sin records).",
+    handoff: "## Estado actual\nBuild verde. Servicio de pruebas levantado en :8080.\n## Siguiente paso\nMigrar redondeo de IVA.",
+    diffAdd: "+ [23-11] Verificado InvoiceService.calculateTax con RoundingMode.HALF_UP",
+    diffDel: "- [23-11] Revisar redondeo de IVA",
+    files: {
+      "src/main/java/com/acme/billing/InvoiceService.java": {
+        diskChanged: false, outline: [{name:"InvoiceService",line:4},{name:"calculateTax(BigDecimal)",line:6},{name:"issue(Long)",line:9}],
+        lines: ["package com.acme.billing;","import java.math.BigDecimal;","import java.math.RoundingMode;","","public class InvoiceService {","  public BigDecimal calculateTax(BigDecimal base) {","    return base.multiply(new BigDecimal(\"0.21\")).setScale(2, RoundingMode.HALF_UP);","  }","  public String issue(Long orderId) { return \"INV-\" + orderId; }","}"]
+      },
+      "pom.xml": {
+        diskChanged: false, outline: [{name:"billing-core:2.1.0",line:2}],
+        lines: ["<project>","  <artifactId>billing-core</artifactId>","  <properties><maven.compiler.source>11</maven.compiler.source></properties>","</project>"]
+      }
+    },
+    chat: [{role:"Usuario", text:"¿Dónde se aplica el redondeo de IVA?"},{role:"Agente", html:'En <button class="ref" data-file="src/main/java/com/acme/billing/InvoiceService.java" data-line="6">InvoiceService.java:6</button> usando <code>RoundingMode.HALF_UP</code>.'}]
+  },
+  "legacy-batch": {
+    jdk: "JDK 8", branch: "fix/reconcile", model: "claude-haiku-4",
+    repoInst: "Proceso nocturno Java 8. No usar var ni API de Java 11.",
+    handoff: "## Estado actual\nCorregido lector CSV en NightlyReconciler.\n## Siguiente paso\nEjecutar lote de prueba.",
+    diffAdd: "+ [23-11] NightlyReconciler.run() cierra el BufferedReader con try-with-resources",
+    diffDel: "- [23-11] Posible fuga de descriptor en lector CSV",
+    files: {
+      "src/main/java/com/acme/batch/NightlyReconciler.java": {
+        diskChanged: false, outline: [{name:"NightlyReconciler",line:3},{name:"run()",line:4}],
+        lines: ["package com.acme.batch;","import java.io.*;","public class NightlyReconciler {","  public int run() { return 42; }","}"]
+      }
+    },
+    chat: [{role:"Usuario", text:"¿Cómo queda NightlyReconciler?"},{role:"Agente", html:'Método principal en <button class="ref" data-file="src/main/java/com/acme/batch/NightlyReconciler.java" data-line="4">NightlyReconciler.java:4</button>.'}]
+  }
+};
+
+let state = {
+  repo: "orders-api",
+  file: "src/main/java/com/acme/orders/OrderService.java",
+  instTab: "global",
+  hlLine: 16,
+  port: 8080,
+  diffStatus: { "orders-api": "pending", "billing-core": "pending", "legacy-batch": "pending" },
+  dirty: false
+};
+
+const qs = new URLSearchParams(location.search);
+if (qs.get("theme") === "dark") document.documentElement.dataset.theme = "dark";
+const $ = id => document.getElementById(id);
+
+function renderThemeBtn(){
+  $("themeBtn").textContent = document.documentElement.dataset.theme === "dark" ? "Tema: Oscuro" : "Tema: Claro";
+}
+
+function renderTabs(){
+  $("repoTabs").innerHTML = Object.entries(REPOS).map(([id, r]) =>
+    `<button class="tab ${id===state.repo?'active':''}" data-repo="${id}"><span>${id}</span><span class="jdk">${r.jdk}</span></button>`
+  ).join("");
+}
+
+function renderTree(){
+  const q = $("treeSearch").value.trim().toLowerCase();
+  const r = REPOS[state.repo];
+  $("branchLbl").textContent = r.branch;
+  const files = Object.keys(r.files).filter(f => f.toLowerCase().includes(q));
+  $("treeList").innerHTML = files.map(f => {
+    const parts = f.split("/");
+    const name = parts.pop();
+    const dir = parts.join("/");
+    return `<button class="titem ${f===state.file?'active':''}" data-file="${f}" title="${f}"><span>${name}</span><span style="margin-left:auto;color:var(--fg3);font-size:10px">${dir.split("/").slice(-1)[0]||""}</span></button>`;
+  }).join("") || `<div class="tdir">Sin coincidencias</div>`;
+}
+
+function renderEditor(){
+  const f = REPOS[state.repo].files[state.file];
+  $("edPath").textContent = `${state.repo} / ${state.file}`;
+  $("dirtyPill").classList.toggle("hidden", !state.dirty);
+  $("diskBar").classList.toggle("hidden", !f.diskChanged);
+  $("codeWrap").innerHTML = f.lines.map((txt, i) => {
+    const n = i + 1;
+    const esc = txt.replace(/&/g,"&amp;").replace(/</g,"&lt;");
+    return `<div class="cline ${n===state.hlLine?'hl':''}" data-line="${n}"><span class="ln">${n}</span><span class="lc" contenteditable="true" spellcheck="false">${esc || " "}</span></div>`;
+  }).join("");
+  $("outlineClass").textContent = state.file.split("/").pop().replace(".java","");
+  $("outlineList").innerHTML = f.outline.map(m =>
+    `<button class="oitem ${m.line===state.hlLine?'active':''}" data-line="${m.line}"><span>${m.name}</span><span class="mono" style="color:var(--fg3)">:${m.line}</span></button>`
+  ).join("");
+  $("cursorStatus").textContent = `${state.repo} | ${REPOS[state.repo].jdk} | UTF-8 LF | Ln ${state.hlLine}`;
+}
+
+function renderAgent(){
+  const r = REPOS[state.repo];
+  $("agentModel").textContent = r.model;
+  const instMap = { global: GLOBAL_MD, repo: r.repoInst, handoff: r.handoff };
+  $("instBody").textContent = instMap[state.instTab];
+  document.querySelectorAll(".itab").forEach(b => b.classList.toggle("active", b.dataset.inst === state.instTab));
+  $("chatList").innerHTML = r.chat.map(m =>
+    `<div class="msg ${m.role==='Usuario'?'user':''}"><div class="msg-role">${m.role}</div><div>${m.html || m.text}</div></div>`
+  ).join("");
+  const st = state.diffStatus[state.repo];
+  $("diffPre").innerHTML = `<span class="d-del">${r.diffDel}</span><span class="d-add">${r.diffAdd}</span>`;
+  const badge = $("diffBadge");
+  badge.className = "pill " + (st==="applied" ? "ok" : st==="discarded" ? "warn" : "ac");
+  badge.textContent = st==="applied" ? "Aplicado" : st==="discarded" ? "Descartado" : "Pendiente";
+  $("diffActions").classList.toggle("hidden", st !== "pending");
+}
+
+function renderGuardian(){
+  const r = REPOS[state.repo];
+  $("taskCmdHint").textContent = `mvn -q -o package (${r.jdk} · ${state.repo})`;
+  const portBusy = state.port === 8080;
+  $("guardianGrid").innerHTML = `
+    <div class="g-row"><span class="g-txt"><strong>Build activo:</strong> billing-core: build · PID 4812</span><span class="pill ac">En curso</span></div>
+    <div class="g-row"><span class="g-txt"><strong>Cola:</strong> ${state.repo}: build · en cola #1</span><span class="pill warn">Esperando</span></div>
+    <div class="g-row"><span class="g-txt"><strong>Servicio:</strong> billing-core: run · :8080 · PID 3920</span><span class="pill ok">Activo</span></div>
+    <div class="g-row"><span class="g-txt">${portBusy ? 'Puerto :8080 ocupado por billing-core · propuesto :8081' : 'Puerto asignado :' + state.port + ' libre'}</span>${portBusy ? '<button id="usePortBtn" class="btn-p" style="padding:2px 6px;font-size:11px">Usar :8081</button>' : '<span class="pill ok">Libre</span>'}</div>
+  `;
+}
+
+function renderAll(){ renderThemeBtn(); renderTabs(); renderTree(); renderEditor(); renderAgent(); renderGuardian(); }
+
+$("repoTabs").onclick = e => {
+  const b = e.target.closest("[data-repo]"); if (!b) return;
+  state.repo = b.dataset.repo;
+  state.file = Object.keys(REPOS[state.repo].files)[0];
+  state.hlLine = REPOS[state.repo].files[state.file].outline[0]?.line || 1;
+  state.dirty = false;
+  renderAll();
+};
+$("treeSearch").oninput = renderTree;
+$("treeList").onclick = e => {
+  const b = e.target.closest("[data-file]"); if (!b) return;
+  state.file = b.dataset.file;
+  state.hlLine = REPOS[state.repo].files[state.file].outline[0]?.line || 1;
+  state.dirty = false;
+  renderTree(); renderEditor();
+};
+$("outlineList").onclick = e => {
+  const b = e.target.closest("[data-line]"); if (!b) return;
+  state.hlLine = Number(b.dataset.line);
+  renderEditor();
+  const el = $("codeWrap").querySelector(`.cline[data-line="${state.hlLine}"]`);
+  if (el) el.scrollIntoView({block:"center"});
+};
+$("codeWrap").oninput = () => { state.dirty = true; $("dirtyPill").classList.remove("hidden"); };
+$("saveBtn").onclick = () => { state.dirty = false; $("dirtyPill").classList.add("hidden"); };
+$("reloadBtn").onclick = () => { REPOS[state.repo].files[state.file].diskChanged = false; state.dirty = false; renderEditor(); };
+$("ignoreBtn").onclick = () => { REPOS[state.repo].files[state.file].diskChanged = false; renderEditor(); };
+$("instTabs").onclick = e => {
+  const b = e.target.closest("[data-inst]"); if (!b) return;
+  state.instTab = b.dataset.inst; renderAgent();
+};
+$("chatList").onclick = e => {
+  const ref = e.target.closest(".ref"); if (!ref) return;
+  state.file = ref.dataset.file; state.hlLine = Number(ref.dataset.line);
+  renderTree(); renderEditor();
+};
+$("applyDiff").onclick = () => {
+  REPOS[state.repo].handoff += "\n" + REPOS[state.repo].diffAdd.replace("+ ","");
+  state.diffStatus[state.repo] = "applied"; state.instTab = "handoff"; renderAgent();
+};
+$("discardDiff").onclick = () => { state.diffStatus[state.repo] = "discarded"; renderAgent(); };
+$("sendBtn").onclick = () => {
+  const v = $("chatInput").value.trim(); if (!v) return;
+  REPOS[state.repo].chat.push({role:"Usuario", text:v});
+  REPOS[state.repo].chat.push({role:"Agente", text:"Analizando contexto de " + state.repo + " (" + state.file.split("/").pop() + ")..."});
+  $("chatInput").value = ""; renderAgent();
+};
+$("taskBtns").onclick = e => {
+  const b = e.target.closest("[data-task]"); if (!b) return;
+  $("taskFeedback").textContent = `${state.repo}: ${b.dataset.task} lanzado`;
+};
+$("guardianGrid").onclick = e => {
+  if (e.target.id === "usePortBtn") { state.port = 8081; $("taskFeedback").textContent = `${state.repo}: run reasignado a :8081`; renderGuardian(); }
+};
+document.querySelectorAll("[data-pane]").forEach(btn => {
+  btn.onclick = () => {
+    const map = {tree:"paneTree", outline:"paneOutline", agent:"paneAgent", tasks:"paneTasks"};
+    const el = $(map[btn.dataset.pane]);
+    const hid = el.classList.toggle("hidden");
+    btn.classList.toggle("on", !hid);
+  };
+});
+$("themeBtn").onclick = () => {
+  document.documentElement.dataset.theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  renderThemeBtn();
+};
+renderAll();
+</script>
+</body>
+</html>

@@ -1,0 +1,3277 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cockpit — Maqueta UX/UI &amp; Tutorial Interactivo</title>
+<style>
+:root {
+  /* Light Mode (Default: Clean Neutral Hierarchy 60-30-10) */
+  --bg: #ffffff;
+  --panel: #f8fafc;
+  --elevated: #f1f5f9;
+  --hover: #e2e8f0;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --text: #0f172a;
+  --text-2: #475569;
+  --text-3: #64748b;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-bg: #eff6ff;
+  --accent-border: #bfdbfe;
+  --ok: #15803d;
+  --ok-bg: #f0fdf4;
+  --ok-border: #bbf7d0;
+  --warn: #b45309;
+  --warn-bg: #fffbeb;
+  --warn-border: #fde68a;
+  --err: #be123c;
+  --err-bg: #fff1f2;
+  --err-border: #fecdd3;
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.14);
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Mono', 'Consolas', ui-monospace, monospace;
+}
+
+html[data-theme="dark"] {
+  --bg: #0d1117;
+  --panel: #161b22;
+  --elevated: #1f242c;
+  --hover: #29303b;
+  --border: #30363d;
+  --border-strong: #444c56;
+  --text: #e6edf3;
+  --text-2: #8b949e;
+  --text-3: #6e7681;
+  --accent: #3b82f6;
+  --accent-hover: #60a5fa;
+  --accent-bg: rgba(59, 130, 246, 0.14);
+  --accent-border: rgba(59, 130, 246, 0.4);
+  --ok: #3fb950;
+  --ok-bg: rgba(63, 185, 80, 0.12);
+  --ok-border: rgba(63, 185, 80, 0.35);
+  --warn: #d29922;
+  --warn-bg: rgba(210, 153, 34, 0.14);
+  --warn-border: rgba(210, 153, 34, 0.35);
+  --err: #f85149;
+  --err-bg: rgba(248, 81, 73, 0.14);
+  --err-border: rgba(248, 81, 73, 0.35);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.55);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  overflow: hidden;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.5;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+code, pre, .mono { font-family: var(--font-mono); }
+button, input, select, textarea { font-family: inherit; color: inherit; }
+
+/* App Shell */
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+}
+
+/* Top Bar (48px) */
+.topbar {
+  height: 48px;
+  flex-shrink: 0;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  gap: 12px;
+}
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  overflow-x: auto;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 14px;
+  letter-spacing: -0.01em;
+  flex-shrink: 0;
+  padding-right: 8px;
+  border-right: 1px solid var(--border);
+}
+.brand-mark {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+}
+.repo-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.repo-tab {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  transition: background 0.12s, color 0.12s;
+}
+.repo-tab:hover { background: var(--elevated); color: var(--text); }
+.repo-tab.active {
+  background: var(--bg);
+  color: var(--text);
+  border-color: var(--border);
+  box-shadow: var(--shadow-sm);
+}
+.jdk-pill {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--elevated);
+  color: var(--text-2);
+  border: 1px solid var(--border);
+}
+.repo-tab.active .jdk-pill {
+  background: var(--accent-bg);
+  color: var(--accent);
+  border-color: var(--accent-border);
+}
+.btn-add-repo {
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px dashed var(--border-strong);
+  background: transparent;
+  color: var(--text-2);
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn-add-repo:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-bg); }
+
+/* Center Command Search */
+.cmd-trigger {
+  height: 30px;
+  min-width: 240px;
+  max-width: 360px;
+  flex: 1;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-3);
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+}
+.cmd-trigger:hover { border-color: var(--border-strong); color: var(--text-2); }
+@media (max-width: 900px) { .cmd-trigger { min-width: 120px; } }
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Segmented Theme Control */
+.segmented {
+  display: inline-flex;
+  background: var(--elevated);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 2px;
+}
+.seg-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 3px 9px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.seg-btn.active {
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Common Buttons & Badges */
+.btn {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  transition: background 0.12s, border-color 0.12s;
+}
+.btn:hover:not(:disabled) { background: var(--elevated); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn-sm { height: 26px; padding: 0 8px; font-size: 11.5px; }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+.btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+.btn-soft { background: var(--accent-bg); border-color: var(--accent-border); color: var(--accent); }
+.btn-ok { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok); }
+.btn-err { background: var(--err-bg); border-color: var(--err-border); color: var(--err); }
+
+.kbd {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--elevated);
+  color: var(--text-2);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  border: 1px solid var(--border);
+  background: var(--elevated);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.pill-accent { background: var(--accent-bg); border-color: var(--accent-border); color: var(--accent); }
+.pill-ok { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok); }
+.pill-warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn); }
+.pill-err { background: var(--err-bg); border-color: var(--err-border); color: var(--err); }
+
+/* Middle Workspace */
+.main-area {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+
+/* Left Rail (52px) */
+.rail {
+  width: 52px;
+  flex-shrink: 0;
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 0;
+  gap: 6px;
+}
+.rail-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  position: relative;
+  transition: background 0.12s, color 0.12s;
+}
+.rail-btn:hover { background: var(--elevated); color: var(--text); }
+.rail-btn.active {
+  background: var(--accent-bg);
+  color: var(--accent);
+  border-color: var(--accent-border);
+}
+.rail-sep { width: 24px; height: 1px; background: var(--border); margin: 4px 0; }
+
+/* View Container */
+.view-host {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+.view-pane {
+  display: none;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.view-pane.active { display: flex; }
+
+/* Pane 1: Code Workspace */
+.sidebar-tree {
+  width: 230px;
+  flex-shrink: 0;
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.pane-header {
+  height: 38px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-2);
+  flex-shrink: 0;
+}
+.scroll-y { flex: 1; min-height: 0; overflow-y: auto; }
+.tree-list { padding: 8px; display: flex; flex-direction: column; gap: 2px; }
+.tree-item {
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-2);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.tree-item:hover { background: var(--elevated); color: var(--text); }
+.tree-item.active { background: var(--accent-bg); color: var(--accent); font-weight: 600; }
+
+.editor-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+.editor-toolbar {
+  height: 38px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.breadcrumbs {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.code-view {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 0;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+.code-line {
+  display: flex;
+  padding: 0 16px;
+  white-space: pre;
+}
+.code-line.hl {
+  background: var(--warn-bg);
+  border-left: 3px solid var(--warn);
+  padding-left: 13px;
+}
+.ln {
+  width: 38px;
+  flex-shrink: 0;
+  color: var(--text-3);
+  text-align: right;
+  padding-right: 16px;
+  user-select: none;
+}
+.sym-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.sym-link:hover { color: var(--accent-hover); }
+.inline-test-btn {
+  margin-left: 10px;
+  padding: 1px 7px;
+  border-radius: 4px;
+  border: 1px solid var(--ok-border);
+  background: var(--ok-bg);
+  color: var(--ok);
+  font-size: 11px;
+  font-family: var(--font-mono);
+  cursor: pointer;
+}
+.code-textarea {
+  flex: 1;
+  width: 100%;
+  border: none;
+  padding: 14px 16px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.65;
+  resize: none;
+  outline: none;
+}
+.banner-warn {
+  padding: 8px 14px;
+  background: var(--err-bg);
+  border-bottom: 1px solid var(--err-border);
+  color: var(--err);
+  font-size: 12px;
+}
+
+.inspector-col {
+  width: 340px;
+  flex-shrink: 0;
+  border-left: 1px solid var(--border);
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+@media (max-width: 1080px) { .inspector-col { width: 280px; } .sidebar-tree { width: 185px; } }
+.atlas-canvas {
+  width: 100%;
+  height: 220px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  display: block;
+}
+.card-box {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+}
+
+/* Pane 2: Git & Diff */
+.split-view {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 16px;
+  gap: 14px;
+  overflow: auto;
+  background: var(--bg);
+}
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 960px) { .grid-2 { grid-template-columns: 1fr; } }
+
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+th, td {
+  text-align: left;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+th {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-3);
+  background: var(--panel);
+}
+.diff-box {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  overflow: auto;
+}
+.diff-line { padding: 2px 12px; white-space: pre; }
+.diff-del { background: var(--err-bg); color: var(--err); }
+.diff-add { background: var(--ok-bg); color: var(--ok); }
+.diff-side-grid { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--border); }
+.diff-side-col { border-right: 1px solid var(--border); overflow-x: auto; }
+.diff-side-col:last-child { border-right: none; }
+
+/* Pane 3: Logs & Jobs */
+.logs-split {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+@media (max-width: 1020px) { .logs-split { grid-template-columns: 1fr; overflow: auto; } }
+.log-viewport {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px 14px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  background: var(--bg);
+}
+.log-row { padding: 3px 8px; border-radius: 4px; white-space: pre; }
+.log-row.wrap { white-space: pre-wrap; word-break: break-word; }
+.log-row.err { background: var(--err-bg); color: var(--err); }
+.log-row.warn { background: var(--warn-bg); color: var(--warn); }
+.job-card {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--bg);
+  margin-bottom: 8px;
+}
+.job-out {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  white-space: pre-wrap;
+}
+
+/* Pane 5: Recipes */
+.recipes-split {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+@media (max-width: 1020px) { .recipes-split { grid-template-columns: 1fr; overflow: auto; } }
+.recipe-row {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.recipe-row:hover { background: var(--elevated); }
+.recipe-row.active { background: var(--accent-bg); }
+
+/* Forms & Inputs */
+.input {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 12.5px;
+  outline: none;
+}
+.input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-bg); }
+.field-label { display: block; font-size: 11.5px; font-weight: 600; color: var(--text-2); margin-bottom: 4px; }
+
+/* Bottom Status Bar (26px) */
+.statusbar {
+  height: 26px;
+  flex-shrink: 0;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+.status-group { display: flex; align-items: center; gap: 12px; }
+.status-btn {
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+}
+
+/* Command Palette Modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  z-index: 300;
+  display: none;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 12vh;
+}
+.modal-backdrop.open { display: flex; }
+.palette {
+  width: min(580px, 92vw);
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+.palette-input {
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  padding: 13px 16px;
+  font-size: 13.5px;
+  outline: none;
+}
+.palette-list { max-height: 320px; overflow-y: auto; }
+.palette-item {
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  border-bottom: 1px solid var(--border);
+  font-size: 12.5px;
+}
+.palette-item:hover { background: var(--accent-bg); }
+
+/* Floating Guided Tutorial Card */
+.tour-card {
+  position: fixed;
+  right: 18px;
+  bottom: 40px;
+  width: min(390px, calc(100vw - 36px));
+  background: var(--bg);
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  box-shadow: var(--shadow-lg);
+  padding: 14px 16px;
+  z-index: 250;
+  display: none;
+}
+.tour-card.open { display: block; }
+.tour-focus {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: -2px;
+  box-shadow: 0 0 0 3px var(--accent-bg);
+}
+
+.flex-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.muted { color: var(--text-2); }
+.small { font-size: 12px; }
+
+/* Pane 7: Proyecto y Plan */
+.plan-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--bg);
+}
+.plan-header {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+.grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 1020px) { .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 620px) { .grid-4 { grid-template-columns: 1fr; } }
+.kpi-num { font-family: var(--font-mono); font-size: 20px; font-weight: 700; color: var(--accent); line-height: 1.2; }
+.plan-svg-box {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  overflow-x: auto;
+}
+.plan-arch-node { cursor: pointer; }
+.plan-arch-node:hover rect, .plan-arch-node.selected rect {
+  stroke: var(--accent);
+  stroke-width: 2.2;
+}
+.faq-item {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  padding: 10px 12px;
+}
+.faq-item summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 12.5px;
+  color: var(--text);
+}
+.faq-item p { margin: 8px 0 0; font-size: 12px; color: var(--text-2); }
+.progress-bar-wrap {
+  height: 8px;
+  background: var(--elevated);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+  flex: 1;
+  min-width: 160px;
+}
+.progress-bar-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--accent);
+  transition: width 0.2s ease;
+}
+.step-card {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.step-card.done {
+  background: var(--ok-bg);
+  border-color: var(--ok-border);
+}
+.tool-chip {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-bg);
+  color: var(--accent);
+  cursor: pointer;
+}
+.tool-chip:hover { background: var(--accent); color: #ffffff; }
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+  <!-- Top Bar -->
+  <header class="topbar" id="tour-topbar">
+    <div class="topbar-left">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>
+          </svg>
+        </div>
+        <span>Cockpit</span>
+      </div>
+      <div class="repo-tabs" id="repoTabs"></div>
+      <button class="btn-add-repo" id="quickAddRepoBtn" type="button">+ Repo</button>
+    </div>
+
+    <button class="cmd-trigger" id="openPaletteBtn" type="button">
+      <span>Buscar archivo, símbolo o receta…</span>
+      <span class="kbd">Ctrl+K</span>
+    </button>
+
+    <div class="topbar-right">
+      <button class="btn btn-sm" id="openPlanBtn" type="button">Proyecto y Plan</button>
+      <button class="btn btn-sm btn-soft" id="openTourBtn" type="button">Tutorial guiado</button>
+      <div class="segmented" role="group" aria-label="Selector de tema">
+        <button class="seg-btn active" id="themeLightBtn" type="button">Claro</button>
+        <button class="seg-btn" id="themeDarkBtn" type="button">Oscuro</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="main-area">
+    <!-- Left Icon Rail -->
+    <nav class="rail" id="tour-rail" aria-label="Vistas del Cockpit">
+      <button class="rail-btn active" data-view="code" type="button" title="Código y Atlas (1)">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+      </button>
+      <button class="rail-btn" data-view="git" type="button" title="Git y Diff multi-repo (2)">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><line x1="6" y1="9" x2="6" y2="21"/></svg>
+      </button>
+      <button class="rail-btn" data-view="logs" type="button" title="Logs 500 MB y Semáforo JVM (3)">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+      </button>
+      <button class="rail-btn" data-view="ai" type="button" title="IA Dual: Consulta vs Agente (4)">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8L20 10l-5.1 3.7L16.8 20 12 16.3 7.2 20l1.9-6.3L4 10l6.1-1.2z"/></svg>
+      </button>
+      <div class="rail-sep"></div>
+      <button class="rail-btn" data-view="recipes" type="button" title="Catálogo 47 Recetas y Utilidades (5)">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      </button>
+      <button class="rail-btn" data-view="settings" type="button" title="Configuración y Repositorios (6)">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+      <button class="rail-btn" data-view="plan" type="button" title="Explicación del proyecto y Plan por pasos (7)">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+      </button>
+    </nav>
+
+    <!-- Active View Host -->
+    <div class="view-host">
+
+      <!-- VIEW 1: CODE + ATLAS -->
+      <section class="view-pane active" id="view-code">
+        <aside class="sidebar-tree" id="tour-tree">
+          <div class="pane-header">
+            <span id="treeTitle">EXPLORADOR</span>
+            <span class="pill" id="treeBranchPill">main</span>
+          </div>
+          <div class="scroll-y">
+            <div class="tree-list" id="fileTreeList"></div>
+          </div>
+        </aside>
+
+        <div class="editor-col" id="tour-editor">
+          <div class="editor-toolbar">
+            <span class="breadcrumbs" id="breadcrumbs"></span>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span class="pill pill-warn" id="dirtyBadge" style="display:none;">Sin guardar</span>
+              <button class="btn btn-sm" id="toggleEditBtn" type="button">Editar</button>
+              <button class="btn btn-sm btn-primary" id="saveFileBtn" type="button" style="display:none;">Guardar (Ctrl+S)</button>
+              <button class="btn btn-sm" id="simCollisionBtn" type="button" style="display:none;">Simular mtime</button>
+            </div>
+          </div>
+          <div class="banner-warn" id="collisionAlert" style="display:none;">
+            <strong>Conflicto de fecha de modificación (mtime):</strong> una tarea externa modificó el fichero en disco. Revisa antes de sobrescribir.
+          </div>
+          <div class="code-view" id="codeViewer"></div>
+          <textarea class="code-textarea" id="codeTextarea" style="display:none;" spellcheck="false"></textarea>
+        </div>
+
+        <aside class="inspector-col" id="tour-atlas">
+          <div class="pane-header">
+            <div class="segmented">
+              <button class="seg-btn active" id="inspAtlasBtn" type="button">Atlas (Grafo)</button>
+              <button class="seg-btn" id="inspOutlineBtn" type="button">Esquema</button>
+            </div>
+            <span class="pill pill-ok">JEP 484</span>
+          </div>
+          <div class="scroll-y" style="padding:12px; display:flex; flex-direction:column; gap:12px;">
+            <div id="atlasPanel">
+              <p class="small muted" style="margin:0 0 8px;">Vecindario de llamadas (1-2 saltos). Haz clic en cualquier nodo para pivotar.</p>
+              <svg class="atlas-canvas" id="atlasSvg" viewBox="0 0 340 210"></svg>
+              <div class="card-box" style="margin-top:12px;">
+                <div class="flex-between" style="margin-bottom:6px;">
+                  <strong style="font-size:12px;">Ficha del nodo</strong>
+                  <button class="btn btn-sm btn-soft" id="addToAiCtxBtn" type="button">+ Contexto IA</button>
+                </div>
+                <div class="small muted" id="atlasNodeCard"></div>
+                <div class="small mono" id="aiCtxSelection" style="margin-top:8px; color:var(--accent);"></div>
+              </div>
+            </div>
+            <div id="outlinePanel" style="display:none;">
+              <p class="small muted" style="margin:0 0 8px;">Símbolos detectados en el archivo activo por <code>JavaIndex</code>:</p>
+              <div id="outlineList" style="display:flex; flex-direction:column; gap:4px;"></div>
+            </div>
+          </div>
+        </aside>
+      </section>
+
+      <!-- VIEW 2: GIT & DIFF -->
+      <section class="view-pane" id="view-git">
+        <div class="split-view" id="tour-git">
+          <div class="card-box">
+            <div class="flex-between" style="margin-bottom:10px;">
+              <div>
+                <strong style="font-size:14px;">Estado Multi-Repositorio (<code>repos-status</code>)</strong>
+                <div class="small muted">Todos tus proyectos indexados en una sola vista sin abrir varias ventanas.</div>
+              </div>
+              <button class="btn btn-sm" id="gitFetchAllBtn" type="button">git fetch secuencial</button>
+            </div>
+            <table>
+              <thead>
+                <tr><th>Repositorio</th><th>JDK</th><th>Rama</th><th>Modificados</th><th>Sin subir</th><th>Acción</th></tr>
+              </thead>
+              <tbody id="multiRepoTbody"></tbody>
+            </table>
+          </div>
+
+          <div class="card-box" style="flex:1; display:flex; flex-direction:column; min-height:260px;">
+            <div class="flex-between" style="margin-bottom:10px;">
+              <div>
+                <strong style="font-size:14px;" id="gitDiffTitle">Diff de copia de trabajo</strong>
+                <span class="pill" id="gitStagePill" style="margin-left:6px;">Sin preparar</span>
+              </div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                <div class="segmented">
+                  <button class="seg-btn active" id="diffUniBtn" type="button">Unificado</button>
+                  <button class="seg-btn" id="diffSideBtn" type="button">Lado a lado</button>
+                </div>
+                <button class="btn btn-sm btn-ok" id="gitStageBtn" type="button">Añadir a stage</button>
+                <button class="btn btn-sm btn-err" id="gitDiscardBtn" type="button">Descartar</button>
+                <button class="btn btn-sm btn-soft" id="gitCommitAiBtn" type="button">Proponer commit (gcommit IA)</button>
+              </div>
+            </div>
+            <div class="diff-box" id="gitDiffBox"></div>
+            <div id="gitCommitMsgBox" class="small mono" style="margin-top:8px; color:var(--accent);"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: LOGS & JOBRUNNER -->
+      <section class="view-pane" id="view-logs">
+        <div class="logs-split" id="tour-logs">
+          <div style="display:flex; flex-direction:column; border-right:1px solid var(--border); min-height:0;">
+            <div class="editor-toolbar">
+              <div style="display:flex; align-items:center; gap:8px;">
+                <strong style="font-size:12.5px;">orders-prod.log</strong>
+                <span class="pill pill-accent">512 MB · 4.2M líneas · 0.34 s (rangos)</span>
+              </div>
+              <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                <button class="btn btn-sm btn-primary" data-logf="ALL" type="button">Todos</button>
+                <button class="btn btn-sm" data-logf="ERROR" type="button">ERROR</button>
+                <button class="btn btn-sm" data-logf="WARN" type="button">WARN</button>
+                <button class="btn btn-sm" data-logf="ACME" type="button">com.acme.*</button>
+                <button class="btn btn-sm" id="wrapToggleBtn" type="button">Word-Wrap (Pretext): OFF</button>
+              </div>
+            </div>
+            <div style="padding:8px 14px; border-bottom:1px solid var(--border); background:var(--panel); display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+              <input class="input" id="logRegexInput" type="search" placeholder="Filtrar regex en servidor (ej. timeout|OrderService)..." style="flex:1; min-width:180px;">
+              <span class="small mono muted" id="pretextTelemetry">Altura fija (20px/línea · 0 reflows)</span>
+            </div>
+            <div class="log-viewport" id="logViewport"></div>
+          </div>
+
+          <div style="display:flex; flex-direction:column; background:var(--panel); min-height:0;">
+            <div class="pane-header">
+              <span>JobRunner + Semáforo JVM (máx. 1 JVM)</span>
+              <span class="pill pill-warn" id="jobsPaneBadge">Cola FIFO</span>
+            </div>
+            <div style="padding:12px; display:flex; flex-direction:column; gap:10px; min-height:0; flex:1;">
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button class="btn btn-sm btn-ok" id="runJtestBtn" type="button">▶ jtest [JDK 21]</button>
+                <button class="btn btn-sm" id="runMvnLegacyBtn" type="button">▶ mvn test-compile [JDK 8]</button>
+                <button class="btn btn-sm btn-soft" id="runCopilotBtn" type="button">▶ copilot -p [Sin JVM]</button>
+                <button class="btn btn-sm" id="runGitFetchBtn" type="button">▶ git fetch [Sin JVM]</button>
+              </div>
+              <div class="scroll-y" id="jobsList"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: IA DUAL + CHAT CON MEMORIA (-p) -->
+      <section class="view-pane" id="view-ai">
+        <div class="split-view" id="tour-ai" style="padding:12px 16px; gap:12px;">
+          <!-- Barra de configuración Copilot CLI -->
+          <div class="card-box" style="padding:10px 12px; display:flex; flex-direction:column; gap:8px;">
+            <div class="flex-between">
+              <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <label class="small" style="font-weight:600;" for="aiModelSel">Modelo:</label>
+                <select class="input" id="aiModelSel" style="height:28px;"></select>
+                <label class="small" style="font-weight:600;" for="aiEffortSel">Esfuerzo:</label>
+                <select class="input" id="aiEffortSel" style="height:28px;">
+                  <option value="low">low</option>
+                  <option value="medium" selected>medium</option>
+                  <option value="high">high</option>
+                  <option value="xhigh">xhigh</option>
+                  <option value="max">max</option>
+                </select>
+                <span class="small muted" id="aiEffortHint" style="display:none;">Este modelo no usa <code>--reasoning-effort</code></span>
+              </div>
+              <div class="segmented" role="group" aria-label="Modo de IA">
+                <button class="seg-btn active" id="aiTabChatBtn" type="button">1. Chat con memoria (-p)</button>
+                <button class="seg-btn" id="aiTabRecipesBtn" type="button">2. Recetas: Consulta y Agente</button>
+              </div>
+            </div>
+            <div class="small mono muted" id="aiCmdPreview" style="background:var(--panel); padding:5px 8px; border-radius:5px; border:1px solid var(--border); overflow-x:auto; white-space:nowrap;"></div>
+          </div>
+
+          <!-- Sub-panel 1: Chat multi-turno con archivo de memoria -->
+          <div id="aiChatPane" style="display:grid; grid-template-columns:1.25fr 1fr; gap:12px; flex:1; min-height:0;">
+            <div class="card-box" style="display:flex; flex-direction:column; gap:8px; min-height:0;">
+              <div class="flex-between">
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <strong style="font-size:13px;">Hilo (-s -p):</strong>
+                  <select class="input" id="chatThreadSel" style="height:26px; font-size:12px;"></select>
+                  <button class="btn btn-sm" id="newChatThreadBtn" type="button">+ Nuevo hilo</button>
+                </div>
+                <span class="pill pill-ok">DLP ai-redact activo</span>
+              </div>
+              <div class="scroll-y" id="chatMessages" style="flex:1; display:flex; flex-direction:column; gap:8px; padding:6px; background:var(--panel); border:1px solid var(--border); border-radius:6px;"></div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button class="btn btn-sm" data-quick-chat="¿Afecta este posible NPE también al batch nocturno OrderBatchJob?" type="button">¿Afecta al batch nocturno?</button>
+                <button class="btn btn-sm" data-quick-chat="Dame un test unitario mínimo para reproducir el NPE en OrderService" type="button">Genera test mínimo</button>
+              </div>
+              <div style="display:flex; gap:8px;">
+                <input class="input" id="chatInput" type="text" placeholder="Escribe tu mensaje a copilot -p (prueba a incluir una IP 10.42.18.9 o Bearer eyJ...)…" style="flex:1;">
+                <button class="btn btn-primary btn-sm" id="chatSendBtn" type="button">Enviar (-p)</button>
+              </div>
+            </div>
+
+            <div class="card-box" style="display:flex; flex-direction:column; gap:8px; min-height:0;">
+              <div class="flex-between">
+                <div>
+                  <strong style="font-size:13px;">Archivo de Memoria</strong>
+                  <span class="small mono muted" id="memoryFileLabel" style="margin-left:6px;"></span>
+                </div>
+                <div style="display:flex; gap:6px; align-items:center;">
+                  <span class="pill pill-accent" id="memoryTokensPill">~0 tokens</span>
+                  <button class="btn btn-sm" id="compactMemBtn" type="button">Compactar memoria</button>
+                  <button class="btn btn-sm btn-ok" id="saveMemBtn" type="button">Guardar memoria</button>
+                </div>
+              </div>
+              <p class="small muted" style="margin:0;">Este fichero Markdown se adjunta en cada turno con <code>@archivo</code>. Puedes editarlo a mano o compactarlo para ahorrar tokens.</p>
+              <textarea class="code-textarea" id="memoryTextarea" style="flex:1; border:1px solid var(--border); border-radius:6px; min-height:180px;" spellcheck="false"></textarea>
+            </div>
+          </div>
+
+          <!-- Sub-panel 2: Recetas Consulta y Agente -->
+          <div class="grid-2" id="aiRecipesPane" style="display:none; flex:1; min-height:0;">
+            <div class="card-box" style="display:flex; flex-direction:column; gap:10px;">
+              <div class="flex-between">
+                <strong style="font-size:14px;">1. Consulta (Solo lectura · <code>copilot -p</code>)</strong>
+                <span class="pill pill-accent">0 escrituras en disco</span>
+              </div>
+              <p class="small muted" style="margin:0;">Empaqueta el contexto pasando por el filtro DLP <code>ai-redact</code> y usa el modelo/esfuerzo seleccionados arriba.</p>
+              <div>
+                <button class="btn btn-primary btn-sm" id="runAiExplainBtn" type="button">Ejecutar: Explícame validateOrder</button>
+              </div>
+              <div class="small mono muted" id="aiDlpPreview">Contexto preparado: OrderService.java + ficha Atlas</div>
+              <div class="card-box scroll-y" id="aiConsultaOut" style="flex:1; background:var(--panel); font-size:12.5px;">
+                Pulsa el botón para simular el enmascaramiento DLP (JWT + IP interna) y ver la respuesta en Markdown.
+              </div>
+            </div>
+
+            <div class="card-box" style="display:flex; flex-direction:column; gap:10px;">
+              <div class="flex-between">
+                <strong style="font-size:14px;">2. Agente (Escritura controlada + Snapshot)</strong>
+                <span class="pill pill-warn" id="agentStateBadge">Snapshot + Diff</span>
+              </div>
+              <p class="small muted" style="margin:0;">Crea snapshot (<code>git stash create</code> + listado de <em>untracked</em>) antes de tocar nada. Tú apruebas o descartas el diff.</p>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button class="btn btn-primary btn-sm" id="runAiFixBtn" type="button">Ejecutar: Arregla OrderServiceTest</button>
+                <button class="btn btn-ok btn-sm" id="acceptDiffBtn" type="button" disabled>Aceptar cambio</button>
+                <button class="btn btn-err btn-sm" id="discardDiffBtn" type="button" disabled>Descartar (Restaurar)</button>
+              </div>
+              <div class="small mono muted" id="agentSnapshotInfo">Test: OrderServiceTest#rejectsExpiredVip → FAIL (NPE línea 47)</div>
+              <div class="diff-box scroll-y" id="agentDiffBox" style="flex:1;">
+                <div class="diff-line muted">Esperando ejecución de agente para mostrar el diff contra el snapshot…</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 5: 47 RECETAS & UTILIDADES -->
+      <section class="view-pane" id="view-recipes">
+        <div class="recipes-split" id="tour-recipes">
+          <div style="display:flex; flex-direction:column; border-right:1px solid var(--border); min-height:0; background:var(--bg);">
+            <div class="editor-toolbar" style="height:auto; padding:10px 14px; flex-wrap:wrap;">
+              <div>
+                <strong style="font-size:13.5px;">Catálogo operativo (47 incluidas/adaptadas)</strong>
+                <span class="small muted" style="margin-left:8px;" id="recipesCountLabel">47 disponibles</span>
+              </div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <select class="input" id="recPhaseSel" aria-label="Filtrar por fase">
+                  <option value="ALL">Todas las fases</option>
+                  <option value="F0">F0 · Esqueleto</option>
+                  <option value="F1">F1 · Navegación Java</option>
+                  <option value="F2">F2 · Tareas y Logs</option>
+                  <option value="F3">F3 · Git y Diff</option>
+                  <option value="F4">F4 · IA Dual</option>
+                  <option value="F5">F5 · Atlas Bytecode</option>
+                  <option value="F6">F6 · Extras</option>
+                </select>
+                <select class="input" id="recCatSel" aria-label="Filtrar por categoría">
+                  <option value="ALL">Todas las categorías</option>
+                </select>
+                <input class="input" id="recSearchInput" type="search" placeholder="Buscar utilidad…">
+              </div>
+            </div>
+            <div class="scroll-y" id="recipesList"></div>
+          </div>
+
+          <div style="display:flex; flex-direction:column; background:var(--panel); min-height:0;">
+            <div class="pane-header">
+              <span>Detalle técnico y definición declarativa</span>
+              <span class="pill" id="recDetailKind">—</span>
+            </div>
+            <div class="scroll-y" style="padding:16px;" id="recDetailPane"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 6: CONFIGURACIÓN & MULTI-REPO -->
+      <section class="view-pane" id="view-settings">
+        <div class="split-view" id="tour-settings">
+          <div class="grid-2">
+            <!-- Left: Form Repos + Engine -->
+            <div style="display:flex; flex-direction:column; gap:14px;">
+              <div class="card-box">
+                <strong style="font-size:14px;">Repositorios registrados (<code>projects.json</code>)</strong>
+                <p class="small muted" style="margin:4px 0 10px;">Cada repo conserva su ruta local y su JDK objetivo aislado sin reiniciar el Cockpit.</p>
+                <div id="settingsRepoList" style="display:flex; flex-direction:column; gap:6px; margin-bottom:12px;"></div>
+
+                <div style="border-top:1px solid var(--border); padding-top:10px;">
+                  <strong style="font-size:12.5px;">Añadir nuevo repositorio</strong>
+                  <div class="grid-2" style="margin-top:8px; gap:8px;">
+                    <div>
+                      <label class="field-label" for="newRepoName">Nombre</label>
+                      <input class="input" id="newRepoName" type="text" placeholder="ej. payments-worker" style="width:100%;">
+                    </div>
+                    <div>
+                      <label class="field-label" for="newRepoJdk">JDK de compilación</label>
+                      <select class="input" id="newRepoJdk" style="width:100%;">
+                        <option value="JDK 8">JDK 8</option>
+                        <option value="JDK 11" selected>JDK 11</option>
+                        <option value="JDK 21">JDK 21</option>
+                        <option value="JDK 25">JDK 25</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label class="field-label" for="newRepoPath">Ruta en VDI</label>
+                      <input class="input" id="newRepoPath" type="text" placeholder="C:\repos\payments-worker" style="width:100%;">
+                    </div>
+                    <div>
+                      <label class="field-label" for="newRepoBranch">Rama inicial</label>
+                      <input class="input" id="newRepoBranch" type="text" value="develop" style="width:100%;">
+                    </div>
+                  </div>
+                  <div style="margin-top:10px;">
+                    <button class="btn btn-primary btn-sm" id="addRepoSubmitBtn" type="button">+ Añadir repositorio a Cockpit</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card-box">
+                <strong style="font-size:14px;">Motor JDK 25 y Seguridad (<code>cockpit.json</code>)</strong>
+                <div class="grid-2" style="margin-top:10px; gap:8px;">
+                  <div>
+                    <label class="field-label" for="cfgXmx">Techo de memoria del servidor</label>
+                    <select class="input" id="cfgXmx" style="width:100%;">
+                      <option value="-Xmx96m">-Xmx96m (Recomendado JEP 519)</option>
+                      <option value="-Xmx128m" selected>-Xmx128m (Repos grandes)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="field-label" for="cfgMaxJvm">Semáforo JVM concurrentes</label>
+                    <select class="input" id="cfgMaxJvm" style="width:100%;">
+                      <option value="1" selected>1 JVM a la vez (VDI 8 GB)</option>
+                      <option value="2">2 JVMs a la vez (VDI 16 GB)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="field-label" for="cfgTimeout">Idle timeout (min)</label>
+                    <input class="input" id="cfgTimeout" type="number" value="240" min="15" max="720" style="width:100%;">
+                  </div>
+                  <div>
+                    <label class="field-label" for="cfgExclude">Git exclude automático</label>
+                    <select class="input" id="cfgExclude" style="width:100%;">
+                      <option value="true" selected>Sí (.git/info/exclude)</option>
+                      <option value="false">No</option>
+                    </select>
+                  </div>
+                  <div style="grid-column:1 / -1;">
+                    <label class="field-label" for="cfgAllowedModels">Modelos Copilot CLI permitidos (separados por coma)</label>
+                    <input class="input mono" id="cfgAllowedModels" type="text" value="claude-sonnet-4.5, gpt-5.4, claude-opus-4.5, gemini-2.5-pro, gpt-4.1" style="width:100%; font-size:11.5px;">
+                  </div>
+                  <div>
+                    <label class="field-label" for="cfgDefaultEffort">Esfuerzo por defecto</label>
+                    <select class="input" id="cfgDefaultEffort" style="width:100%;">
+                      <option value="low">low</option>
+                      <option value="medium" selected>medium</option>
+                      <option value="high">high</option>
+                      <option value="xhigh">xhigh</option>
+                      <option value="max">max</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="field-label" for="cfgMemTurns">Turnos antes de compactar</label>
+                    <input class="input" id="cfgMemTurns" type="number" value="6" min="2" max="20" style="width:100%;">
+                  </div>
+                </div>
+                <p class="small muted" style="margin:10px 0 0;">
+                  Escucha únicamente en <code>127.0.0.1:0</code> (puerto efímero) con token 256-bit en <code>#token=</code> + validación <code>Host/Origin/Sec-Fetch-Site</code> + lista cerrada de recetas.
+                </p>
+              </div>
+            </div>
+
+            <!-- Right: Live JSON preview -->
+            <div class="card-box" style="display:flex; flex-direction:column; gap:10px;">
+              <div class="flex-between">
+                <strong style="font-size:14px;">Vista previa de configuración en disco</strong>
+                <button class="btn btn-sm" id="copyConfigJsonBtn" type="button">Copiar JSON</button>
+              </div>
+              <div class="small muted">Se actualiza en tiempo real al añadir repositorios o ajustar parámetros del motor:</div>
+              <pre class="card-box mono scroll-y" id="configJsonPreview" style="margin:0; flex:1; background:var(--panel); font-size:11.5px; line-height:1.5; white-space:pre;"></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 7: EXPLICACIÓN DEL PROYECTO & PLAN POR PASOS -->
+      <section class="view-pane" id="view-plan">
+        <div class="plan-shell" id="tour-plan">
+          <div class="plan-header">
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+              <strong style="font-size:14px;">Explicación del Proyecto y Plan de Construcción</strong>
+              <span class="pill pill-accent">25 pasos · 92 h · 47 herramientas</span>
+            </div>
+            <div class="segmented" id="planSubTabs">
+              <button class="seg-btn active" id="planSubExplainBtn" type="button">1. Cómo explicar el proyecto</button>
+              <button class="seg-btn" id="planSubStepsBtn" type="button">2. Plan por pasos y entregables (25 pasos)</button>
+            </div>
+          </div>
+
+          <!-- Sub-tab 1: Cómo explicar el proyecto -->
+          <div class="scroll-y" id="planSubExplain" style="padding:16px; display:flex; flex-direction:column; gap:14px;">
+            <div class="card-box">
+              <strong style="font-size:14px;">Resumen en 30 segundos: qué es y qué problema resuelve</strong>
+              <p class="small muted" style="margin:6px 0 12px;">
+                En nuestras VDIs, abrir VS Code con varios repositorios Java levanta instancias pesadas de Electron y del Language Server (<code>jdtls</code>) que consumen gigas de RAM y ahogan el escritorio remoto.
+                <strong>Cockpit</strong> sustituye ese IDE residente por una pestaña ligera en el navegador ya abierto conectada a un motor local en <strong>JDK 25</strong> (≤ 120 MB RSS), delegando el trabajo pesado en <strong>Copilot CLI (<code>copilot -p</code>)</strong> y dejando VS Code solo 5 minutos al final para cumplir la extensión corporativa obligatoria.
+              </p>
+              <div class="grid-4">
+                <div class="card-box" style="background:var(--panel);">
+                  <div class="kpi-num">≤ 200 MB</div>
+                  <div class="small muted">RAM total frente a ~3.8 GB del stack actual</div>
+                </div>
+                <div class="card-box" style="background:var(--panel);">
+                  <div class="kpi-num">0 exes</div>
+                  <div class="small muted">Sin binarios sin firmar ni instalaciones externas</div>
+                </div>
+                <div class="card-box" style="background:var(--panel);">
+                  <div class="kpi-num">4 JDKs</div>
+                  <div class="small muted">Motor en JDK 25; repos aislados en 8/11/21/25</div>
+                </div>
+                <div class="card-box" style="background:var(--panel);">
+                  <div class="kpi-num">25 pasos</div>
+                  <div class="small muted">92 h estimadas cubriendo las 47 utilidades</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="card-box">
+                <div class="flex-between" style="margin-bottom:8px;">
+                  <strong style="font-size:13.5px;">Cómo funciona por dentro (clic en cada bloque)</strong>
+                  <span class="pill">Arquitectura</span>
+                </div>
+                <div class="plan-svg-box">
+                  <svg id="planArchSvg" viewBox="0 0 640 230" width="100%" style="min-width:460px; display:block;">
+                    <line x1="180" y1="55" x2="225" y2="55" stroke="var(--border-strong)" stroke-width="1.6"/>
+                    <line x1="180" y1="145" x2="225" y2="145" stroke="var(--border-strong)" stroke-width="1.6"/>
+                    <line x1="395" y1="55" x2="440" y2="55" stroke="var(--border-strong)" stroke-width="1.6"/>
+                    <line x1="395" y1="145" x2="440" y2="145" stroke="var(--border-strong)" stroke-width="1.6"/>
+                    <line x1="310" y1="88" x2="310" y2="112" stroke="var(--border-strong)" stroke-width="1.6"/>
+
+                    <g class="plan-arch-node selected" data-parch="browser">
+                      <rect x="14" y="20" width="166" height="70" rx="6" fill="var(--bg)" stroke="var(--accent)" stroke-width="2"/>
+                      <text x="26" y="45" fill="var(--text)" font-size="11.5" font-weight="bold">1. Navegador JS Vanilla</text>
+                      <text x="26" y="63" fill="var(--text-2)" font-size="10" font-family="monospace">DOM virtual · Claro/Oscuro</text>
+                      <text x="26" y="79" fill="var(--accent)" font-size="10" font-family="monospace">≤ 80 MB · 0 npm/CDN</text>
+                    </g>
+                    <g class="plan-arch-node" data-parch="security">
+                      <rect x="225" y="20" width="170" height="70" rx="6" fill="var(--bg)" stroke="var(--border-strong)" stroke-width="1.3"/>
+                      <text x="237" y="45" fill="var(--text)" font-size="11.5" font-weight="bold">2. SecurityFilter</text>
+                      <text x="237" y="63" fill="var(--text-2)" font-size="10" font-family="monospace">127.0.0.1:0 · Token 256b</text>
+                      <text x="237" y="79" fill="var(--ok)" font-size="10" font-family="monospace">Host/Origin · CSP · Sin shell</text>
+                    </g>
+                    <g class="plan-arch-node" data-parch="index">
+                      <rect x="14" y="112" width="166" height="74" rx="6" fill="var(--bg)" stroke="var(--border-strong)" stroke-width="1.3"/>
+                      <text x="26" y="137" fill="var(--text)" font-size="11.5" font-weight="bold">3. JavaIndex + JEP 484</text>
+                      <text x="26" y="155" fill="var(--text-2)" font-size="10" font-family="monospace">javac AST + ClassFile API</text>
+                      <text x="26" y="171" fill="var(--accent)" font-size="10" font-family="monospace">Grafo real sin jdtls</text>
+                    </g>
+                    <g class="plan-arch-node" data-parch="jobs">
+                      <rect x="225" y="112" width="170" height="74" rx="6" fill="var(--bg)" stroke="var(--border-strong)" stroke-width="1.3"/>
+                      <text x="237" y="137" fill="var(--text)" font-size="11.5" font-weight="bold">4. JobRunner + Semáforo</text>
+                      <text x="237" y="155" fill="var(--text-2)" font-size="10" font-family="monospace">Virtual Threads · 1 JVM max</text>
+                      <text x="237" y="171" fill="var(--warn)" font-size="10" font-family="monospace">Recetas JSON + Logs 500MB</text>
+                    </g>
+                    <g class="plan-arch-node" data-parch="toolchains">
+                      <rect x="440" y="20" width="186" height="70" rx="6" fill="var(--bg)" stroke="var(--border-strong)" stroke-width="1.3"/>
+                      <text x="452" y="45" fill="var(--text)" font-size="11.5" font-weight="bold">5. Toolchains JDK 8–25</text>
+                      <text x="452" y="63" fill="var(--text-2)" font-size="10" font-family="monospace">JAVA_HOME aislado por repo</text>
+                      <text x="452" y="79" fill="var(--text-3)" font-size="10" font-family="monospace">mvn · jtest · git.exe</text>
+                    </g>
+                    <g class="plan-arch-node" data-parch="ai">
+                      <rect x="440" y="112" width="186" height="74" rx="6" fill="var(--bg)" stroke="var(--border-strong)" stroke-width="1.3"/>
+                      <text x="452" y="137" fill="var(--text)" font-size="11.5" font-weight="bold">6. Copilot CLI (-p) + DLP</text>
+                      <text x="452" y="155" fill="var(--text-2)" font-size="10" font-family="monospace">ai-redact obligatorio</text>
+                      <text x="452" y="171" fill="var(--ok)" font-size="10" font-family="monospace">Consulta RO | Agente Diff</text>
+                    </g>
+                  </svg>
+                </div>
+                <div class="card-box" id="planArchDetail" style="margin-top:10px; background:var(--panel);"></div>
+              </div>
+
+              <div class="card-box" style="display:flex; flex-direction:column; gap:10px;">
+                <div class="flex-between">
+                  <strong style="font-size:13.5px;">Cómo explicarlo según quién te escuche</strong>
+                  <div class="segmented" id="audienceTabs">
+                    <button class="seg-btn active" data-aud="dev" type="button">Desarrolladores</button>
+                    <button class="seg-btn" data-aud="sec" type="button">Seguridad / InfoSec</button>
+                    <button class="seg-btn" data-aud="exec" type="button">Dirección / IT</button>
+                  </div>
+                </div>
+                <div class="card-box" id="audienceBody" style="background:var(--panel); flex:1;"></div>
+              </div>
+            </div>
+
+            <div class="card-box">
+              <strong style="font-size:13.5px; display:block; margin-bottom:10px;">Preguntas frecuentes y objeciones habituales</strong>
+              <div class="grid-2" id="planFaqGrid"></div>
+            </div>
+          </div>
+
+          <!-- Sub-tab 2: Plan por pasos y entregables (24 pasos) -->
+          <div class="scroll-y" id="planSubSteps" style="display:none; padding:16px; flex-direction:column; gap:12px;">
+            <div class="card-box">
+              <div class="flex-between" style="margin-bottom:10px;">
+                <div style="display:flex; align-items:center; gap:12px; flex:1; flex-wrap:wrap;">
+                  <strong style="font-size:13.5px;" id="planProgressText">0 / 24 pasos · 0 / 88 h · 0 / 47 herramientas</strong>
+                  <div class="progress-bar-wrap"><div class="progress-bar-fill" id="planProgressBar"></div></div>
+                </div>
+                <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                  <div class="segmented">
+                    <button class="seg-btn active" id="planModeCardsBtn" type="button">Pasos detallados</button>
+                    <button class="seg-btn" id="planModeTableBtn" type="button">Tabla de entregables</button>
+                  </div>
+                  <button class="btn btn-sm" id="planResetBtn" type="button">Reiniciar progreso</button>
+                </div>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                <select class="input" id="planBlockFilter" aria-label="Filtrar por bloque">
+                  <option value="ALL">Todos los bloques (7)</option>
+                </select>
+                <select class="input" id="planStatusFilter" aria-label="Filtrar por estado">
+                  <option value="ALL">Todos los estados</option>
+                  <option value="PENDING">Pendientes</option>
+                  <option value="DONE">Completados</option>
+                </select>
+                <input class="input" id="planSearchInput" type="search" placeholder="Buscar paso, archivo (ej. JobRunner.java) o herramienta…" style="flex:1; min-width:220px;">
+              </div>
+            </div>
+
+            <div id="planStepsContainer" style="display:flex; flex-direction:column; gap:10px;"></div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+  <!-- Bottom Status Bar (26px) -->
+  <footer class="statusbar" id="tour-status">
+    <div class="status-group">
+      <span id="statusRepoText">orders-api (main)</span>
+      <span class="pill" id="statusJdkPill">JDK 21</span>
+      <span class="muted">UTF-8 · CRLF</span>
+      <span id="statusMsg" class="muted">Listo</span>
+    </div>
+    <div class="status-group">
+      <span id="statusRamText">Motor: 94 MB RSS</span>
+      <span class="pill pill-ok" id="statusSemPill">Semáforo JVM: Libre (0/1)</span>
+      <button class="status-btn" id="statusTourBtn" type="button">Tutorial 1/10</button>
+    </div>
+  </footer>
+</div>
+
+<!-- Command Palette Modal -->
+<div class="modal-backdrop" id="paletteModal" role="dialog" aria-modal="true" aria-label="Paleta de comandos">
+  <div class="palette">
+    <input class="palette-input" id="paletteInput" type="text" placeholder="Ir a archivo, símbolo Java, receta o paso del tutorial…">
+    <div class="palette-list" id="paletteList"></div>
+  </div>
+</div>
+
+<!-- Floating Guided Tutorial Card -->
+<aside class="tour-card open" id="tourCard" aria-label="Tutorial guiado de Cockpit">
+  <div class="flex-between" style="margin-bottom:6px;">
+    <span class="pill pill-accent" id="tourStepPill">Paso 1 de 10</span>
+    <div style="display:flex; gap:6px; align-items:center;">
+      <select class="input" id="tourJumpSelect" aria-label="Saltar a paso del tutorial" style="height:24px; font-size:11px; max-width:170px;"></select>
+      <button class="btn btn-sm" id="tourCloseBtn" type="button" title="Cerrar tutorial">✕</button>
+    </div>
+  </div>
+  <h3 id="tourTitle" style="margin:4px 0 6px; font-size:14px;"></h3>
+  <p class="small muted" id="tourBody" style="margin:0 0 12px;"></p>
+  <div class="flex-between">
+    <button class="btn btn-sm" id="tourPrevBtn" type="button">← Anterior</button>
+    <button class="btn btn-sm btn-primary" id="tourNextBtn" type="button">Siguiente →</button>
+  </div>
+</aside>
+
+<script>
+(() => {
+  'use strict';
+
+  function escHtml(s) {
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  /* ---------------- Theme Light / Dark ---------------- */
+  const htmlEl = document.documentElement;
+  const lightBtn = document.getElementById('themeLightBtn');
+  const darkBtn = document.getElementById('themeDarkBtn');
+  function setTheme(theme) {
+    htmlEl.setAttribute('data-theme', theme);
+    lightBtn.classList.toggle('active', theme === 'light');
+    darkBtn.classList.toggle('active', theme === 'dark');
+  }
+  lightBtn.addEventListener('click', () => setTheme('light'));
+  darkBtn.addEventListener('click', () => setTheme('dark'));
+
+  /* ---------------- Repositories Data ---------------- */
+  const ORIGINAL_LINE_47 = '    if (req.isVip() && tier.expiresAt().isBefore(now)) {';
+  const PATCHED_LINE_47  = '    if (req.isVip() && (tier == null || tier.expiresAt() == null || tier.expiresAt().isBefore(now))) {';
+
+  const repos = {
+    orders: {
+      name: 'orders-api',
+      path: 'C:\\repos\\orders-api',
+      jdk: 'JDK 21',
+      branch: 'main',
+      modified: 2,
+      ahead: 0,
+      defaultFile: 'OrderController.java',
+      files: {
+        'OrderController.java': {
+          pkg: 'com.acme.orders.web',
+          node: 'OrderController.create',
+          outline: [
+            { kind: 'class', name: 'OrderController', line: 4 },
+            { kind: 'method', name: 'create(OrderReq)', line: 7 }
+          ],
+          lines: [
+            { num: 1, text: 'package com.acme.orders.web;' },
+            { num: 2, text: 'import com.acme.orders.service.OrderService;' },
+            { num: 3, text: '@RestController @RequestMapping("/api/orders")' },
+            { num: 4, text: 'public class OrderController {' },
+            { num: 5, text: '  private final OrderService orderService;' },
+            { num: 6, text: '  @PostMapping' },
+            { num: 7, text: '  public OrderDto create(@RequestBody OrderReq req) {' },
+            { num: 8, text: '    boolean ok = orderService.{{LINK:validateOrder:OrderService.java:42:OrderService.validateOrder}}(req);' },
+            { num: 9, text: '    if (!ok) throw new IllegalArgumentException("Pedido inválido");' },
+            { num: 10, text: '    return orderService.{{LINK:persistOrder:OrderService.java:53:OrderService.persistOrder}}(req);' },
+            { num: 11, text: '  }' },
+            { num: 12, text: '}' }
+          ]
+        },
+        'OrderService.java': {
+          pkg: 'com.acme.orders.service',
+          node: 'OrderService.validateOrder',
+          outline: [
+            { kind: 'class', name: 'OrderService', line: 3 },
+            { kind: 'method', name: 'validateOrder(OrderReq)', line: 42 },
+            { kind: 'method', name: 'persistOrder(OrderReq)', line: 53 }
+          ],
+          lines: [
+            { num: 1, text: 'package com.acme.orders.service;' },
+            { num: 2, text: '@Service' },
+            { num: 3, text: 'public class OrderService {' },
+            { num: 41, text: '  // ... líneas 4..40 omitidas ...' },
+            { num: 42, text: '  public boolean validateOrder(OrderReq req) {' },
+            { num: 43, text: '    if (req.customer() == null) return false;' },
+            { num: 44, text: '    if (req.total() == null) return false;' },
+            { num: 45, text: '    Instant now = Clock.systemUTC().instant();' },
+            { num: 46, text: '    CustomerTier tier = {{LINK:tierRepo.findTier:TierRepository.java:18:TierRepository.findTier}}(req.customerId());' },
+            { num: 47, text: ORIGINAL_LINE_47 },
+            { num: 48, text: '      return false;' },
+            { num: 49, text: '    }' },
+            { num: 50, text: '    return req.total().signum() > 0;' },
+            { num: 51, text: '  }' },
+            { num: 52, text: '' },
+            { num: 53, text: '  public OrderDto persistOrder(OrderReq req) {' },
+            { num: 54, text: '    return {{LINK:orderRepo.save:OrderRepository.java:12:OrderRepository.save}}(req.toEntity());' },
+            { num: 55, text: '  }' },
+            { num: 56, text: '}' }
+          ]
+        },
+        'TierRepository.java': {
+          pkg: 'com.acme.orders.repo',
+          node: 'TierRepository.findTier',
+          outline: [{ kind: 'interface', name: 'TierRepository', line: 2 }, { kind: 'method', name: 'findTier(Long)', line: 18 }],
+          lines: [
+            { num: 1, text: 'package com.acme.orders.repo;' },
+            { num: 2, text: 'public interface TierRepository extends JpaRepository<CustomerTier, Long> {' },
+            { num: 17, text: '  @Query("select t from CustomerTier t where t.customerId = :id")' },
+            { num: 18, text: '  CustomerTier findTier(@Param("id") Long id);' },
+            { num: 19, text: '}' }
+          ]
+        },
+        'OrderRepository.java': {
+          pkg: 'com.acme.orders.repo',
+          node: 'OrderRepository.save',
+          outline: [{ kind: 'interface', name: 'OrderRepository', line: 2 }, { kind: 'method', name: 'save(OrderEntity)', line: 12 }],
+          lines: [
+            { num: 1, text: 'package com.acme.orders.repo;' },
+            { num: 2, text: 'public interface OrderRepository extends JpaRepository<OrderEntity, Long> {' },
+            { num: 12, text: '  OrderEntity save(OrderEntity entity);' },
+            { num: 13, text: '}' }
+          ]
+        },
+        'OrderServiceTest.java': {
+          pkg: 'com.acme.orders.service',
+          node: 'OrderService.validateOrder',
+          outline: [{ kind: 'test', name: 'rejectsExpiredVip()', line: 4 }],
+          lines: [
+            { num: 1, text: 'package com.acme.orders.service;' },
+            { num: 2, text: 'class OrderServiceTest {' },
+            { num: 3, text: '  @Test {{RUN:OrderServiceTest#rejectsExpiredVip}}' },
+            { num: 4, text: '  void rejectsExpiredVip() {' },
+            { num: 5, text: '    var req = new OrderReq(99L, true, BigDecimal.TEN);' },
+            { num: 6, text: '    assertFalse(service.{{LINK:validateOrder:OrderService.java:42:OrderService.validateOrder}}(req));' },
+            { num: 7, text: '  }' },
+            { num: 8, text: '}' }
+          ]
+        }
+      },
+      graph: {
+        'OrderController.create': {
+          file: 'OrderController.java', line: 7,
+          callers: ['HTTP POST /api/orders'],
+          callees: ['OrderService.validateOrder', 'OrderService.persistOrder'],
+          card: 'Endpoint REST de creación de pedidos. Valida reglas VIP antes de persistir.'
+        },
+        'OrderService.validateOrder': {
+          file: 'OrderService.java', line: 42,
+          callers: ['OrderController.create', 'OrderBatchJob.run'],
+          callees: ['TierRepository.findTier', 'Clock.instant'],
+          card: 'Regla de negocio VIP en CUSTOMER_TIERS. Trampa: expiresAt() puede llegar null en clientes antiguos.'
+        },
+        'OrderService.persistOrder': {
+          file: 'OrderService.java', line: 53,
+          callers: ['OrderController.create'],
+          callees: ['OrderRepository.save'],
+          card: 'Persistencia transaccional en tabla ORDERS.'
+        },
+        'TierRepository.findTier': {
+          file: 'TierRepository.java', line: 18,
+          callers: ['OrderService.validateOrder'],
+          callees: ['DB: CUSTOMER_TIERS'],
+          card: 'Consulta JPA sobre CUSTOMER_TIERS con índice en customer_id.'
+        },
+        'OrderRepository.save': {
+          file: 'OrderRepository.java', line: 12,
+          callers: ['OrderService.persistOrder'],
+          callees: ['DB: ORDERS'],
+          card: 'Spring Data JPA save() con auditoría.'
+        }
+      }
+    },
+    billing: {
+      name: 'billing-legacy',
+      path: 'C:\\repos\\billing-legacy',
+      jdk: 'JDK 8',
+      branch: 'fix/vat-rounding',
+      modified: 1,
+      ahead: 1,
+      defaultFile: 'VatCalculator.java',
+      files: {
+        'VatCalculator.java': {
+          pkg: 'com.acme.billing.tax',
+          node: 'VatCalculator.compute',
+          outline: [{ kind: 'class', name: 'VatCalculator', line: 3 }, { kind: 'method', name: 'compute(BigDecimal, String)', line: 4 }],
+          lines: [
+            { num: 1, text: 'package com.acme.billing.tax;' },
+            { num: 2, text: 'import java.math.BigDecimal;' },
+            { num: 3, text: 'public class VatCalculator { // Compila con JDK 8' },
+            { num: 4, text: '  public BigDecimal compute(BigDecimal net, String country) {' },
+            { num: 5, text: '    BigDecimal rate = {{LINK:TaxTable.rateFor:TaxTable.java:14:TaxTable.rateFor}}(country);' },
+            { num: 6, text: '    return net.multiply(rate).setScale(2, RoundingMode.HALF_UP);' },
+            { num: 7, text: '  }' },
+            { num: 8, text: '}' }
+          ]
+        },
+        'TaxTable.java': {
+          pkg: 'com.acme.billing.tax',
+          node: 'TaxTable.rateFor',
+          outline: [{ kind: 'method', name: 'rateFor(String)', line: 14 }],
+          lines: [
+            { num: 1, text: 'package com.acme.billing.tax;' },
+            { num: 2, text: 'public class TaxTable {' },
+            { num: 14, text: '  public static BigDecimal rateFor(String country) {' },
+            { num: 15, text: '    return "ES".equals(country) ? new BigDecimal("0.21") : new BigDecimal("0.19");' },
+            { num: 16, text: '  }' },
+            { num: 17, text: '}' }
+          ]
+        }
+      },
+      graph: {
+        'VatCalculator.compute': {
+          file: 'VatCalculator.java', line: 4,
+          callers: ['InvoiceJob.generate'],
+          callees: ['TaxTable.rateFor'],
+          card: 'Cálculo de IVA legado (JDK 8). Redondeo HALF_UP auditado.'
+        },
+        'TaxTable.rateFor': {
+          file: 'TaxTable.java', line: 14,
+          callers: ['VatCalculator.compute'],
+          callees: ['Constantes fiscales'],
+          card: 'Tabla estática de tipos impositivos ES/EU.'
+        }
+      }
+    },
+    auth: {
+      name: 'auth-gateway',
+      path: 'C:\\repos\\auth-gateway',
+      jdk: 'JDK 25',
+      branch: 'feat/jwt-v2',
+      modified: 0,
+      ahead: 0,
+      defaultFile: 'TokenVerifier.java',
+      files: {
+        'TokenVerifier.java': {
+          pkg: 'com.acme.auth.jwt',
+          node: 'TokenVerifier.verify',
+          outline: [{ kind: 'class', name: 'TokenVerifier', line: 2 }, { kind: 'method', name: 'verify(String)', line: 3 }],
+          lines: [
+            { num: 1, text: 'package com.acme.auth.jwt;' },
+            { num: 2, text: 'public final class TokenVerifier {' },
+            { num: 3, text: '  public Claims verify(String bearer) {' },
+            { num: 4, text: '    var parsed = {{LINK:JwtParser.decode:JwtParser.java:9:JwtParser.decode}}(bearer);' },
+            { num: 5, text: '    if (parsed.expired()) throw new SecurityException("Token expirado");' },
+            { num: 6, text: '    return parsed;' },
+            { num: 7, text: '  }' },
+            { num: 8, text: '}' }
+          ]
+        },
+        'JwtParser.java': {
+          pkg: 'com.acme.auth.jwt',
+          node: 'JwtParser.decode',
+          outline: [{ kind: 'method', name: 'decode(String)', line: 9 }],
+          lines: [
+            { num: 1, text: 'package com.acme.auth.jwt;' },
+            { num: 2, text: 'public class JwtParser {' },
+            { num: 9, text: '  public static Claims decode(String token) { return Claims.parse(token); }' },
+            { num: 10, text: '}' }
+          ]
+        }
+      },
+      graph: {
+        'TokenVerifier.verify': {
+          file: 'TokenVerifier.java', line: 3,
+          callers: ['GatewayFilter.doFilter'],
+          callees: ['JwtParser.decode'],
+          card: 'Validador JWT en JDK 25 con Virtual Threads sin bloqueo.'
+        },
+        'JwtParser.decode': {
+          file: 'JwtParser.java', line: 9,
+          callers: ['TokenVerifier.verify'],
+          callees: ['Base64.UrlDecoder'],
+          card: 'Decodificador local sin estado.'
+        }
+      }
+    }
+  };
+
+  let curRepoKey = 'orders';
+  let curFileName = 'OrderController.java';
+  let curNodeName = 'OrderController.create';
+  let highlightLine = null;
+  let editMode = false;
+  let hasCollision = false;
+  let collisionAck = false;
+  let selectedAiNodes = [];
+  let testFixed = false;
+  let curView = 'code';
+
+  /* ---------------- View Switching ---------------- */
+  function switchView(name) {
+    curView = name;
+    document.querySelectorAll('.rail-btn').forEach(b => b.classList.toggle('active', b.dataset.view === name));
+    document.querySelectorAll('.view-pane').forEach(p => p.classList.toggle('active', p.id === 'view-' + name));
+    if (name === 'git') renderGitView();
+    if (name === 'settings') renderSettings();
+    if (name === 'plan') renderPlanSteps();
+  }
+  document.querySelectorAll('.rail-btn').forEach(btn => {
+    btn.addEventListener('click', () => switchView(btn.dataset.view));
+  });
+  document.getElementById('openPlanBtn').addEventListener('click', () => switchView('plan'));
+
+  /* ---------------- Repo Tabs & Status Bar ---------------- */
+  const repoTabsEl = document.getElementById('repoTabs');
+  const statusMsgEl = document.getElementById('statusMsg');
+
+  function renderRepoTabs() {
+    repoTabsEl.innerHTML = '';
+    Object.entries(repos).forEach(([key, r]) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'repo-tab' + (key === curRepoKey ? ' active' : '');
+      btn.innerHTML = `<span>${escHtml(r.name)}</span><span class="jdk-pill">${escHtml(r.jdk)}</span>`;
+      btn.addEventListener('click', () => switchRepo(key));
+      repoTabsEl.appendChild(btn);
+    });
+    const r = repos[curRepoKey];
+    document.getElementById('statusRepoText').textContent = `${r.name} (${r.branch})`;
+    document.getElementById('statusJdkPill').textContent = r.jdk;
+  }
+
+  function switchRepo(key) {
+    if (!repos[key]) return;
+    curRepoKey = key;
+    const r = repos[key];
+    curFileName = r.defaultFile;
+    curNodeName = r.files[curFileName].node;
+    highlightLine = null;
+    editMode = false;
+    hasCollision = false;
+    collisionAck = false;
+    renderRepoTabs();
+    renderCodeView();
+    if (curView === 'git') renderGitView();
+    statusMsgEl.textContent = `Toolchain activo: ${r.jdk}`;
+  }
+
+  document.getElementById('quickAddRepoBtn').addEventListener('click', () => {
+    switchView('settings');
+    document.getElementById('newRepoName').focus();
+  });
+
+  /* ---------------- View 1: Code, Tree & Atlas/Outline ---------------- */
+  function openFileAndLine(file, line, nodeOverride) {
+    const r = repos[curRepoKey];
+    if (!r.files[file]) return;
+    curFileName = file;
+    highlightLine = line || null;
+    curNodeName = nodeOverride || r.files[file].node;
+    editMode = false;
+    hasCollision = false;
+    collisionAck = false;
+    renderCodeView();
+  }
+
+  function renderCodeView() {
+    const r = repos[curRepoKey];
+    const f = r.files[curFileName];
+
+    document.getElementById('treeTitle').textContent = r.name.toUpperCase();
+    document.getElementById('treeBranchPill').textContent = r.branch;
+    const treeEl = document.getElementById('fileTreeList');
+    treeEl.innerHTML = '';
+    Object.keys(r.files).forEach(fname => {
+      const div = document.createElement('div');
+      div.className = 'tree-item' + (fname === curFileName ? ' active' : '');
+      div.textContent = fname;
+      div.addEventListener('click', () => openFileAndLine(fname, null, null));
+      treeEl.appendChild(div);
+    });
+
+    document.getElementById('breadcrumbs').textContent = `${f.pkg} / ${curFileName}${highlightLine ? ' : L' + highlightLine : ''}`;
+    const viewer = document.getElementById('codeViewer');
+    const ta = document.getElementById('codeTextarea');
+    const saveBtn = document.getElementById('saveFileBtn');
+    const simColBtn = document.getElementById('simCollisionBtn');
+    const dirtyBadge = document.getElementById('dirtyBadge');
+    const toggleBtn = document.getElementById('toggleEditBtn');
+    document.getElementById('collisionAlert').style.display = hasCollision ? 'block' : 'none';
+
+    if (!editMode) {
+      viewer.style.display = 'block';
+      ta.style.display = 'none';
+      saveBtn.style.display = 'none';
+      simColBtn.style.display = 'none';
+      dirtyBadge.style.display = 'none';
+      toggleBtn.textContent = 'Editar';
+      viewer.innerHTML = '';
+
+      let hlRow = null;
+      f.lines.forEach(lineObj => {
+        const row = document.createElement('div');
+        row.className = 'code-line' + (highlightLine === lineObj.num ? ' hl' : '');
+        row.dataset.line = String(lineObj.num);
+
+        const ln = document.createElement('span');
+        ln.className = 'ln';
+        ln.textContent = lineObj.num;
+        row.appendChild(ln);
+
+        const content = document.createElement('span');
+        content.innerHTML = escHtml(lineObj.text)
+          .replace(/\{\{LINK:([^:]+):([^:]+):(\d+):([^}]+)\}\}/g, (_, label, tf, tl, tn) =>
+            `<span class="sym-link" data-tf="${tf}" data-tl="${tl}" data-tn="${tn}" title="Ir a definición (F12)">${label}</span>`)
+          .replace(/\{\{RUN:([^}]+)\}\}/g, (_, tid) =>
+            `<button class="inline-test-btn" data-runtest="${tid}" type="button">▶ Test</button>`);
+        row.appendChild(content);
+        viewer.appendChild(row);
+        if (highlightLine === lineObj.num) hlRow = row;
+      });
+      if (hlRow) hlRow.scrollIntoView({ block: 'nearest' });
+
+      viewer.querySelectorAll('.sym-link').forEach(lnk => {
+        lnk.addEventListener('click', () => {
+          openFileAndLine(lnk.dataset.tf, parseInt(lnk.dataset.tl, 10), lnk.dataset.tn);
+          statusMsgEl.textContent = `F12 → ${lnk.dataset.tf}:${lnk.dataset.tl}`;
+        });
+      });
+      viewer.querySelectorAll('.inline-test-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          switchView('logs');
+          launchJob(`jtest ${btn.dataset.runtest}`, true, r.jdk);
+        });
+      });
+    } else {
+      viewer.style.display = 'none';
+      ta.style.display = 'block';
+      saveBtn.style.display = 'inline-flex';
+      simColBtn.style.display = 'inline-flex';
+      toggleBtn.textContent = 'Ver código';
+      ta.value = f.lines.map(l => l.text.replace(/\{\{LINK:([^:]+):[^}]+\}\}/g, '$1').replace(/\{\{RUN:[^}]+\}\}/g, '')).join('\n');
+    }
+
+    renderAtlas();
+    renderOutline(f);
+  }
+
+  function saveEditedFile() {
+    if (hasCollision && !collisionAck) {
+      collisionAck = true;
+      document.getElementById('collisionAlert').innerHTML =
+        '<strong>Conflicto de mtime:</strong> pulsa <strong>Guardar</strong> de nuevo para confirmar la sobrescritura.';
+      return;
+    }
+    const r = repos[curRepoKey];
+    const old = r.files[curFileName].lines;
+    const raw = document.getElementById('codeTextarea').value.split('\n');
+    r.files[curFileName].lines = raw.map((txt, idx) => ({ num: old[idx] ? old[idx].num : (idx + 1), text: txt }));
+    document.getElementById('dirtyBadge').style.display = 'none';
+    hasCollision = false;
+    collisionAck = false;
+    editMode = false;
+    renderCodeView();
+    statusMsgEl.textContent = `Guardado ${curFileName} (UTF-8 · CRLF preservado)`;
+  }
+
+  document.getElementById('toggleEditBtn').addEventListener('click', () => {
+    editMode = !editMode;
+    hasCollision = false;
+    collisionAck = false;
+    renderCodeView();
+  });
+  const codeTa = document.getElementById('codeTextarea');
+  codeTa.addEventListener('input', () => { document.getElementById('dirtyBadge').style.display = 'inline-flex'; });
+  codeTa.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      const s = codeTa.selectionStart, end = codeTa.selectionEnd;
+      codeTa.value = codeTa.value.slice(0, s) + '  ' + codeTa.value.slice(end);
+      codeTa.selectionStart = codeTa.selectionEnd = s + 2;
+      document.getElementById('dirtyBadge').style.display = 'inline-flex';
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      saveEditedFile();
+    }
+  });
+  document.getElementById('simCollisionBtn').addEventListener('click', () => {
+    hasCollision = true;
+    collisionAck = false;
+    const el = document.getElementById('collisionAlert');
+    el.innerHTML = '<strong>Conflicto de fecha de modificación (mtime):</strong> una tarea externa modificó el fichero en disco. Revisa antes de sobrescribir.';
+    el.style.display = 'block';
+  });
+  document.getElementById('saveFileBtn').addEventListener('click', saveEditedFile);
+
+  function renderAtlas() {
+    const r = repos[curRepoKey];
+    const g = r.graph;
+    const node = g[curNodeName] || Object.values(g)[0];
+    const svg = document.getElementById('atlasSvg');
+    svg.innerHTML = '';
+
+    function drawBox(x, y, w, h, label, strokeVar, targetNode) {
+      const grp = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      grp.style.cursor = targetNode ? 'pointer' : 'default';
+      if (targetNode) grp.setAttribute('data-atlas-node', targetNode);
+      const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      rect.setAttribute('x', x); rect.setAttribute('y', y); rect.setAttribute('width', w); rect.setAttribute('height', h);
+      rect.setAttribute('rx', 6);
+      rect.setAttribute('fill', targetNode === curNodeName ? 'var(--accent-bg)' : 'var(--panel)');
+      rect.setAttribute('stroke', strokeVar);
+      rect.setAttribute('stroke-width', targetNode === curNodeName ? '2' : '1.2');
+      const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      txt.setAttribute('x', x + w / 2); txt.setAttribute('y', y + h / 2 + 4);
+      txt.setAttribute('text-anchor', 'middle');
+      txt.setAttribute('fill', 'var(--text)');
+      txt.setAttribute('font-size', '9.5');
+      txt.setAttribute('font-family', 'monospace');
+      txt.textContent = label.length > 18 ? label.slice(0, 17) + '…' : label;
+      grp.appendChild(rect); grp.appendChild(txt);
+      if (targetNode && g[targetNode]) {
+        grp.addEventListener('click', () => {
+          const dest = g[targetNode];
+          openFileAndLine(dest.file, dest.line, targetNode);
+          statusMsgEl.textContent = `Atlas → ${targetNode}`;
+        });
+      }
+      svg.appendChild(grp);
+    }
+    function drawLine(x1, y1, x2, y2, colVar) {
+      const ln = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      ln.setAttribute('x1', x1); ln.setAttribute('y1', y1); ln.setAttribute('x2', x2); ln.setAttribute('y2', y2);
+      ln.setAttribute('stroke', colVar); ln.setAttribute('stroke-width', '1.4');
+      svg.appendChild(ln);
+    }
+
+    drawBox(118, 82, 104, 46, curNodeName.split('.')[1] || curNodeName, 'var(--accent)', curNodeName);
+    node.callers.forEach((c, idx) => {
+      const y = node.callers.length === 1 ? 87 : (34 + idx * 74);
+      drawLine(94, y + 18, 118, 105, 'var(--border-strong)');
+      drawBox(8, y, 86, 36, c.split('.')[1] || c, g[c] ? 'var(--ok)' : 'var(--border-strong)', g[c] ? c : null);
+    });
+    node.callees.forEach((c, idx) => {
+      const y = node.callees.length === 1 ? 87 : (34 + idx * 74);
+      drawLine(222, 105, 246, y + 18, 'var(--border-strong)');
+      drawBox(246, y, 86, 36, c.split('.')[1] || c, g[c] ? 'var(--accent)' : 'var(--border-strong)', g[c] ? c : null);
+    });
+    document.getElementById('atlasNodeCard').textContent = node.card;
+  }
+
+  function renderOutline(fileObj) {
+    const el = document.getElementById('outlineList');
+    el.innerHTML = '';
+    (fileObj.outline || []).forEach(sym => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tree-item';
+      b.style.border = 'none';
+      b.style.background = 'transparent';
+      b.style.width = '100%';
+      b.style.textAlign = 'left';
+      b.innerHTML = `<span class="pill">${escHtml(sym.kind)}</span><span>${escHtml(sym.name)}</span><span class="muted" style="margin-left:auto;">L${sym.line}</span>`;
+      b.addEventListener('click', () => openFileAndLine(curFileName, sym.line, null));
+      el.appendChild(b);
+    });
+  }
+
+  function setInspectorTab(tab) {
+    document.getElementById('inspAtlasBtn').classList.toggle('active', tab === 'atlas');
+    document.getElementById('inspOutlineBtn').classList.toggle('active', tab === 'outline');
+    document.getElementById('atlasPanel').style.display = tab === 'atlas' ? 'block' : 'none';
+    document.getElementById('outlinePanel').style.display = tab === 'outline' ? 'block' : 'none';
+  }
+  document.getElementById('inspAtlasBtn').addEventListener('click', () => setInspectorTab('atlas'));
+  document.getElementById('inspOutlineBtn').addEventListener('click', () => setInspectorTab('outline'));
+
+  document.getElementById('addToAiCtxBtn').addEventListener('click', () => {
+    if (!selectedAiNodes.includes(curNodeName)) selectedAiNodes.push(curNodeName);
+    document.getElementById('aiCtxSelection').textContent = 'Contexto IA: ' + selectedAiNodes.join(', ');
+    document.getElementById('aiDlpPreview').textContent = 'Contexto preparado: ' + selectedAiNodes.join(' + ') + ' + ficha Atlas';
+  });
+
+  /* ---------------- View 2: Git & Diff ---------------- */
+  let diffSideBySide = false;
+  let gitStaged = false;
+
+  function renderGitView() {
+    const tbody = document.getElementById('multiRepoTbody');
+    tbody.innerHTML = '';
+    Object.entries(repos).forEach(([key, r]) => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td><strong>${escHtml(r.name)}</strong> <span class="small muted mono">${escHtml(r.path)}</span></td>
+        <td><span class="jdk-pill">${escHtml(r.jdk)}</span></td>
+        <td class="mono">${escHtml(r.branch)}</td>
+        <td>${r.modified}</td>
+        <td>${r.ahead}</td>
+        <td><button class="btn btn-sm" data-open-repo="${escHtml(key)}" type="button">Abrir</button></td>
+      `;
+      tr.querySelector('[data-open-repo]').addEventListener('click', () => {
+        switchRepo(key);
+        switchView('code');
+      });
+      tbody.appendChild(tr);
+    });
+
+    const active = repos[curRepoKey];
+    document.getElementById('gitDiffTitle').textContent = `Diff en ${active.name} · ${active.defaultFile}`;
+    const stPill = document.getElementById('gitStagePill');
+    stPill.className = 'pill ' + (gitStaged ? 'pill-ok' : '');
+    stPill.textContent = gitStaged ? 'En stage (git add)' : 'Sin preparar';
+
+    const box = document.getElementById('gitDiffBox');
+    if (!diffSideBySide) {
+      box.innerHTML = `
+        <div class="diff-line muted">--- a/src/main/java/com/acme/orders/service/OrderService.java</div>
+        <div class="diff-line muted">+++ b/src/main/java/com/acme/orders/service/OrderService.java</div>
+        <div class="diff-line muted">@@ -45,4 +45,4 @@</div>
+        <div class="diff-line">     CustomerTier tier = tierRepo.findTier(req.customerId());</div>
+        <div class="diff-line diff-del">-    if (req.isVip() &amp;&amp; tier.expiresAt().isBefore(now)) {</div>
+        <div class="diff-line diff-add">+    if (req.isVip() &amp;&amp; (tier == null || tier.expiresAt() == null || tier.expiresAt().isBefore(now))) {</div>
+        <div class="diff-line">       return false;</div>
+      `;
+    } else {
+      box.innerHTML = `
+        <div class="diff-side-grid">
+          <div class="diff-side-col">
+            <div class="diff-line muted">HEAD (Anterior)</div>
+            <div class="diff-line">46  CustomerTier tier = tierRepo.findTier(req.customerId());</div>
+            <div class="diff-line diff-del">47  if (req.isVip() &amp;&amp; tier.expiresAt().isBefore(now)) {</div>
+            <div class="diff-line">48    return false;</div>
+          </div>
+          <div class="diff-side-col">
+            <div class="diff-line muted">Copia de trabajo (Actual)</div>
+            <div class="diff-line">46  CustomerTier tier = tierRepo.findTier(req.customerId());</div>
+            <div class="diff-line diff-add">47  if (req.isVip() &amp;&amp; (tier == null || tier.expiresAt() == null || tier.expiresAt().isBefore(now))) {</div>
+            <div class="diff-line">48    return false;</div>
+          </div>
+        </div>
+      `;
+    }
+  }
+
+  document.getElementById('diffUniBtn').addEventListener('click', () => {
+    diffSideBySide = false;
+    document.getElementById('diffUniBtn').classList.add('active');
+    document.getElementById('diffSideBtn').classList.remove('active');
+    renderGitView();
+  });
+  document.getElementById('diffSideBtn').addEventListener('click', () => {
+    diffSideBySide = true;
+    document.getElementById('diffSideBtn').classList.add('active');
+    document.getElementById('diffUniBtn').classList.remove('active');
+    renderGitView();
+  });
+  document.getElementById('gitStageBtn').addEventListener('click', () => {
+    gitStaged = !gitStaged;
+    renderGitView();
+  });
+  document.getElementById('gitDiscardBtn').addEventListener('click', () => {
+    gitStaged = false;
+    document.getElementById('gitCommitMsgBox').textContent = 'Cambios descartados en copia de trabajo.';
+    renderGitView();
+  });
+  document.getElementById('gitCommitAiBtn').addEventListener('click', () => {
+    document.getElementById('gitCommitMsgBox').textContent =
+      'Propuesta gcommit: fix(orders): evitar NPE cuando CustomerTier o expiresAt es null en clientes VIP';
+  });
+  document.getElementById('gitFetchAllBtn').addEventListener('click', () => {
+    switchView('logs');
+    launchJob('git fetch --all --prune (serie)', false, 'git.exe');
+  });
+
+  /* ---------------- View 3: Logs & JobRunner Semaphore ---------------- */
+  const sampleLogs = [
+    { lvl:'INFO', acme:true, text:'2026-11-22 10:14:02.110 INFO  [http-nio-8080-exec-4] c.a.o.web.OrderController - POST /api/orders customerId=99 vip=true' },
+    { lvl:'WARN', acme:false, text:'2026-11-22 10:14:02.148 WARN  [http-nio-8080-exec-4] o.h.e.jdbc.spi.SqlExceptionHelper - Slow query (312ms) on CUSTOMER_TIERS payload={"customerId":99,"tier":"VIP_LEGACY","expiresAt":null}' },
+    { lvl:'ERROR', acme:true, text:'2026-11-22 10:14:02.155 ERROR [http-nio-8080-exec-4] c.a.o.web.OrderController - NullPointerException: CustomerTier.expiresAt() is null' },
+    { lvl:'ERROR', acme:true, link:{ file:'OrderService.java', line:47, node:'OrderService.validateOrder' }, text:'    at com.acme.orders.service.OrderService.validateOrder(OrderService.java:47)' },
+    { lvl:'ERROR', acme:true, link:{ file:'OrderController.java', line:8, node:'OrderController.create' }, text:'    at com.acme.orders.web.OrderController.create(OrderController.java:8)' },
+    { lvl:'INFO', acme:false, text:'2026-11-22 10:14:03.002 INFO  [pool-2-thread-1] o.s.s.w.DefaultSecurityFilterChain - Request processed in 45ms' }
+  ];
+  let logFilter = 'ALL';
+  let logWrap = false;
+
+  function renderLogs() {
+    const q = document.getElementById('logRegexInput').value.trim();
+    let re = null;
+    try { if (q) re = new RegExp(q, 'i'); } catch (_) { re = null; }
+    const vp = document.getElementById('logViewport');
+    vp.innerHTML = '';
+    sampleLogs.forEach(row => {
+      if (logFilter === 'ERROR' && row.lvl !== 'ERROR') return;
+      if (logFilter === 'WARN' && row.lvl !== 'WARN') return;
+      if (logFilter === 'ACME' && !row.acme) return;
+      if (re && !re.test(row.text)) return;
+
+      const div = document.createElement('div');
+      div.className = 'log-row' + (logWrap ? ' wrap' : '') + (row.lvl === 'ERROR' ? ' err' : row.lvl === 'WARN' ? ' warn' : '');
+      if (row.link) {
+        div.innerHTML = `${escHtml(row.text)} <span class="sym-link">[Abrir ${escHtml(row.link.file)}:${row.link.line}]</span>`;
+        div.querySelector('.sym-link').addEventListener('click', () => {
+          switchRepo('orders');
+          openFileAndLine(row.link.file, row.link.line, row.link.node);
+          switchView('code');
+          statusMsgEl.textContent = `Salto desde log → ${row.link.file}:${row.link.line}`;
+        });
+      } else {
+        div.textContent = row.text;
+      }
+      vp.appendChild(div);
+    });
+  }
+
+  document.querySelectorAll('[data-logf]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      logFilter = btn.dataset.logf;
+      document.querySelectorAll('[data-logf]').forEach(b => b.classList.toggle('btn-primary', b === btn));
+      renderLogs();
+    });
+  });
+  document.getElementById('logRegexInput').addEventListener('input', renderLogs);
+  document.getElementById('wrapToggleBtn').addEventListener('click', (e) => {
+    logWrap = !logWrap;
+    e.target.textContent = `Word-Wrap (Pretext): ${logWrap ? 'ON' : 'OFF'}`;
+    document.getElementById('pretextTelemetry').textContent = logWrap
+      ? 'Pretext activo: alturas calculadas sin reflow DOM (0.8 ms)'
+      : 'Altura fija (20px/línea · 0 reflows)';
+    renderLogs();
+  });
+  renderLogs();
+
+  const jobs = [
+    { id: 1, title: 'JavaIndex incremental (orders-api)', jvm: false, jdk: 'Motor 25', status: 'DONE', out: ['[index] 142 archivos .java en 18 ms'] },
+    { id: 2, title: 'ClassFileGraph JEP 484 (orders-api)', jvm: false, jdk: 'Motor 25', status: 'DONE', out: ['[classfile] 418 métodos indexados'] }
+  ];
+  let nextJobId = 3;
+  let jvmBusy = false;
+
+  function renderJobs() {
+    const list = document.getElementById('jobsList');
+    list.innerHTML = '';
+    const runningJvm = jobs.some(j => j.jvm && j.status === 'RUNNING');
+    const queuedJvm = jobs.filter(j => j.jvm && j.status === 'QUEUED').length;
+    const semPill = document.getElementById('statusSemPill');
+    const ramText = document.getElementById('statusRamText');
+
+    if (runningJvm) {
+      semPill.className = 'pill pill-warn';
+      semPill.textContent = `Semáforo JVM: Ocupado (1/1${queuedJvm ? ' · ' + queuedJvm + ' en cola' : ''})`;
+      ramText.textContent = 'Motor: 96 MB + 1 JVM hija';
+    } else {
+      semPill.className = 'pill pill-ok';
+      semPill.textContent = 'Semáforo JVM: Libre (0/1)';
+      ramText.textContent = 'Motor: 94 MB RSS';
+    }
+
+    jobs.slice().reverse().forEach(j => {
+      const card = document.createElement('div');
+      card.className = 'job-card';
+      const stCls = j.status === 'DONE' ? 'pill-ok' : j.status === 'RUNNING' ? 'pill-accent' : j.status === 'QUEUED' ? 'pill-warn' : 'pill-err';
+      const outHtml = escHtml(j.out.join('\n')).replace(
+        /OrderService\.java:47/g,
+        '<span class="sym-link" data-job-jump="1">OrderService.java:47</span>'
+      );
+      card.innerHTML = `
+        <div class="flex-between">
+          <strong style="font-size:12px;">#${j.id} ${escHtml(j.title)}</strong>
+          <div style="display:flex; gap:4px;">
+            <span class="pill">${escHtml(j.jdk)}</span>
+            <span class="pill ${j.jvm ? 'pill-warn' : 'pill-accent'}">${j.jvm ? 'JVM' : 'Sin JVM'}</span>
+            <span class="pill ${stCls}">${j.status}</span>
+          </div>
+        </div>
+        <div class="job-out">${outHtml}</div>
+      `;
+      card.querySelectorAll('[data-job-jump]').forEach(lnk => {
+        lnk.addEventListener('click', () => {
+          switchRepo('orders');
+          openFileAndLine('OrderService.java', 47, 'OrderService.validateOrder');
+          switchView('code');
+        });
+      });
+      list.appendChild(card);
+    });
+  }
+
+  function processQueue() {
+    if (jvmBusy) return;
+    const next = jobs.find(j => j.jvm && j.status === 'QUEUED');
+    if (next) startJobExecution(next);
+  }
+
+  function startJobExecution(job) {
+    if (job.jvm) jvmBusy = true;
+    job.status = 'RUNNING';
+    job.out.push(`[JobRunner] JAVA_HOME=${job.jdk} · prioridad BelowNormal`);
+    renderJobs();
+
+    const steps = job.jvm
+      ? [
+          '[maven-trim] Recortando ruido de Maven/Surefire...',
+          job.title.includes('OrderService') && !testFixed
+            ? '[FAIL] OrderServiceTest#rejectsExpiredVip → NPE en OrderService.java:47'
+            : '[OK] BUILD SUCCESS en 1.8 s'
+        ]
+      : ['[stream] Ejecutando en paralelo sin ocupar semáforo JVM...', '[OK] Completado en 0.5 s'];
+
+    let i = 0;
+    const timer = setInterval(() => {
+      job.out.push(steps[i++]);
+      if (i >= steps.length) {
+        clearInterval(timer);
+        job.status = (job.title.includes('OrderService') && !testFixed && job.jvm) ? 'FAILED' : 'DONE';
+        if (job.jvm) { jvmBusy = false; processQueue(); }
+      }
+      renderJobs();
+    }, 850);
+  }
+
+  function launchJob(title, jvm, jdk) {
+    const job = { id: nextJobId++, title, jvm, jdk, status: jvm && jvmBusy ? 'QUEUED' : 'RUNNING', out: [] };
+    if (job.status === 'QUEUED') {
+      job.out.push('[semáforo] En cola FIFO esperando JVM libre...');
+      jobs.push(job);
+      renderJobs();
+    } else {
+      jobs.push(job);
+      startJobExecution(job);
+    }
+  }
+
+  document.getElementById('runJtestBtn').addEventListener('click', () => launchJob('jtest OrderService#validate', true, 'JDK 21'));
+  document.getElementById('runMvnLegacyBtn').addEventListener('click', () => launchJob('mvn test-compile (billing-legacy)', true, 'JDK 8'));
+  document.getElementById('runCopilotBtn').addEventListener('click', () => launchJob('copilot -p explicar validateOrder', false, 'CLI'));
+  document.getElementById('runGitFetchBtn').addEventListener('click', () => launchJob('git fetch --all --prune (serie)', false, 'git.exe'));
+  renderJobs();
+
+  /* ---------------- View 4: IA Dual + Copilot Options + Chat con Memoria ---------------- */
+  const aiModelSel = document.getElementById('aiModelSel');
+  const aiEffortSel = document.getElementById('aiEffortSel');
+  const aiEffortHint = document.getElementById('aiEffortHint');
+  const aiCmdPreview = document.getElementById('aiCmdPreview');
+
+  function isReasoningModel(modelName) {
+    return !/^(gpt-4\.1|gpt-4o|claude-haiku-3\.5)/i.test(modelName.trim());
+  }
+
+  function redactDlp(txt) {
+    return String(txt)
+      .replace(/Bearer\s+[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+/gi, 'Bearer [REDACTED_JWT]')
+      .replace(/\beyJ[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\b/g, '[REDACTED_JWT]')
+      .replace(/\b(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})\b/g, '[REDACTED_IP]');
+  }
+
+  function estimateTokens(txt) {
+    return Math.max(1, Math.ceil(String(txt || '').length / 4));
+  }
+
+  const chatThreads = {
+    'orders-vip-npe.md': {
+      title: 'orders-vip-npe.md',
+      summary: '- Proyecto: orders-api (JDK 21).\n- Foco: OrderService.validateOrder (línea 47) lanza NullPointerException cuando CustomerTier.expiresAt() es null en clientes VIP antiguos.',
+      turns: [
+        { role: 'user', text: '¿Por qué falla OrderServiceTest#rejectsExpiredVip en OrderService.java:47?' },
+        { role: 'assistant', model: 'claude-sonnet-4.5', effort: 'medium', text: 'Porque en clientes migrados tier.expiresAt() puede llegar null y se llama directamente a .isBefore(now()) sin comprobar null.' }
+      ]
+    },
+    'billing-vat-audit.md': {
+      title: 'billing-vat-audit.md',
+      summary: '- Proyecto: billing-legacy (JDK 8).\n- Regla fija: mantener RoundingMode.HALF_UP por auditoría fiscal.',
+      turns: [
+        { role: 'user', text: '¿Podemos migrar BigDecimal a double para acelerar InvoiceJob?' },
+        { role: 'assistant', model: 'gpt-5.4', effort: 'high', text: 'No: double introduce errores de representación binaria y rompería la auditoría fiscal.' }
+      ]
+    }
+  };
+  let curChatId = 'orders-vip-npe.md';
+
+  function buildMemoryMarkdown(th) {
+    const turnsMd = th.turns.map((t, idx) =>
+      t.role === 'user'
+        ? `### Turno ${idx + 1} · Usuario\n${t.text}`
+        : `### Turno ${idx + 1} · Copilot (${t.model}${t.effort ? ' · ' + t.effort : ''})\n${t.text}`
+    ).join('\n\n');
+    return `# Memoria de conversación (${th.title})\n\n## Resumen y decisiones fijadas\n${th.summary}\n\n## Turnos recientes\n${turnsMd}\n`;
+  }
+
+  function updateAiCmdPreview() {
+    const model = aiModelSel.value || 'claude-sonnet-4.5';
+    const supportsEffort = isReasoningModel(model);
+    aiEffortSel.disabled = !supportsEffort;
+    aiEffortHint.style.display = supportsEffort ? 'none' : 'inline';
+    const effortPart = supportsEffort ? ` --reasoning-effort=${aiEffortSel.value}` : '';
+    const isChat = document.getElementById('aiChatPane').style.display !== 'none';
+    aiCmdPreview.textContent = isChat
+      ? `copilot -s --model ${model}${effortPart} -p "@.cockpit/chat/${curChatId} <mensaje filtrado por ai-redact>"`
+      : `copilot -s --model ${model}${effortPart} -p "{{prompt:receta.md}} <contexto filtrado>"`;
+  }
+
+  function syncAiModels() {
+    const raw = (document.getElementById('cfgAllowedModels')?.value || 'claude-sonnet-4.5, gpt-5.4, claude-opus-4.5, gemini-2.5-pro, gpt-4.1');
+    const models = raw.split(',').map(s => s.trim()).filter(Boolean);
+    const prev = aiModelSel.value;
+    aiModelSel.innerHTML = '';
+    models.forEach(m => {
+      const opt = document.createElement('option');
+      opt.value = m;
+      opt.textContent = isReasoningModel(m) ? `${m} (razonador)` : `${m} (rápido)`;
+      aiModelSel.appendChild(opt);
+    });
+    if (prev && models.includes(prev)) aiModelSel.value = prev;
+    updateAiCmdPreview();
+  }
+
+  function renderChatView() {
+    const sel = document.getElementById('chatThreadSel');
+    sel.innerHTML = '';
+    Object.keys(chatThreads).forEach(k => {
+      const o = document.createElement('option');
+      o.value = k; o.textContent = k;
+      sel.appendChild(o);
+    });
+    sel.value = curChatId;
+
+    const th = chatThreads[curChatId];
+    const msgBox = document.getElementById('chatMessages');
+    msgBox.innerHTML = '';
+    th.turns.forEach(t => {
+      const card = document.createElement('div');
+      card.className = 'card-box';
+      card.style.padding = '8px 10px';
+      card.style.background = t.role === 'user' ? 'var(--bg)' : 'var(--elevated)';
+      const head = t.role === 'user'
+        ? '<span class="pill">Tú</span>'
+        : `<span class="pill pill-accent">Copilot · ${escHtml(t.model)}${t.effort ? ' (' + escHtml(t.effort) + ')' : ''}</span>`;
+      card.innerHTML = `<div style="margin-bottom:4px;">${head}</div><div class="small" style="white-space:pre-wrap;">${escHtml(t.text)}</div>`;
+      msgBox.appendChild(card);
+    });
+    msgBox.scrollTop = msgBox.scrollHeight;
+
+    const md = buildMemoryMarkdown(th);
+    document.getElementById('memoryFileLabel').textContent = `.cockpit/chat/${curChatId}`;
+    document.getElementById('memoryTextarea').value = md;
+    document.getElementById('memoryTokensPill').textContent = `~${estimateTokens(md)} tokens`;
+    updateAiCmdPreview();
+  }
+
+  function sendChatMessage(rawText) {
+    const clean = redactDlp((rawText || '').trim());
+    if (!clean) return;
+    const th = chatThreads[curChatId];
+    const model = aiModelSel.value || 'claude-sonnet-4.5';
+    const effort = isReasoningModel(model) ? aiEffortSel.value : null;
+    th.turns.push({ role: 'user', text: clean });
+
+    let reply;
+    if (/batch/i.test(clean)) {
+      reply = 'Sí: OrderBatchJob.run invoca validateOrder (visto en Atlas). Si procesa clientes sin expiresAt(), el batch abortará igual; el chequeo null-safe en línea 47 protege tanto el endpoint REST como el batch.';
+    } else if (/test/i.test(clean)) {
+      reply = 'Puedes añadir un caso con tier.expiresAt() == null en OrderServiceTest usando assertFalse(service.validateOrder(req)). Recuerda que al lanzar jtest pasará por el semáforo JVM.';
+    } else {
+      reply = `Contexto leído de @.cockpit/chat/${curChatId} (${th.turns.length} turnos). Respuesta generada vía copilot -s -p manteniendo el archivo de memoria actualizado y libre de secretos.`;
+    }
+    th.turns.push({ role: 'assistant', model, effort, text: reply });
+    document.getElementById('chatInput').value = '';
+    renderChatView();
+    statusMsgEl.textContent = `Turno -p completado con ${model}${effort ? ' (' + effort + ')' : ''}`;
+  }
+
+  document.getElementById('aiTabChatBtn').addEventListener('click', () => {
+    document.getElementById('aiTabChatBtn').classList.add('active');
+    document.getElementById('aiTabRecipesBtn').classList.remove('active');
+    document.getElementById('aiChatPane').style.display = 'grid';
+    document.getElementById('aiRecipesPane').style.display = 'none';
+    updateAiCmdPreview();
+  });
+  document.getElementById('aiTabRecipesBtn').addEventListener('click', () => {
+    document.getElementById('aiTabRecipesBtn').classList.add('active');
+    document.getElementById('aiTabChatBtn').classList.remove('active');
+    document.getElementById('aiChatPane').style.display = 'none';
+    document.getElementById('aiRecipesPane').style.display = 'grid';
+    updateAiCmdPreview();
+  });
+  aiModelSel.addEventListener('change', updateAiCmdPreview);
+  aiEffortSel.addEventListener('change', updateAiCmdPreview);
+  document.getElementById('chatThreadSel').addEventListener('change', (e) => {
+    curChatId = e.target.value;
+    renderChatView();
+  });
+  document.getElementById('newChatThreadBtn').addEventListener('click', () => {
+    const idx = Object.keys(chatThreads).length + 1;
+    const id = `hilo-${repos[curRepoKey].name}-${idx}.md`;
+    chatThreads[id] = {
+      title: id,
+      summary: `- Proyecto activo: ${repos[curRepoKey].name} (${repos[curRepoKey].jdk}).\n- Memoria inicial vacía lista para conversar con copilot -p.`,
+      turns: []
+    };
+    curChatId = id;
+    renderChatView();
+    statusMsgEl.textContent = `Nuevo archivo de memoria: .cockpit/chat/${id}`;
+  });
+  document.getElementById('chatSendBtn').addEventListener('click', () => sendChatMessage(document.getElementById('chatInput').value));
+  document.getElementById('chatInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); sendChatMessage(e.target.value); }
+  });
+  document.querySelectorAll('[data-quick-chat]').forEach(btn => {
+    btn.addEventListener('click', () => sendChatMessage(btn.dataset.quickChat));
+  });
+  document.getElementById('saveMemBtn').addEventListener('click', () => {
+    const raw = document.getElementById('memoryTextarea').value;
+    const th = chatThreads[curChatId];
+    const m = raw.match(/## Resumen y decisiones fijadas\s*([\s\S]*?)(?:\n## Turnos recientes|$)/);
+    if (m) th.summary = m[1].trim();
+    document.getElementById('memoryTokensPill').textContent = `~${estimateTokens(raw)} tokens`;
+    statusMsgEl.textContent = `Memoria guardada en .cockpit/chat/${curChatId}`;
+  });
+  document.getElementById('compactMemBtn').addEventListener('click', () => {
+    const th = chatThreads[curChatId];
+    const kept = th.turns.slice(-2);
+    const compactedNotes = th.turns.slice(0, -2).map(t => `- [${t.role}] ${t.text.slice(0, 70)}`).join('\n');
+    if (compactedNotes) {
+      th.summary = (th.summary + '\n' + compactedNotes).trim();
+    } else {
+      th.summary = '- Resumen compactado: OrderService.validateOrder requiere chequeo null-safe en tier y expiresAt().';
+    }
+    th.turns = kept;
+    renderChatView();
+    statusMsgEl.textContent = `Memoria compactada (${document.getElementById('memoryTokensPill').textContent})`;
+  });
+
+  document.getElementById('runAiExplainBtn').addEventListener('click', () => {
+    const model = aiModelSel.value;
+    const effort = isReasoningModel(model) ? ` · esfuerzo: ${aiEffortSel.value}` : '';
+    document.getElementById('aiDlpPreview').innerHTML =
+      '<span class="pill pill-ok">DLP ai-redact OK</span> 1 JWT + IP <code>10.42.18.9</code> → <code>[REDACTED]</code> · <strong>~640 tokens</strong>';
+    document.getElementById('aiConsultaOut').innerHTML = `
+      <div class="pill pill-accent" style="margin-bottom:8px;">${escHtml(model)}${escHtml(effort)} · .cockpit/answers/exp-042.md</div>
+      <p style="margin:0 0 8px;"><strong>Qué hace <code>OrderService.validateOrder</code>:</strong></p>
+      <ul style="margin:0; padding-left:18px;">
+        <li>Valida cliente y consulta su nivel VIP en <code>TierRepository.findTier</code>.</li>
+        <li><strong>Causa raíz del fallo:</strong> <code>tier.expiresAt()</code> llega <code>null</code> en clientes migrados, causando NPE en línea 47.</li>
+        <li><strong>Seguridad:</strong> token <code>[REDACTED_JWT]</code> eliminado localmente antes de llamar a <code>copilot -p</code>.</li>
+      </ul>
+    `;
+  });
+
+  const acceptBtn = document.getElementById('acceptDiffBtn');
+  const discardBtn = document.getElementById('discardDiffBtn');
+  const diffBox = document.getElementById('agentDiffBox');
+
+  document.getElementById('runAiFixBtn').addEventListener('click', () => {
+    document.getElementById('agentStateBadge').textContent = 'Diff pendiente de revisión';
+    document.getElementById('agentSnapshotInfo').textContent = 'Snapshot: stash=a9f31c · untracked=[0] · Receta: ai.fix-test';
+    diffBox.innerHTML = `
+      <div class="diff-line muted">--- a/src/main/java/com/acme/orders/service/OrderService.java</div>
+      <div class="diff-line muted">+++ b/src/main/java/com/acme/orders/service/OrderService.java</div>
+      <div class="diff-line muted">@@ -45,4 +45,4 @@</div>
+      <div class="diff-line">     CustomerTier tier = tierRepo.findTier(req.customerId());</div>
+      <div class="diff-line diff-del">-    if (req.isVip() &amp;&amp; tier.expiresAt().isBefore(now)) {</div>
+      <div class="diff-line diff-add">+    if (req.isVip() &amp;&amp; (tier == null || tier.expiresAt() == null || tier.expiresAt().isBefore(now))) {</div>
+      <div class="diff-line">       return false;</div>
+    `;
+    acceptBtn.disabled = false;
+    discardBtn.disabled = false;
+  });
+
+  acceptBtn.addEventListener('click', () => {
+    testFixed = true;
+    const line47 = repos.orders.files['OrderService.java'].lines.find(l => l.num === 47);
+    if (line47) line47.text = PATCHED_LINE_47;
+    document.getElementById('agentStateBadge').textContent = 'Cambio aceptado';
+    document.getElementById('agentSnapshotInfo').innerHTML = '<span class="pill pill-ok">PASS</span> OrderServiceTest#rejectsExpiredVip pasa tras aplicar el parche.';
+    acceptBtn.disabled = true;
+    discardBtn.disabled = true;
+    if (curRepoKey === 'orders' && curFileName === 'OrderService.java') renderCodeView();
+    statusMsgEl.textContent = 'Parche aceptado en línea 47';
+  });
+
+  discardBtn.addEventListener('click', () => {
+    testFixed = false;
+    const line47 = repos.orders.files['OrderService.java'].lines.find(l => l.num === 47);
+    if (line47) line47.text = ORIGINAL_LINE_47;
+    document.getElementById('agentStateBadge').textContent = 'Snapshot restaurado';
+    document.getElementById('agentSnapshotInfo').textContent = 'Copia de trabajo restaurada limpiamente (0 residuos).';
+    diffBox.innerHTML = '<div class="diff-line muted">Diff descartado y snapshot restaurado.</div>';
+    acceptBtn.disabled = true;
+    discardBtn.disabled = true;
+    if (curRepoKey === 'orders' && curFileName === 'OrderService.java') renderCodeView();
+    statusMsgEl.textContent = 'Cambios del agente descartados';
+  });
+
+  /* ---------------- View 5: 47 Tools & Recipes (25 Incluir + 22 Adaptar) ---------------- */
+  const tools47 = [
+    { n:1,  name:'kill-zombies', kind:'Receta JSON', phase:'F2', cat:'VDI', verdict:'Incluir', view:'logs', desc:'Lista y mata procesos huérfanos java.exe/node.exe mediante ProcessHandle respetando el PID del Cockpit.' },
+    { n:2,  name:'prompt-ram', kind:'Módulo nativo', phase:'F0', cat:'VDI', verdict:'Adaptar', view:'logs', desc:'Telemetría continua en la barra inferior vía OperatingSystemMXBean y SSE.' },
+    { n:3,  name:'mvn-cap / java-cap', kind:'Módulo nativo', phase:'F2', cat:'VDI', verdict:'Adaptar', view:'logs', desc:'Política de JobRunner que fija -Xmx e inyecta JAVA_HOME aislado por proyecto.' },
+    { n:4,  name:'vsc-brief', kind:'Receta JSON', phase:'F6', cat:'VDI', verdict:'Incluir', view:'recipes', desc:'Abre VS Code 5 min para pasar la extensión obligatoria y limpia residuales al cerrar.' },
+    { n:5,  name:'disk-slim', kind:'Receta JSON', phase:'F6', cat:'VDI', verdict:'Incluir', view:'recipes', desc:'Localiza carpetas target/ viejas y -SNAPSHOT antiguos en ~/.m2 en modo dry-run.' },
+    { n:7,  name:'port-free', kind:'Receta JSON', phase:'F2', cat:'VDI', verdict:'Incluir', view:'logs', desc:'Muestra qué PID ocupa un puerto (8080, etc.) y permite liberarlo en 1 clic.' },
+    { n:9,  name:'vdi-evidence', kind:'Receta JSON', phase:'F6', cat:'VDI', verdict:'Incluir', view:'settings', desc:'Registra CPU/RAM cada 5 min en CSV para justificar ampliación de VDI ante IT.' },
+    { n:10, name:'nice-build', kind:'Módulo nativo', phase:'F2', cat:'VDI', verdict:'Adaptar', view:'logs', desc:'Lanza compilaciones pesadas con prioridad BelowNormal en Windows para no congelar Teams/RDP.' },
+    { n:11, name:'jfind', kind:'Módulo nativo', phase:'F1', cat:'Java', verdict:'Adaptar', view:'code', desc:'Sustituido por JavaIndex (AST javac en memoria) accesible desde Ctrl+Shift+T.' },
+    { n:12, name:'jrefs', kind:'Módulo nativo', phase:'F1', cat:'Java', verdict:'Adaptar', view:'code', desc:'Búsqueda de usos combinando AST e índice exacto de bytecode (Shift+F12).' },
+    { n:13, name:'jtest', kind:'Módulo + Receta', phase:'F2', cat:'Java', verdict:'Adaptar', view:'code', desc:'Botón inline ▶ Test junto a cada @Test pasando por el semáforo JVM.' },
+    { n:14, name:'pom-why', kind:'Receta JSON', phase:'F2', cat:'Java', verdict:'Incluir', view:'logs', desc:'Ejecuta mvn dependency:tree filtrado y resalta conflictos de versiones transitivas.' },
+    { n:15, name:'api-map', kind:'Módulo nativo', phase:'F5', cat:'Java', verdict:'Adaptar', view:'code', desc:'Tabla de endpoints @*Mapping extraída del AST combinando ruta de clase y método.' },
+    { n:16, name:'trace-open', kind:'Módulo nativo', phase:'F2', cat:'Java', verdict:'Adaptar', view:'logs', desc:'Convierte cada traza com.empresa.* en un enlace directo a archivo:línea.' },
+    { n:17, name:'jpeek', kind:'Módulo nativo', phase:'F5', cat:'Java', verdict:'Adaptar', view:'code', desc:'Inspecciona firmas de clases dentro de JARs de ~/.m2 usando java.lang.classfile en memoria.' },
+    { n:19, name:'prop-diff', kind:'Receta JSON', phase:'F6', cat:'Java', verdict:'Incluir', view:'git', desc:'Compara application-*.yml/properties entre local, dev y pro resaltando claves pisadas.' },
+    { n:20, name:'jschema', kind:'Módulo nativo', phase:'F4', cat:'Java', verdict:'Adaptar', view:'ai', desc:'Extrae solo campos y anotaciones de DTOs/entidades ahorrando ~70% de tokens.' },
+    { n:21, name:'ctx-pack', kind:'Módulo nativo', phase:'F4', cat:'IA', verdict:'Adaptar', view:'code', desc:'Empaqueta nodos seleccionados del Atlas con jschema y filtro DLP ai-redact.' },
+    { n:22, name:'repo-map', kind:'Receta JSON', phase:'F5', cat:'IA', verdict:'Incluir', view:'code', desc:'Usa tokens sobrantes de fin de mes para generar fichas de negocio en .cockpit/maps/.' },
+    { n:23, name:'ask-java', kind:'Receta JSON', phase:'F4', cat:'IA', verdict:'Incluir', view:'ai', desc:'Familia de recetas Consulta con reglas Java corporativas en prompts/*.md.' },
+    { n:24, name:'fix-loop', kind:'Receta JSON', phase:'F4', cat:'IA', verdict:'Incluir', view:'ai', desc:'Bucle supervisado (máx. 3 rondas): jtest → error recortado → Agente → diff → re-test.' },
+    { n:25, name:'ai-redact', kind:'Módulo nativo', phase:'F4', cat:'IA', verdict:'Adaptar', view:'ai', desc:'Middleware DLP obligatorio en servidor que reemplaza JWTs, claves e IPs por [REDACTED].' },
+    { n:26, name:'tok-est', kind:'Módulo nativo', phase:'F4', cat:'IA', verdict:'Adaptar', view:'ai', desc:'Estimador en vivo de tokens antes de lanzar cualquier consulta a copilot -p.' },
+    { n:27, name:'ai-recap', kind:'Receta JSON', phase:'F4', cat:'IA', verdict:'Incluir', view:'ai', desc:'Resume commits y cambios abiertos al final del día en AYER.md.' },
+    { n:28, name:'ai-check', kind:'Receta JSON', phase:'F4', cat:'IA', verdict:'Incluir', view:'logs', desc:'Post-agente: lanza mvn test-compile y busca imports rotos o TODOs dejados por la IA.' },
+    { n:29, name:'bug-to-test', kind:'Receta JSON', phase:'F4', cat:'IA', verdict:'Incluir', view:'ai', desc:'Convierte una traza o JSON erróneo en un test JUnit mínimo reproducible (vía diff).' },
+    { n:30, name:'ticket-split', kind:'Receta JSON', phase:'F4', cat:'IA', verdict:'Incluir', view:'ai', desc:'Desglosa un ticket Jira en subtareas pequeñas cruzando las fichas de repo-map.' },
+    { n:31, name:'repos-status', kind:'Módulo nativo', phase:'F3', cat:'Git', verdict:'Adaptar', view:'git', desc:'Tabla multi-repo integrada en la vista Git con rama, modificados y commits pendientes.' },
+    { n:32, name:'pr-preflight', kind:'Receta JSON', phase:'F4', cat:'Git', verdict:'Incluir', view:'git', desc:'Revisa git diff main...HEAD con checklist Java (NPE, @Transactional, streams, logs).' },
+    { n:33, name:'diff-nav', kind:'Módulo nativo', phase:'F3', cat:'Git', verdict:'Adaptar', view:'git', desc:'Visor de diff nativo con modo Unificado y Lado a lado + Stage/Discard.' },
+    { n:34, name:'gcommit', kind:'Receta JSON', phase:'F4', cat:'Git', verdict:'Incluir', view:'git', desc:'Lee git diff --cached + nombre de rama y propone commit convencional.' },
+    { n:35, name:'branch-brief', kind:'Receta JSON', phase:'F3', cat:'Git', verdict:'Incluir', view:'git', desc:'Resume últimos 5 commits y estadísticas al cambiar a una rama antigua.' },
+    { n:36, name:'git-sweep', kind:'Receta JSON', phase:'F6', cat:'Git', verdict:'Incluir', view:'git', desc:'Lista ramas locales ya fusionadas y permite borrarlas de golpe con confirmación.' },
+    { n:37, name:'git-archeo', kind:'Receta JSON', phase:'F3', cat:'Git', verdict:'Incluir', view:'code', desc:'Envuelve git log -S sobre una selección para ver qué commit introdujo una regla.' },
+    { n:38, name:'wt-hotfix', kind:'Receta JSON', phase:'F6', cat:'Git', verdict:'Incluir', view:'settings', desc:'Crea un git worktree temporal para un hotfix urgente sin invalidar target/ actual.' },
+    { n:39, name:'merge-explain', kind:'Receta JSON', phase:'F4', cat:'Git', verdict:'Incluir', view:'ai', desc:'Extrae bloques en conflicto y resume qué pretendía cada rama.' },
+    { n:40, name:'repos-fetch', kind:'Receta JSON', phase:'F3', cat:'Git', verdict:'Incluir', view:'git', desc:'Ejecuta git fetch --all --prune en serie para no saturar red ni CPU.' },
+    { n:41, name:'http-run', kind:'Receta JSON', phase:'F6', cat:'APIs', verdict:'Incluir', view:'recipes', desc:'Ejecuta ficheros .http usando java.net.http.HttpClient sin abrir Postman.' },
+    { n:43, name:'jwt-peek', kind:'Módulo nativo', phase:'F6', cat:'APIs', verdict:'Adaptar', view:'recipes', desc:'Decodificador offline en JS cliente sin enviar tokens fuera de la máquina.' },
+    { n:44, name:'jhang', kind:'Receta JSON', phase:'F6', cat:'APIs', verdict:'Incluir', view:'logs', desc:'Ejecuta jstack con el JDK del proceso bloqueado y filtra hilos en tus paquetes.' },
+    { n:45, name:'log-watch', kind:'Módulo nativo', phase:'F2', cat:'APIs', verdict:'Adaptar', view:'logs', desc:'Visor de logs por rangos con seguimiento SSE en directo y pausa automática al hacer scroll.' },
+    { n:46, name:'json-diff', kind:'Módulo nativo', phase:'F6', cat:'APIs', verdict:'Adaptar', view:'git', desc:'Normaliza y ordena claves JSON antes de mostrar diferencias en el visor de diff.' },
+    { n:49, name:'build-bench', kind:'Módulo nativo', phase:'F2', cat:'APIs', verdict:'Adaptar', view:'logs', desc:'Registra tiempos históricos de Maven por proyecto y JDK dentro de JobRunner.' },
+    { n:50, name:'gm-dev', kind:'Receta JSON', phase:'F6', cat:'APIs', verdict:'Incluir', view:'logs', desc:'Arranque matutino en 1 clic: kill-zombies + repos-status + AYER.md + RAM libre.' },
+    { n:51, name:'Recortador logs Maven', kind:'Módulo nativo', phase:'F2', cat:'Core', verdict:'Adaptar', view:'logs', desc:'Tu filtro actual integrado como pipeline de salida en JobRunner antes de mostrar o enviar a IA.' },
+    { n:52, name:'Semáforo JVMs', kind:'Módulo nativo', phase:'F2', cat:'Core', verdict:'Adaptar', view:'logs', desc:'Tu semáforo actual integrado como cola FIFO visual en JobRunner (máx. 1 JVM pesada).' },
+    { n:55, name:'Pretext (Word-Wrap)', kind:'Módulo nativo', phase:'F2', cat:'Core', verdict:'Adaptar', view:'logs', desc:'Módulo opcional vendoreado (~15 KB) para medir ajuste de línea en logs largos sin reflow DOM.' }
+  ];
+
+  const recCats = [...new Set(tools47.map(t => t.cat))];
+  const recCatSel = document.getElementById('recCatSel');
+  recCats.forEach(c => {
+    const o = document.createElement('option');
+    o.value = c; o.textContent = c;
+    recCatSel.appendChild(o);
+  });
+
+  let selectedToolN = tools47[0].n;
+  function renderRecipes() {
+    const ph = document.getElementById('recPhaseSel').value;
+    const cat = recCatSel.value;
+    const q = document.getElementById('recSearchInput').value.trim().toLowerCase();
+    const listEl = document.getElementById('recipesList');
+    listEl.innerHTML = '';
+
+    const items = tools47.filter(t => {
+      if (ph !== 'ALL' && t.phase !== ph) return false;
+      if (cat !== 'ALL' && t.cat !== cat) return false;
+      if (q && !(`${t.n} ${t.name} ${t.cat} ${t.phase} ${t.desc}`).toLowerCase().includes(q)) return false;
+      return true;
+    });
+    document.getElementById('recipesCountLabel').textContent = `${items.length} de 47 mostradas`;
+
+    items.forEach(t => {
+      const row = document.createElement('div');
+      row.className = 'recipe-row' + (t.n === selectedToolN ? ' active' : '');
+      const vPill = t.verdict === 'Incluir' ? 'pill-ok' : 'pill-accent';
+      row.innerHTML = `
+        <div>
+          <strong style="font-size:12.5px;">#${t.n} ${escHtml(t.name)}</strong>
+          <div class="small muted">${escHtml(t.desc)}</div>
+        </div>
+        <div style="display:flex; gap:5px; flex-shrink:0;">
+          <span class="pill">${escHtml(t.phase)}</span>
+          <span class="pill">${escHtml(t.cat)}</span>
+          <span class="pill ${vPill}">${escHtml(t.verdict)}</span>
+        </div>
+      `;
+      row.addEventListener('click', () => { selectedToolN = t.n; renderRecipes(); });
+      listEl.appendChild(row);
+    });
+
+    const cur = tools47.find(t => t.n === selectedToolN) || items[0];
+    if (cur) {
+      document.getElementById('recDetailKind').textContent = cur.kind;
+      const sampleJson = cur.kind.includes('Receta')
+        ? JSON.stringify({
+            id: cur.name,
+            title: cur.name,
+            phase: cur.phase,
+            jvm: cur.cat === 'Java' || cur.name === 'ai-check',
+            output: cur.cat === 'IA' ? 'markdown' : 'log',
+            command: cur.cat === 'IA' ? ['copilot', '-p', `{{prompt:${cur.name}.md}}`] : ['java', '-cp', 'out', 'cockpit.Tools', cur.name]
+          }, null, 2)
+        : `// Integrado directamente en el núcleo de Cockpit (${cur.phase})\n// Sin lanzar subprocesos extra ni consumir memoria adicional.`;
+
+      document.getElementById('recDetailPane').innerHTML = `
+        <h3 style="margin:0 0 6px; font-size:15px;">#${cur.n} ${escHtml(cur.name)}</h3>
+        <div style="display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap;">
+          <span class="pill pill-accent">${escHtml(cur.verdict)}</span>
+          <span class="pill">${escHtml(cur.phase)}</span>
+          <span class="pill">${escHtml(cur.cat)}</span>
+        </div>
+        <p class="small" style="margin:0 0 12px;">${escHtml(cur.desc)}</p>
+        <div style="margin-bottom:12px;">
+          <button class="btn btn-sm btn-soft" id="recJumpViewBtn" type="button">Ver dónde vive en la maqueta →</button>
+        </div>
+        <div class="field-label">${cur.kind.includes('Receta') ? 'Ejemplo de receta declarativa (recipes/*.json)' : 'Integración nativa en el motor'}</div>
+        <pre class="card-box mono" style="margin:0; font-size:11.5px; overflow-x:auto;">${escHtml(sampleJson)}</pre>
+      `;
+      document.getElementById('recJumpViewBtn').addEventListener('click', () => switchView(cur.view));
+    }
+  }
+  document.getElementById('recPhaseSel').addEventListener('change', renderRecipes);
+  recCatSel.addEventListener('change', renderRecipes);
+  document.getElementById('recSearchInput').addEventListener('input', renderRecipes);
+  renderRecipes();
+
+  /* ---------------- View 6: Settings & Multi-Repo ---------------- */
+  function renderSettings() {
+    const listEl = document.getElementById('settingsRepoList');
+    listEl.innerHTML = '';
+    Object.entries(repos).forEach(([key, r]) => {
+      const row = document.createElement('div');
+      row.className = 'card-box flex-between';
+      row.style.padding = '8px 10px';
+      row.innerHTML = `
+        <div>
+          <strong>${escHtml(r.name)}</strong> <span class="jdk-pill">${escHtml(r.jdk)}</span>
+          <div class="small mono muted">${escHtml(r.path)} (${escHtml(r.branch)})</div>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <button class="btn btn-sm" data-s-open="${escHtml(key)}" type="button">Abrir</button>
+          <button class="btn btn-sm btn-err" data-s-del="${escHtml(key)}" type="button" ${Object.keys(repos).length <= 1 ? 'disabled' : ''}>Quitar</button>
+        </div>
+      `;
+      row.querySelector('[data-s-open]').addEventListener('click', () => { switchRepo(key); switchView('code'); });
+      row.querySelector('[data-s-del]').addEventListener('click', () => {
+        if (Object.keys(repos).length <= 1) return;
+        delete repos[key];
+        if (curRepoKey === key) curRepoKey = Object.keys(repos)[0];
+        renderRepoTabs();
+        renderCodeView();
+        renderSettings();
+      });
+      listEl.appendChild(row);
+    });
+
+    const projectsJson = {
+      projects: Object.values(repos).map(r => ({
+        name: r.name,
+        root: r.path,
+        jdk: r.jdk.replace('JDK ', '')
+      }))
+    };
+    const allowedModels = document.getElementById('cfgAllowedModels').value.split(',').map(s => s.trim()).filter(Boolean);
+    const cockpitJson = {
+      server: { host: '127.0.0.1', port: 0, idleTimeoutMinutes: Number(document.getElementById('cfgTimeout').value || 240) },
+      jvm: { motor: '25', flags: [document.getElementById('cfgXmx').value, '-XX:+UseCompactObjectHeaders', '-XX:+UseSerialGC'], maxConcurrentBuilds: Number(document.getElementById('cfgMaxJvm').value) },
+      gitAutoExclude: document.getElementById('cfgExclude').value === 'true',
+      copilot: {
+        allowedModels,
+        defaultModel: allowedModels[0] || 'claude-sonnet-4.5',
+        defaultEffort: document.getElementById('cfgDefaultEffort').value,
+        memoryDir: '.cockpit/chat',
+        maxRecentTurns: Number(document.getElementById('cfgMemTurns').value || 6)
+      },
+      jdkMap: {
+        '8': 'C:\\Java\\jdk-8',
+        '11': 'C:\\Java\\jdk-11',
+        '21': 'C:\\Java\\jdk-21',
+        '25': 'C:\\Java\\jdk-25'
+      }
+    };
+    document.getElementById('configJsonPreview').textContent =
+      '// projects.json\n' + JSON.stringify(projectsJson, null, 2) +
+      '\n\n// cockpit.json\n' + JSON.stringify(cockpitJson, null, 2);
+  }
+
+  document.getElementById('addRepoSubmitBtn').addEventListener('click', () => {
+    const rawName = document.getElementById('newRepoName').value.trim() || 'payments-worker';
+    const jdk = document.getElementById('newRepoJdk').value;
+    const pth = document.getElementById('newRepoPath').value.trim() || `C:\\repos\\${rawName}`;
+    const branch = document.getElementById('newRepoBranch').value.trim() || 'develop';
+    const key = rawName.toLowerCase().replace(/[^a-z0-9]+/g, '_') + '_' + (Object.keys(repos).length + 1);
+    const clsName = rawName.replace(/[^a-zA-Z0-9]+(.)/g, (_, c) => c.toUpperCase()).replace(/^./, c => c.toUpperCase()) + 'App.java';
+
+    repos[key] = {
+      name: rawName,
+      path: pth,
+      jdk,
+      branch,
+      modified: 0,
+      ahead: 0,
+      defaultFile: clsName,
+      files: {
+        [clsName]: {
+          pkg: 'com.acme.' + rawName.replace(/[^a-z0-9]/gi, ''),
+          node: rawName + '.run',
+          outline: [{ kind: 'class', name: clsName.replace('.java', ''), line: 2 }],
+          lines: [
+            { num: 1, text: `package com.acme.${rawName.replace(/[^a-z0-9]/gi, '')};` },
+            { num: 2, text: `public class ${clsName.replace('.java', '')} { // Compila con ${jdk}` },
+            { num: 3, text: '  public void run() { /* Configurado dinámicamente en Cockpit */ }' },
+            { num: 4, text: '}' }
+          ]
+        }
+      },
+      graph: {
+        [rawName + '.run']: {
+          file: clsName, line: 3,
+          callers: ['Scheduler.tick'],
+          callees: ['QueueConsumer.poll'],
+          card: `Repositorio ${rawName} configurado con ${jdk} aislado.`
+        }
+      }
+    };
+    document.getElementById('newRepoName').value = '';
+    document.getElementById('newRepoPath').value = '';
+    switchRepo(key);
+    renderSettings();
+    statusMsgEl.textContent = `Repositorio ${rawName} (${jdk}) añadido`;
+  });
+
+  ['cfgXmx', 'cfgMaxJvm', 'cfgTimeout', 'cfgExclude', 'cfgAllowedModels', 'cfgDefaultEffort', 'cfgMemTurns'].forEach(id => {
+    const el = document.getElementById(id);
+    el.addEventListener('change', () => { renderSettings(); syncAiModels(); });
+    if (el.tagName === 'INPUT') el.addEventListener('input', () => { renderSettings(); syncAiModels(); });
+  });
+  document.getElementById('copyConfigJsonBtn').addEventListener('click', () => {
+    const txt = document.getElementById('configJsonPreview').textContent;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).catch(() => {});
+    }
+    statusMsgEl.textContent = 'Configuración JSON lista';
+  });
+
+  /* ---------------- Command Palette Ctrl+K ---------------- */
+  const palModal = document.getElementById('paletteModal');
+  const palInput = document.getElementById('paletteInput');
+  const palList = document.getElementById('paletteList');
+
+  function openPalette() {
+    palModal.classList.add('open');
+    palInput.value = '';
+    renderPalette();
+    palInput.focus();
+  }
+  function closePalette() { palModal.classList.remove('open'); }
+  document.getElementById('openPaletteBtn').addEventListener('click', openPalette);
+  palModal.addEventListener('click', (e) => { if (e.target === palModal) closePalette(); });
+
+  function renderPalette() {
+    const q = palInput.value.trim().toLowerCase();
+    const entries = [
+      { label: 'Archivo: OrderService.java (orders-api · JDK 21)', tag: 'Ctrl+P', act: () => { switchRepo('orders'); openFileAndLine('OrderService.java', 42, 'OrderService.validateOrder'); switchView('code'); } },
+      { label: 'Archivo: VatCalculator.java (billing-legacy · JDK 8)', tag: 'Ctrl+P', act: () => { switchRepo('billing'); openFileAndLine('VatCalculator.java', 4, 'VatCalculator.compute'); switchView('code'); } },
+      { label: 'Símbolo: TokenVerifier.verify (auth-gateway · JDK 25)', tag: 'Ctrl+Shift+T', act: () => { switchRepo('auth'); openFileAndLine('TokenVerifier.java', 3, 'TokenVerifier.verify'); switchView('code'); } },
+      { label: 'Vista: Git y Diff multi-repositorio', tag: 'Git', act: () => switchView('git') },
+      { label: 'Receta: jtest OrderService#validate [Semáforo JVM]', tag: 'Logs', act: () => { switchView('logs'); launchJob('jtest OrderService#validate', true, 'JDK 21'); } },
+      { label: 'IA Dual: Consulta + Agente con Snapshot', tag: 'copilot -p', act: () => switchView('ai') },
+      { label: 'Catálogo: 47 Recetas y Utilidades', tag: 'Recetas', act: () => switchView('recipes') },
+      { label: 'Configuración: Añadir repositorio / Multi-JDK', tag: 'projects.json', act: () => switchView('settings') },
+      { label: 'Explicación del proyecto y Plan por pasos (25 pasos)', tag: 'Plan', act: () => switchView('plan') }
+    ].filter(e => !q || e.label.toLowerCase().includes(q));
+
+    palList.innerHTML = '';
+    entries.forEach(item => {
+      const row = document.createElement('div');
+      row.className = 'palette-item';
+      row.innerHTML = `<span>${escHtml(item.label)}</span><span class="pill pill-accent">${escHtml(item.tag)}</span>`;
+      row.addEventListener('click', () => { closePalette(); item.act(); });
+      palList.appendChild(row);
+    });
+  }
+  palInput.addEventListener('input', renderPalette);
+  palInput.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePalette(); });
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      openPalette();
+    }
+  });
+
+  /* ---------------- View 7: Explain Project & 24-Step Plan ---------------- */
+  function setPlanSubTab(which) {
+    const isExplain = which === 'explain';
+    document.getElementById('planSubExplainBtn').classList.toggle('active', isExplain);
+    document.getElementById('planSubStepsBtn').classList.toggle('active', !isExplain);
+    document.getElementById('planSubExplain').style.display = isExplain ? 'flex' : 'none';
+    document.getElementById('planSubSteps').style.display = isExplain ? 'none' : 'flex';
+  }
+  document.getElementById('planSubExplainBtn').addEventListener('click', () => setPlanSubTab('explain'));
+  document.getElementById('planSubStepsBtn').addEventListener('click', () => setPlanSubTab('steps'));
+
+  const planArchDetails = {
+    browser: {
+      title: '1. Navegador JS Vanilla (≤ 80 MB RAM)',
+      what: 'Una pestaña en el navegador corporativo (Edge/Chrome) con HTML, CSS y módulos ES nativos sin frameworks ni bundlers.',
+      why: 'Virtualiza el editor de código, el diff y los logs (solo ~200 nodos pintados a la vez). Recargable con F5 sin compilación previa.'
+    },
+    security: {
+      title: '2. SecurityFilter (127.0.0.1:0 blindado en 8 capas)',
+      what: 'Puerta de entrada HTTP en puerto efímero asignado por el SO, accesible únicamente con token criptográfico 256-bit.',
+      why: 'Bloquea CSRF (X-Cockpit-Token + Origin/Sec-Fetch-Site), DNS rebinding (Host estricto), traversal (toRealPath) y ejecución arbitraria (lista cerrada sin cmd /c). Si InfoSec vetara puertos, el núcleo desacoplado soporta Plan B Swing/TUI.'
+    },
+    index: {
+      title: '3. JavaIndex (javac AST) + ClassFileGraph (JEP 484)',
+      what: 'Índice en memoria construido con com.sun.source.tree (-source por proyecto) y lectura oficial de bytecode de target/classes.',
+      why: 'Ofrece Ctrl+P, símbolos, F12 ir a definición, api-map y grafo exacto de llamadas sin levantar un servidor eclipse.jdt.ls de 700+ MB por repositorio.'
+    },
+    jobs: {
+      title: '4. JobRunner + Semáforo JVM + LogIndexer',
+      what: 'Cola de tareas sobre Virtual Threads (JEP 491) con exclusión mutua para compilaciones JVM (máx. 1 a la vez) y streaming SSE.',
+      why: 'Impide que dos builds Maven congelen la VDI. Vuelca logs a disco con ring-buffer de 2.000 líneas en RAM e indexa saltos de línea para abrir logs de 500 MB en menos de 1 s.'
+    },
+    toolchains: {
+      title: '5. Toolchains aislados (JDK 8, 11, 21 y 25)',
+      what: 'El motor disfruta de JDK 25 (JEP 484 + JEP 519 Compact Object Headers + AOT Cache), mientras cada proyecto usa su JDK propio.',
+      why: 'JobRunner inyecta JAVA_HOME y PATH únicamente en el ProcessBuilder del proceso hijo, compilando proyectos Java 8 heredados sin tocar variables globales.'
+    },
+    ai: {
+      title: '6. Copilot CLI (-p) Dual + Memoria + DLP',
+      what: 'Permite elegir modelo (--model), esfuerzo (--reasoning-effort), conversar por turnos con @.cockpit/chat/<hilo>.md o lanzar recetas Consulta/Agente.',
+      why: 'SecretRedactor (ai-redact) sustituye JWTs e IPs internas por [REDACTED] antes de salir de la máquina, y el snapshot permite revertir cambios del agente en 1 clic.'
+    }
+  };
+
+  function selectPlanArch(id) {
+    const info = planArchDetails[id];
+    if (!info) return;
+    document.querySelectorAll('.plan-arch-node').forEach(n => {
+      const active = n.dataset.parch === id;
+      n.classList.toggle('selected', active);
+      const rect = n.querySelector('rect');
+      if (rect) {
+        rect.setAttribute('stroke', active ? 'var(--accent)' : 'var(--border-strong)');
+        rect.setAttribute('stroke-width', active ? '2' : '1.3');
+      }
+    });
+    document.getElementById('planArchDetail').innerHTML = `
+      <strong style="font-size:13px; display:block; margin-bottom:4px;">${escHtml(info.title)}</strong>
+      <p class="small" style="margin:0 0 6px;"><strong>Qué hace:</strong> ${escHtml(info.what)}</p>
+      <p class="small muted" style="margin:0;"><strong>Por qué se eligió:</strong> ${escHtml(info.why)}</p>
+    `;
+  }
+  document.querySelectorAll('.plan-arch-node').forEach(n => {
+    n.addEventListener('click', () => selectPlanArch(n.dataset.parch));
+  });
+  selectPlanArch('browser');
+
+  const planAudiences = {
+    dev: {
+      title: 'Discurso para desarrolladores Java',
+      points: [
+        'Cambia entre 3 o 4 microservicios (JDK 8, 11, 21, 25) en una sola pestaña sin esperar a que indexe otro IDE.',
+        'Conserva lo que de verdad usas cada día: Ctrl+P, Ctrl+Shift+T, F12 ir a definición, botón ▶ en @Test, grafo real desde bytecode y visor instantáneo de logs de 500 MB.',
+        'Cuando necesites edición manual rápida, usas un <textarea> instantáneo con CRLF/CP1252 intactos; para refactors pesados mandas a copilot -p y apruebas su diff.',
+        'VS Code no se elimina a la fuerza: se abre solo 5 minutos al terminar la tarea para pasar la extensión obligatoria.'
+      ]
+    },
+    sec: {
+      title: 'Discurso para Seguridad / InfoSec',
+      points: [
+        'Cero software externo instalado, cero npm/CDN y cero .exe sin firma digital: todo corre sobre el java.exe corporativo aprobado (JDK 25) y Edge/Chrome.',
+        'Se descartaron ideas de riesgo como un terminal/keylogger en Rust o congelar procesos vía NtSuspendProcess.',
+        'El socket local escucha solo en 127.0.0.1 con puerto efímero (0), token aleatorio de 256 bits en #token= + cabecera X-Cockpit-Token, CSP estricta, validación de Host/Origin y lista cerrada de recetas sin shell (ProcessBuilder directo).',
+        'Todo prompt a Copilot CLI pasa por SecretRedactor (ai-redact) en local; además el núcleo está desacoplado de HTTP para activar un Plan B sin puerto (Swing/TUI) si fuera necesario.'
+      ]
+    },
+    exec: {
+      title: 'Discurso para Dirección e IT',
+      points: [
+        'Coste de licencias: 0 €. Aprovecha recursos y licencias ya pagadas (JDK, Git, navegador y cuota mensual sobrante de Copilot CLI).',
+        'Reduce la presión de RAM en VDIs de ~3.8 GB a ≤ 200 MB, bajando el swapping de disco y los bloqueos en sesiones remotas.',
+        'Incluye recolección objetiva de métricas (vdi-evidence) para justificar con datos dónde hace falta hardware adicional.',
+        'Construcción incremental por bloques con regla de control: no se inicia el siguiente bloque sin validar el actual durante 1 semana real de trabajo.'
+      ]
+    }
+  };
+
+  function renderAudience(audKey) {
+    document.querySelectorAll('#audienceTabs .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.aud === audKey));
+    const a = planAudiences[audKey];
+    document.getElementById('audienceBody').innerHTML = `
+      <strong style="font-size:13px; display:block; margin-bottom:8px;">${escHtml(a.title)}</strong>
+      <ul class="small" style="margin:0; padding-left:18px; display:flex; flex-direction:column; gap:6px;">
+        ${a.points.map(pt => `<li>${escHtml(pt)}</li>`).join('')}
+      </ul>
+    `;
+  }
+  document.querySelectorAll('#audienceTabs .seg-btn').forEach(b => {
+    b.addEventListener('click', () => renderAudience(b.dataset.aud));
+  });
+  renderAudience('dev');
+
+  const planFaqs = [
+    { q: '¿Por qué no usar VS Code directamente?', a: 'Porque Electron + eclipse.jdt.ls por repositorio + extensiones corporativas superan con facilidad los 2.5–3.8 GB de RAM en VDIs ajustadas. Aquí bajamos a ≤ 200 MB totales y dejamos VS Code únicamente 5 min al final para pasar la extensión obligatoria.' },
+    { q: '¿Qué pasa con el depurador gráfico (breakpoints)?', a: 'No se reimplementa un debugger. Se sustituye por tests unitarios quirúrgicos (@Test inline con jtest), bug-to-test con IA y diagnóstico de bloqueos JVM vía jstack filtrado (jhang).' },
+    { q: '¿Y si un agente de IA rompe código o crea archivos basura?', a: 'Antes de ejecutar una receta Agente, GitBridge guarda un snapshot de archivos rastreados (git stash create) y la lista previa de archivos untracked. Al pulsar Descartar se revierte todo sin dejar residuos.' },
+    { q: '¿Qué ocurre si InfoSec prohíbe abrir incluso 127.0.0.1?', a: 'El motor Java (JavaIndex, ClassFileGraph, JobRunner, LogIndexer, GitBridge) no depende de HTTP. Se sustituye únicamente la fina capa HttpTransport por una interfaz Swing o TUI (Plan B) sin reescribir la lógica.' },
+    { q: '¿Por qué se descartaron 9 de las 56 ideas iniciales?', a: 'Por pragmatismo y seguridad: proc-freeze y un proxy PTY en Rust disparan alertas EDR; go-url y jpath duplican cosas que ya hace el navegador; sql-snap mete credenciales de BD; y calcular grafos con IA es lento frente al bytecode exacto.' },
+    { q: '¿Tengo que esperar 2 meses para empezar a usarlo?', a: 'No. Con el Bloque 1 (Pasos 1–3, ~11 h) ya editas ficheros sin VS Code; con el Bloque 3 (Paso 10, ~37 h acumuladas) ya tienes el MVP diario completo con navegación Java, logs de 500 MB y semáforo.' }
+  ];
+  const faqGrid = document.getElementById('planFaqGrid');
+  planFaqs.forEach(f => {
+    const det = document.createElement('details');
+    det.className = 'faq-item';
+    det.innerHTML = `<summary>${escHtml(f.q)}</summary><p>${escHtml(f.a)}</p>`;
+    faqGrid.appendChild(det);
+  });
+
+  const planSteps = [
+    { id:1,  block:'B1 · Base Segura y Multi-Repo', hours:3,  deps:'Ninguna', title:'Servidor JDK 25 blindado (127.0.0.1:0 + 8 capas)', deliverables:['server/Main.java','server/SecurityFilter.java','cockpit.json','build.cmd','run.cmd'], tools:[], verify:'Arranca en < 1 s en puerto efímero; peticiones sin X-Cockpit-Token o con Host ajeno devuelven 401/403.' },
+    { id:2,  block:'B1 · Base Segura y Multi-Repo', hours:3,  deps:'Paso 1',  title:'Puente de ficheros Windows-safe (FileBridge) y Multi-Repo', deliverables:['server/FileBridge.java','projects.json','.git/info/exclude auto'], tools:[2], verify:'Lee/escribe respetando CRLF/LF y UTF-8/CP1252, bloquea ../ con toRealPath() y emite telemetría RAM por SSE.' },
+    { id:3,  block:'B1 · Base Segura y Multi-Repo', hours:5,  deps:'Paso 2',  title:'Shell Web limpio (Claro/Oscuro) + Visor virtual + Editor <textarea>', deliverables:['web/index.html','web/css/theme.css','web/js/app.js','web/js/tabs.js','web/js/virtual.js','web/js/editor.js'], tools:[], verify:'Editas y guardas un application.yml con detección de conflicto mtime sin abrir VS Code.' },
+
+    { id:4,  block:'B2 · Inteligencia Java sin LSP', hours:5,  deps:'Paso 2',  title:'Indexador AST com.sun.source.tree multi-JDK (-source por proyecto)', deliverables:['server/JavaIndex.java','.cockpit/index.bin'], tools:[11], verify:'Indexa repos JDK 8, 11, 21 y 25 sin errores de palabras reservadas y responde consultas de símbolos en < 20 ms.' },
+    { id:5,  block:'B2 · Inteligencia Java sin LSP', hours:4,  deps:'Pasos 3, 4', title:'Navegación por teclado (Ctrl+P, Ctrl+Shift+T, Ctrl+O, F12, Alt+←/→)', deliverables:['web/js/palette.js','web/js/nav.js','/api/search','/api/symbols','/api/definition'], tools:[12], verify:'Sigues una petición desde un @RestController hasta su Repository usando solo el teclado.' },
+    { id:6,  block:'B2 · Inteligencia Java sin LSP', hours:2,  deps:'Paso 5',  title:'Validación de 1 semana en VDI real (Gate EDR y presupuesto RAM)', deliverables:['Registro métricas VDI','Ajuste -Xmx96m + JEP 519'], tools:[], verify:'Una semana de navegación real sin alertas de seguridad y consumo total ≤ 200 MB.' },
+
+    { id:7,  block:'B3 · Tareas, Semáforo JVM y Logs', hours:5,  deps:'Paso 1',  title:'Motor JobRunner con Virtual Threads, Semáforo JVM y JAVA_HOME aislado', deliverables:['server/JobRunner.java','.cockpit/jobs/<id>.log','Streaming SSE'], tools:[52, 3, 10, 49], verify:'Lanzar 2 builds JVM seguidos encola el segundo en FIFO mientras tareas sin JVM corren en paralelo.' },
+    { id:8,  block:'B3 · Tareas, Semáforo JVM y Logs', hours:3,  deps:'Paso 7',  title:'Motor declarativo RecipeEngine + Recortador Maven + @Test inline', deliverables:['server/RecipeEngine.java','recipes/jtest.json','recipes/pom-why.json','recipes/kill-zombies.json','recipes/port-free.json'], tools:[51, 13, 14, 1, 7], verify:'Clic en ▶ Test junto a un @Test ejecuta Maven con el JDK del repo, recorta ruido y libera puertos/zombis.' },
+    { id:9,  block:'B3 · Tareas, Semáforo JVM y Logs', hours:5,  deps:'Pasos 3, 7', title:'Visor de logs 500 MB por rangos (LogIndexer) + Stacktraces clicables', deliverables:['server/LogIndexer.java','web/js/logs.js'], tools:[45, 16], verify:'Abre un log de 500 MB en < 1 s, filtra por regex en servidor y salta a la línea exacta al clicar una traza.' },
+    { id:10, block:'B3 · Tareas, Semáforo JVM y Logs', hours:2,  deps:'Paso 9',  title:'Adaptador TextMeasurer y soporte opcional de Pretext en Word-Wrap', deliverables:['web/js/text-measurer.js','web/vendor/pretext.js (opcional)'], tools:[55], verify:'Activar Word-Wrap en logs largos mantiene el scroll fluido sin reflows DOM y funciona igual con fallback.' },
+
+    { id:11, block:'B4 · Git y Diff Multi-Repo', hours:4,  deps:'Paso 7',  title:'Puente Git (GitBridge) + Panel Multi-Repo y Fetch secuencial', deliverables:['server/GitBridge.java','web/js/git.js','recipes/repos-fetch.json','recipes/branch-brief.json','recipes/git-archeo.json'], tools:[31, 40, 35, 37], verify:'Tabla repos-status actualizada al instante y git fetch secuencial sin saturar CPU/red de la VDI.' },
+    { id:12, block:'B4 · Git y Diff Multi-Repo', hours:5,  deps:'Paso 11', title:'Visor de Diff virtualizado (Unificado / Lado a lado) + Stage / Discard', deliverables:['web/js/diff.js','/api/git/diff','/api/git/stage','/api/git/discard'], tools:[33], verify:'Revisas, preparas o descartas una PR completa de varios archivos directamente en el Cockpit.' },
+
+    { id:13, block:'B5 · IA Dual Segura (copilot -p)', hours:4,  deps:'Paso 4',  title:'Filtro DLP obligatorio (SecretRedactor), estimador tokens y jschema', deliverables:['server/SecretRedactor.java','web/js/ai-context.js'], tools:[25, 26, 20, 21], verify:'JWTs, claves e IPs internas salen enmascarados como [REDACTED] y DTOs se comprimen un ~70%.' },
+    { id:14, block:'B5 · IA Dual Segura (copilot -p)', hours:4,  deps:'Pasos 8, 13', title:'Recetas Consulta (Solo lectura) y Bandeja de Respuestas Markdown', deliverables:['prompts/*.md','recipes/ai-explain.json','recipes/pr-preflight.json','recipes/gcommit.json','recipes/ai-recap.json','recipes/ticket-split.json','recipes/merge-explain.json','web/js/ai.js'], tools:[23, 32, 34, 27, 30, 39], verify:'Ejecutar consulta a copilot -p sin permisos de escritura y guardar respuesta legible en .cockpit/answers/.' },
+    { id:15, block:'B5 · IA Dual Segura (copilot -p)', hours:4,  deps:'Pasos 8, 13', title:'Selector de Modelo/Esfuerzo y Chat multi-turno con Archivo de Memoria (ChatMemory)', deliverables:['server/ChatMemory.java','.cockpit/chat/<hilo>.md','copilot.allowedModels y --reasoning-effort en cockpit.json y RecipeEngine.java'], tools:[], verify:'Cambias modelo/esfuerzo entre turnos y conversas con copilot -s -p adjuntando memoria compactable.' },
+    { id:16, block:'B5 · IA Dual Segura (copilot -p)', hours:5,  deps:'Pasos 12, 14, 15', title:'Recetas Agente con Snapshot completo (tracked + untracked) y Diff', deliverables:['Snapshot atómico en GitBridge.java','recipes/bug-to-test.json','recipes/ai-check.json'], tools:[29, 28], verify:'El agente edita código, ves el diff contra snapshot, ai-check valida compilación y Descartar borra incluso ficheros nuevos.' },
+    { id:17, block:'B5 · IA Dual Segura (copilot -p)', hours:2,  deps:'Paso 16', title:'Bucle supervisado Test-Fix (fix-loop, máx. 3 rondas)', deliverables:['recipes/fix-loop.json','Orquestador en RecipeEngine.java'], tools:[24], verify:'Un test que falla dispara error recortado → parche IA → aprobación humana → re-ejecución de verificación.' },
+
+    { id:18, block:'B6 · Atlas Bytecode y Mapas', hours:5,  deps:'Paso 4',  title:'Lector de Bytecode java.lang.classfile (JEP 484) + jpeek en JARs', deliverables:['server/ClassFileGraph.java','.cockpit/graph.bin'], tools:[17], verify:'Extrae invocaciones reales método→método de target/classes y firmas de JARs ~/.m2 sin librerías externas.' },
+    { id:19, block:'B6 · Atlas Bytecode y Mapas', hours:4,  deps:'Paso 18', title:'Grafo SVG de vecindario (1-2 saltos) + Mapa de endpoints (api-map)', deliverables:['web/js/atlas.js','Extractor @*Mapping en JavaIndex.java'], tools:[15], verify:'Hacer clic en cualquier nodo vecino pivota el grafo al instante y abre su línea exacta en el editor.' },
+    { id:20, block:'B6 · Atlas Bytecode y Mapas', hours:3,  deps:'Pasos 14, 19', title:'Capa semántica por lotes (repo-map) con tokens de fin de mes', deliverables:['recipes/repo-map.json','prompts/repo-map.md','.cockpit/maps/*.md'], tools:[22], verify:'Genera fichas de reglas de negocio por nodo y las muestra en el Atlas e inyecta en futuras consultas IA.' },
+
+    { id:21, block:'B7 · Extras y Empaquetado Final', hours:4,  deps:'Paso 8',  title:'Cliente HTTP local (.http vía HttpClient) + JWT/JSON offline', deliverables:['server/HttpRunner.java','web/js/http.js','web/js/jwt.js','Modo JSON en diff.js'], tools:[41, 43, 46], verify:'Ejecutas peticiones .http con variables de entorno y decodificas JWT/JSON sin abrir Postman.' },
+    { id:22, block:'B7 · Extras y Empaquetado Final', hours:3,  deps:'Paso 8',  title:'Diagnóstico Java y perfiles Spring (prop-diff, jhang)', deliverables:['recipes/prop-diff.json','recipes/jhang.json'], tools:[19, 44], verify:'Detectas propiedades divergentes entre entornos y capturas hilos bloqueados con el jstack del proceso.' },
+    { id:23, block:'B7 · Extras y Empaquetado Final', hours:3,  deps:'Paso 11', title:'Higiene Git avanzada (git-sweep, wt-hotfix)', deliverables:['recipes/git-sweep.json','recipes/wt-hotfix.json'], tools:[36, 38], verify:'Abres un hotfix en worktree temporal como nueva pestaña del Cockpit sin invalidar target/ actual.' },
+    { id:24, block:'B7 · Extras y Empaquetado Final', hours:3,  deps:'Paso 8',  title:'Mantenimiento VDI, evidencias IT y arranque matutino', deliverables:['recipes/vsc-brief.json','recipes/disk-slim.json','recipes/vdi-evidence.json','recipes/gm-dev.json'], tools:[4, 5, 9, 50], verify:'gm-dev ejecuta limpieza, estado multi-repo y AYER.md en 1 clic; vdi-evidence registra CSV para IT.' },
+    { id:25, block:'B7 · Extras y Empaquetado Final', hours:2,  deps:'Todos',   title:'Empaquetado portable, AOT Cache y auditoría final de seguridad/RAM', deliverables:['setup-aot.cmd','README.md','Suite pruebas 8 capas'], tools:[], verify:'Arranque en frío < 0.5 s con AOT Cache, las 47 utilidades operativas y todas las pruebas de seguridad en verde.' }
+  ];
+
+  const PLAN_STORE_KEY = 'cockpit_plan_done_v1';
+  let planDone = new Set();
+  try {
+    const saved = JSON.parse(localStorage.getItem(PLAN_STORE_KEY) || '[]');
+    if (Array.isArray(saved)) planDone = new Set(saved);
+  } catch (_) {}
+
+  function persistPlanDone() {
+    try { localStorage.setItem(PLAN_STORE_KEY, JSON.stringify([...planDone])); } catch (_) {}
+  }
+
+  let planViewMode = 'cards';
+  const planBlocks = [...new Set(planSteps.map(s => s.block))];
+  const planBlockSel = document.getElementById('planBlockFilter');
+  planBlocks.forEach(b => {
+    const o = document.createElement('option');
+    o.value = b; o.textContent = b;
+    planBlockSel.appendChild(o);
+  });
+
+  function openToolFromPlan(toolNum) {
+    selectedToolN = toolNum;
+    document.getElementById('recPhaseSel').value = 'ALL';
+    recCatSel.value = 'ALL';
+    document.getElementById('recSearchInput').value = '';
+    renderRecipes();
+    switchView('recipes');
+  }
+
+  function renderPlanSteps() {
+    const doneSteps = planSteps.filter(s => planDone.has(s.id));
+    const doneHours = doneSteps.reduce((acc, s) => acc + s.hours, 0);
+    const totalHours = planSteps.reduce((acc, s) => acc + s.hours, 0);
+    const doneTools = new Set();
+    doneSteps.forEach(s => s.tools.forEach(t => doneTools.add(t)));
+
+    document.getElementById('planProgressText').textContent =
+      `${doneSteps.length} / ${planSteps.length} pasos · ${doneHours} / ${totalHours} h · ${doneTools.size} / ${tools47.length} herramientas`;
+    document.getElementById('planProgressBar').style.width = ((doneSteps.length / planSteps.length) * 100).toFixed(1) + '%';
+
+    const blk = planBlockSel.value;
+    const st = document.getElementById('planStatusFilter').value;
+    const q = document.getElementById('planSearchInput').value.trim().toLowerCase();
+
+    const filtered = planSteps.filter(s => {
+      if (blk !== 'ALL' && s.block !== blk) return false;
+      const isDone = planDone.has(s.id);
+      if (st === 'PENDING' && isDone) return false;
+      if (st === 'DONE' && !isDone) return false;
+      if (q) {
+        const toolNames = s.tools.map(tid => {
+          const obj = tools47.find(x => x.n === tid);
+          return obj ? `#${obj.n} ${obj.name}` : String(tid);
+        }).join(' ');
+        const hay = `${s.id} ${s.block} ${s.title} ${s.deliverables.join(' ')} ${toolNames} ${s.verify}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const container = document.getElementById('planStepsContainer');
+    container.innerHTML = '';
+
+    if (planViewMode === 'table') {
+      const wrap = document.createElement('div');
+      wrap.className = 'card-box';
+      wrap.style.padding = '0';
+      wrap.style.overflowX = 'auto';
+      const tbl = document.createElement('table');
+      tbl.innerHTML = `
+        <thead>
+          <tr>
+            <th style="width:44px;">OK</th>
+            <th style="width:65px;">Paso</th>
+            <th style="width:185px;">Bloque</th>
+            <th>Entregables</th>
+            <th style="width:210px;">Herramientas</th>
+            <th style="width:60px;">Horas</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      `;
+      const tb = tbl.querySelector('tbody');
+      filtered.forEach(s => {
+        const isDone = planDone.has(s.id);
+        const tr = document.createElement('tr');
+        const toolChips = s.tools.length
+          ? s.tools.map(tid => {
+              const tObj = tools47.find(x => x.n === tid);
+              return `<button class="tool-chip" data-open-tool="${tid}" type="button">#${tid} ${escHtml(tObj ? tObj.name : '')}</button>`;
+            }).join(' ')
+          : '<span class="small muted">Infraestructura</span>';
+        tr.innerHTML = `
+          <td><input type="checkbox" data-step-cb="${s.id}" ${isDone ? 'checked' : ''} aria-label="Marcar paso ${s.id}"></td>
+          <td class="mono"><strong>P${s.id}</strong></td>
+          <td class="small muted">${escHtml(s.block)}</td>
+          <td><div><strong>${escHtml(s.title)}</strong></div><div class="small mono muted">${escHtml(s.deliverables.join(' · '))}</div></td>
+          <td><div style="display:flex; gap:4px; flex-wrap:wrap;">${toolChips}</div></td>
+          <td class="mono">${s.hours} h</td>
+        `;
+        tb.appendChild(tr);
+      });
+      wrap.appendChild(tbl);
+      container.appendChild(wrap);
+    } else {
+      filtered.forEach(s => {
+        const isDone = planDone.has(s.id);
+        const card = document.createElement('div');
+        card.className = 'step-card' + (isDone ? ' done' : '');
+        const toolHtml = s.tools.length
+          ? s.tools.map(tid => {
+              const tObj = tools47.find(x => x.n === tid);
+              return `<button class="tool-chip" data-open-tool="${tid}" type="button">#${tid} ${escHtml(tObj ? tObj.name : '')}</button>`;
+            }).join('')
+          : '<span class="pill">Infraestructura base</span>';
+        card.innerHTML = `
+          <div class="flex-between">
+            <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+              <input type="checkbox" data-step-cb="${s.id}" ${isDone ? 'checked' : ''}>
+              <strong style="font-size:13px;">Paso ${s.id}: ${escHtml(s.title)}</strong>
+            </label>
+            <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
+              <span class="pill">${escHtml(s.block)}</span>
+              <span class="pill pill-accent">${s.hours} h</span>
+              <span class="pill">Req: ${escHtml(s.deps)}</span>
+            </div>
+          </div>
+          <div class="small"><strong>Entregables:</strong> <span class="mono muted">${escHtml(s.deliverables.join(' · '))}</span></div>
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <span class="small"><strong>Herramientas:</strong></span> ${toolHtml}
+          </div>
+          <div class="small muted"><strong>Criterio de terminado:</strong> ${escHtml(s.verify)}</div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    container.querySelectorAll('[data-step-cb]').forEach(cb => {
+      cb.addEventListener('change', () => {
+        const id = Number(cb.dataset.stepCb);
+        if (cb.checked) planDone.add(id); else planDone.delete(id);
+        persistPlanDone();
+        renderPlanSteps();
+      });
+    });
+    container.querySelectorAll('[data-open-tool]').forEach(btn => {
+      btn.addEventListener('click', () => openToolFromPlan(Number(btn.dataset.openTool)));
+    });
+  }
+
+  document.getElementById('planModeCardsBtn').addEventListener('click', () => {
+    planViewMode = 'cards';
+    document.getElementById('planModeCardsBtn').classList.add('active');
+    document.getElementById('planModeTableBtn').classList.remove('active');
+    renderPlanSteps();
+  });
+  document.getElementById('planModeTableBtn').addEventListener('click', () => {
+    planViewMode = 'table';
+    document.getElementById('planModeTableBtn').classList.add('active');
+    document.getElementById('planModeCardsBtn').classList.remove('active');
+    renderPlanSteps();
+  });
+  planBlockSel.addEventListener('change', renderPlanSteps);
+  document.getElementById('planStatusFilter').addEventListener('change', renderPlanSteps);
+  document.getElementById('planSearchInput').addEventListener('input', renderPlanSteps);
+  document.getElementById('planResetBtn').addEventListener('click', () => {
+    planDone.clear();
+    persistPlanDone();
+    renderPlanSteps();
+  });
+  renderPlanSteps();
+
+  /* ---------------- Guided Tutorial (10 Steps) ---------------- */
+  const tourSteps = [
+    {
+      title: '1. Qué es Cockpit y por qué es tan ligero',
+      body: 'Una única pestaña del navegador (< 80 MB) conectada a un motor local en JDK 25 (≤ 120 MB RSS). Sin Electron ni eclipse.jdt.ls residente: toda la UI usa superficies neutras y scroll independiente por panel.',
+      view: 'code', focus: 'tour-rail'
+    },
+    {
+      title: '2. Varios repositorios en pestañas (Multi-JDK)',
+      body: 'Cambia entre orders-api (JDK 21), billing-legacy (JDK 8) y auth-gateway (JDK 25) al instante. Sus índices viven en RAM y cada compilación inyecta su JAVA_HOME aislado solo en el proceso hijo.',
+      view: 'code', focus: 'tour-topbar'
+    },
+    {
+      title: '3. Paleta Ctrl+K y navegación Java sin LSP',
+      body: 'JavaIndex usa el árbol oficial de javac (-source por proyecto) para darte Ctrl+P, búsqueda de símbolos, esquema del archivo y saltos F12 (haz clic en validateOrder en el código para probarlo).',
+      view: 'code', focus: 'openPaletteBtn'
+    },
+    {
+      title: '4. Visor virtual + Edición segura (<textarea>)',
+      body: 'El visor solo pinta las líneas visibles. Pulsa "Editar" para abrir un <textarea> ligero con Tab, Ctrl+S, preservación de CRLF/CP1252 y detección de colisiones mtime si un agente toca el archivo.',
+      view: 'code', focus: 'tour-editor'
+    },
+    {
+      title: '5. Atlas de llamadas (java.lang.classfile)',
+      body: 'El grafo lateral se calcula desde el bytecode real (JEP 484) a coste 0 tokens. Haz clic en los nodos para pivotar o pulsa "+ Contexto IA" para empaquetar las fichas generadas a fin de mes.',
+      view: 'code', focus: 'tour-atlas', extra: () => setInspectorTab('atlas')
+    },
+    {
+      title: '6. Git y Diff multi-repositorio',
+      body: 'La tabla repos-status muestra ramas y cambios de todos tus proyectos. Abajo revisas el diff unificado o lado a lado, preparas el stage o pides un mensaje de commit con gcommit IA.',
+      view: 'git', focus: 'tour-git'
+    },
+    {
+      title: '7. Logs de 500 MB y Semáforo de JVMs',
+      body: 'El visor indexa offsets en disco y pide solo el rango visible (con Pretext opcional al activar Word-Wrap). El JobRunner encola las tareas JVM (máx. 1 a la vez) mientras Git o IA corren en paralelo.',
+      view: 'logs', focus: 'tour-logs'
+    },
+    {
+      title: '8. Copilot -p: Modelo, Esfuerzo y Chat con Memoria',
+      body: 'Eliges el modelo permitido y su nivel de esfuerzo (--reasoning-effort), conversas por turnos pasando un archivo .cockpit/chat/*.md (editable y compactable) o lanzas recetas Consulta/Agente con DLP.',
+      view: 'ai', focus: 'tour-ai'
+    },
+    {
+      title: '9. Cómo añadir repos, configurar JDKs y modelos Copilot',
+      body: 'En Configuración gestionas projects.json (rutas y JDKs 8/11/21/25) y cockpit.json (-Xmx, semáforo, modelos Copilot permitidos). En la cuadrícula tienes las 47 herramientas.',
+      view: 'settings', focus: 'tour-settings'
+    },
+    {
+      title: '10. Explicación del proyecto y Plan de 25 pasos con entregables',
+      body: 'En "Proyecto y Plan" tienes la guía lista para explicárselo a desarrolladores, Seguridad o Dirección, y el checklist detallado de los 25 pasos (92 h) con archivos entregables y sus 47 herramientas.',
+      view: 'plan', focus: 'planSubTabs', extra: () => setPlanSubTab('explain')
+    }
+  ];
+
+  let curTourStep = 0;
+  const tourCard = document.getElementById('tourCard');
+  const tourJump = document.getElementById('tourJumpSelect');
+  tourSteps.forEach((s, i) => {
+    const o = document.createElement('option');
+    o.value = String(i);
+    o.textContent = s.title;
+    tourJump.appendChild(o);
+  });
+
+  function clearTourFocus() {
+    document.querySelectorAll('.tour-focus').forEach(el => el.classList.remove('tour-focus'));
+  }
+
+  function renderTourStep(idx) {
+    curTourStep = Math.max(0, Math.min(tourSteps.length - 1, idx));
+    const s = tourSteps[curTourStep];
+    switchView(s.view);
+    if (s.extra) s.extra();
+    clearTourFocus();
+    const target = document.getElementById(s.focus);
+    if (target) target.classList.add('tour-focus');
+
+    document.getElementById('tourStepPill').textContent = `Paso ${curTourStep + 1} de ${tourSteps.length}`;
+    document.getElementById('statusTourBtn').textContent = `Tutorial ${curTourStep + 1}/${tourSteps.length}`;
+    document.getElementById('tourTitle').textContent = s.title;
+    document.getElementById('tourBody').textContent = s.body;
+    tourJump.value = String(curTourStep);
+    document.getElementById('tourPrevBtn').disabled = curTourStep === 0;
+    document.getElementById('tourNextBtn').textContent = curTourStep === tourSteps.length - 1 ? 'Finalizar ✓' : 'Siguiente →';
+  }
+
+  document.getElementById('tourPrevBtn').addEventListener('click', () => renderTourStep(curTourStep - 1));
+  document.getElementById('tourNextBtn').addEventListener('click', () => {
+    if (curTourStep >= tourSteps.length - 1) {
+      tourCard.classList.remove('open');
+      clearTourFocus();
+    } else {
+      renderTourStep(curTourStep + 1);
+    }
+  });
+  tourJump.addEventListener('change', () => renderTourStep(Number(tourJump.value)));
+  document.getElementById('tourCloseBtn').addEventListener('click', () => {
+    tourCard.classList.remove('open');
+    clearTourFocus();
+  });
+  document.getElementById('openTourBtn').addEventListener('click', () => {
+    tourCard.classList.add('open');
+    renderTourStep(curTourStep);
+  });
+  document.getElementById('statusTourBtn').addEventListener('click', () => {
+    tourCard.classList.add('open');
+    renderTourStep(curTourStep);
+  });
+
+  /* Init */
+  syncAiModels();
+  renderChatView();
+  renderRepoTabs();
+  renderCodeView();
+  renderSettings();
+  renderTourStep(0);
+})();
+</script>
+</body>
+</html>

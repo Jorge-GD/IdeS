@@ -1,0 +1,1918 @@
+diff --git a/docs/maquetas/vscode-a.html b/docs/maquetas/vscode-a.html
+new file mode 100644
+index 0000000..ff470db
+--- /dev/null
++++ b/docs/maquetas/vscode-a.html
+@@ -0,0 +1,889 @@
++<!DOCTYPE html>
++<html lang="es">
++<head>
++<meta charset="UTF-8">
++<meta name="viewport" content="width=device-width, initial-scale=1.0">
++<title>IdeFalso — Maqueta VS Code A (panel inferior bajo editor)</title>
++<link rel="icon" href="data:,">
++<style>
++:root{
++  color-scheme:light;
++  --bg:#ffffff;--panel:#f8fafc;--elev:#f1f5f9;--hover:#e2e8f0;
++  --bd:#d8e0ea;--bd2:#b8c4d4;--bd-in:#707d8f;--fg:#0f172a;--fg2:#475569;--fg3:#4f5d6e;
++  --ac:#2563eb;--ac-hover:#1d4ed8;--ac-fg:#1d4ed8;--ac-ring:#2563eb;--ac-bg:#eff6ff;
++  --ok:#166534;--ok-bg:#f0fdf4;--ok-bd:#bbf7d0;
++  --warn:#92400e;--warn-bg:#fef3c7;--warn-bd:#fde68a;--warn-dot:#b45309;
++  --err:#be123c;--err-bg:#fff1f2;--err-bd:#fecdd3;
++  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
++  --mono:"Cascadia Mono",Consolas,ui-monospace,monospace;
++}
++html[data-theme="dark"]{
++  color-scheme:dark;
++  --bg:#0d1117;--panel:#161b22;--elev:#1f242c;--hover:#29303b;
++  --bd:#30363d;--bd2:#48505a;--bd-in:#768390;--fg:#e6edf3;--fg2:#adbac7;--fg3:#9ba5b1;
++  --ac:#2563eb;--ac-hover:#1d4ed8;--ac-fg:#79b8ff;--ac-ring:#60a5fa;--ac-bg:rgba(59,130,246,0.16);
++  --ok:#4ade80;--ok-bg:rgba(63,185,80,0.14);--ok-bd:rgba(74,222,128,0.35);
++  --warn:#fbbf24;--warn-bg:rgba(210,153,34,0.16);--warn-bd:rgba(251,191,36,0.35);--warn-dot:#fbbf24;
++  --err:#fb7185;--err-bg:rgba(248,81,73,0.16);--err-bd:rgba(251,113,133,0.35);
++}
++*{box-sizing:border-box}
++html,body{margin:0;padding:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:13px;line-height:20px}
++code,pre,kbd,.mono{font-family:var(--mono)}
++button,input,textarea,select{font-family:inherit;font-size:13px;color:inherit}
++::placeholder{color:var(--fg3);opacity:1}
++:where(button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--ac-ring);outline-offset:-2px}
++.ref:focus-visible{outline-offset:1px}
++button{cursor:pointer;background:transparent;border:1px solid var(--bd2);border-radius:4px;padding:0 8px;height:28px;display:inline-flex;align-items:center;justify-content:center;gap:4px;line-height:20px;white-space:nowrap}
++button:hover{background:var(--hover)}
++button:disabled{opacity:0.55;cursor:default}
++.btn-sm{height:24px;font-size:12px;padding:0 8px}
++.btn-icon{width:24px;height:24px;padding:0;font-size:13px}
++.btn-ghost{border-color:transparent;color:var(--fg2)}
++.btn-ghost:hover,.tab:hover,.pal-trigger:hover,.sec-tog:hover,.titem:hover,.ichip:hover,.crumb-sym:hover,.st-btn:hover{background:var(--hover);color:var(--fg)}
++.btn-p{background:var(--ac);color:#ffffff;border-color:var(--ac);font-weight:600}
++.btn-p:hover{background:var(--ac-hover);border-color:var(--ac-hover);color:#ffffff}
++.btn-danger{background:var(--err-bg);color:var(--err);border-color:var(--err-bd)}
++.btn-danger:hover{background:var(--err);color:#ffffff}
++.hidden{display:none!important}
++
++.shell{display:flex;flex-direction:column;height:100vh;width:100vw;overflow:hidden;position:relative}
++.topbar{height:40px;flex-shrink:0;background:var(--panel);border-bottom:1px solid var(--bd);display:flex;align-items:center;justify-content:space-between;padding:0 12px;gap:8px}
++.tabs{display:flex;align-items:center;gap:4px;min-width:0;overflow:hidden}
++.tab{height:28px;padding:0 8px;gap:8px;border:none;border-radius:4px;color:var(--fg2);flex-shrink:0;font-size:13px}
++.tab.active{color:var(--fg);font-weight:600;box-shadow:inset 0 -2px 0 var(--ac-ring);border-radius:4px 4px 0 0}
++.jdk,.kbd{font-size:12px;color:var(--fg3);flex-shrink:0}
++.jdk{font-family:var(--mono)}
++.dot{width:8px;height:8px;border-radius:50%;background:var(--warn-dot);flex-shrink:0;display:inline-block}
++.top-r{display:flex;align-items:center;gap:8px;flex-shrink:0}
++.pal-trigger{height:28px;padding:0 8px;gap:8px;border:1px solid var(--bd-in);background:var(--bg);color:var(--fg2);font-size:12px;flex-shrink:0}
++.head-sel{height:24px;max-width:168px;padding:0 4px;font-family:var(--mono);font-size:12px;color:var(--fg);background:var(--bg);border:1px solid var(--bd-in);border-radius:4px}
++.chk-lbl{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--fg2);cursor:pointer;min-height:24px}
++
++/* Disposicion A: main es fila (lateral | centro-con-panel-inferior | chat altura completa) */
++.main{flex:1;min-height:0;display:flex;overflow:hidden;border-bottom:1px solid var(--bd)}
++.pane-l{width:216px;flex-shrink:0;background:var(--panel);border-right:1px solid var(--bd);display:flex;flex-direction:column;min-height:0;overflow:hidden}
++.pane-l.collapsed{display:none}
++.center-col{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--bg)}
++.pane-chat{width:340px;flex-shrink:0;background:var(--bg);border-left:1px solid var(--bd);display:flex;flex-direction:column;min-height:0;overflow:hidden}
++.pane-chat.collapsed{display:none}
++@media(min-width:1420px){
++  .pane-l{width:232px}
++  .pane-chat{width:380px}
++}
++
++/* Barra lateral izquierda */
++.sec{display:flex;flex-direction:column;border-bottom:1px solid var(--bd);flex-shrink:0}
++.sec.grow{flex:1;min-height:0}
++.sec:last-child{border-bottom:none}
++.sec-h{height:32px;display:flex;align-items:center;justify-content:space-between;padding:0 8px;gap:4px;flex-shrink:0}
++.sec-tog{flex:1;min-width:0;height:24px;justify-content:flex-start;border:none;padding:0 4px;font-size:12px;font-weight:600;color:var(--fg2)}
++.sec-b{padding:0 8px 8px;display:flex;flex-direction:column;gap:8px;min-height:0}
++.sec.grow .sec-b{flex:1;padding:0 0 8px;gap:4px}
++.search-wrap{padding:0 8px 4px}
++.in-txt{width:100%;height:28px;padding:0 8px;background:var(--bg);border:1px solid var(--bd-in);border-radius:4px;font-size:12px}
++.tree{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column}
++.titem{width:100%;height:28px;padding:0 8px;border:none;border-radius:0;justify-content:space-between;gap:6px;font-size:12px;color:var(--fg2);flex-shrink:0}
++.titem.active{background:var(--elev);color:var(--fg);font-weight:600;box-shadow:inset 2px 0 0 var(--ac-ring)}
++.titem-l{display:flex;align-items:center;gap:4px;min-width:0;overflow:hidden}
++.titem-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
++.git-badge{display:inline-block;margin-left:auto;padding:0 5px;border-radius:4px;font:600 10px/15px var(--mono);background:var(--elev);color:var(--fg2);flex-shrink:0}
++.git-badge.git-M{background:var(--warn-bg);color:var(--warn)}
++.git-badge.git-A{background:var(--ok-bg);color:var(--ok)}
++.git-badge.git-D{background:var(--err-bg);color:var(--err)}
++.task-row{display:flex;gap:4px;flex-wrap:wrap}
++.task-row button{flex:1;min-width:56px;height:28px;font-size:12px;background:var(--bg)}
++.task-msg{font-size:12px;color:var(--fg2);margin:0}
++.g-list{display:flex;flex-direction:column;gap:4px;font-size:12px}
++.g-row{min-height:24px;line-height:20px;color:var(--fg2);padding:0 4px;display:flex;align-items:center;justify-content:space-between;gap:8px}
++.st-ok{color:var(--ok);font-weight:600}
++
++/* Editor / Diff central */
++.ed-pane{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--bg);overflow:hidden}
++.ed-head,.center-head{height:32px;flex-shrink:0;padding:0 8px;border-bottom:1px solid var(--bd);background:var(--panel);display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
++.ed-head{padding:0 8px 0 12px}
++.crumbs{display:flex;align-items:center;gap:4px;min-width:0;font-family:var(--mono);font-size:12px;overflow:hidden}
++.crumb-dir,.crumb-sep{color:var(--fg3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
++.crumb-file{font-weight:600;color:var(--fg);flex-shrink:0}
++.ed-acts{display:flex;align-items:center;gap:4px;flex-shrink:0}
++.diff-bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:6px 12px;border-bottom:1px solid var(--bd);background:var(--panel);flex-shrink:0}
++.diff-bar-l,.diff-bar-r{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
++.diff-title{font-weight:600;font-size:12px;color:var(--fg)}
++.diff-summary{font-family:var(--mono);font-size:12px;color:var(--fg2)}
++.v-chip{height:24px;padding:0 8px;border-radius:4px;font-family:var(--mono);font-size:11px;font-weight:700;border:1px solid currentColor;display:inline-flex;align-items:center;gap:4px}
++.v-chip.st-verde{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-bd)}
++.v-chip.st-warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd)}
++.v-chip.st-err{background:var(--err-bg);color:var(--err);border-color:var(--err-bd)}
++.diff-files{display:flex;flex-wrap:wrap;gap:4px;padding:6px 12px;border-bottom:1px solid var(--bd);background:var(--bg);flex-shrink:0}
++.diff-file-chip{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:4px;border:1px solid var(--bd2);background:var(--panel);font-family:var(--mono);font-size:12px;color:var(--fg2)}
++.diff-file-chip.active{border-color:var(--ac-ring);color:var(--fg);font-weight:600;background:var(--ac-bg)}
++.diff-table-wrap{flex:1;min-height:0;overflow:auto;background:var(--bg)}
++.diff-sbs{width:100%;border-collapse:collapse;font:12px/18px var(--mono);table-layout:fixed}
++.diff-ln{width:36px;text-align:right;padding:1px 6px;color:var(--fg3);user-select:none;border-right:1px solid var(--bd)}
++.diff-tx{padding:1px 8px;white-space:pre-wrap;word-break:break-word;vertical-align:top}
++.diff-del{background:var(--err-bg)}
++.diff-add{background:var(--ok-bg)}
++.diff-empty{background:var(--panel)}
++.diff-row-hunk td{background:var(--elev);color:var(--fg2);padding:4px 8px;font-weight:600;border-top:1px solid var(--bd);border-bottom:1px solid var(--bd)}
++.diff-row-hl td{box-shadow:inset 0 0 0 1px var(--ac-ring);background:var(--ac-bg)}
++
++/* Panel inferior (Problemas / Salida) */
++.bottom-panel{flex-shrink:0;border-top:1px solid var(--bd);background:var(--panel);display:flex;flex-direction:column;height:184px;min-height:28px}
++.bottom-panel.collapsed{height:28px}
++.bp-bar{height:28px;flex-shrink:0;padding:0 8px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid var(--bd);background:var(--panel)}
++.bottom-panel.collapsed .bp-bar{border-bottom:none}
++.bp-tabs{display:flex;align-items:center;gap:4px}
++.bp-tab{height:24px;padding:0 8px;border:none;border-radius:4px;font-size:12px;font-weight:600;color:var(--fg2);gap:6px}
++.bp-tab.active{color:var(--fg);background:var(--bg);box-shadow:inset 0 -2px 0 var(--ac-ring)}
++.bp-badge{font-family:var(--mono);font-size:11px;padding:0 5px;border-radius:4px;background:var(--elev);color:var(--fg2)}
++.bp-badge.st-err{background:var(--err-bg);color:var(--err)}
++.bp-badge.st-warn{background:var(--warn-bg);color:var(--warn)}
++.bp-badge.st-ok{background:var(--ok-bg);color:var(--ok)}
++.bp-r{display:flex;align-items:center;gap:8px;min-width:0}
++.bp-sum{font-family:var(--mono);font-size:11px;color:var(--fg2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
++.bp-body{flex:1;min-height:0;overflow:auto;background:var(--bg);padding:8px 12px}
++.bottom-panel.collapsed .bp-body{display:none}
++.prob-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid var(--bd)}
++.prob-head-l{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
++.prob-msg{font-weight:600;font-size:12px}
++.prob-msg.st-verde{color:var(--ok)}
++.prob-msg.st-warn{color:var(--warn)}
++.prob-msg.st-err{color:var(--err)}
++.prob-counts,.prob-time{font-family:var(--mono);font-size:11px;color:var(--fg2)}
++.v-stale{font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn-bd)}
++.prob-list{display:flex;flex-direction:column;gap:4px}
++.prob-row{display:flex;align-items:baseline;gap:8px;font-size:12px;line-height:18px;flex-wrap:wrap}
++.v-code{font-family:var(--mono);font-size:11px;font-weight:600;padding:0 5px;border-radius:4px;background:var(--panel);border:1px solid var(--bd2);color:var(--fg);white-space:nowrap}
++.v-code.st-err{background:var(--err-bg);color:var(--err);border-color:var(--err-bd)}
++.v-code.st-warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd)}
++.v-errline{font-family:var(--mono);font-size:11px;color:var(--fg2);word-break:break-word}
++.out-pre{margin:0;font-family:var(--mono);font-size:11px;line-height:16px;color:var(--fg2);white-space:pre-wrap;word-break:break-word}
++
++/* Chat derecho */
++.chips,.head-r{display:flex;align-items:center;gap:4px;min-width:0}
++.chips{overflow:hidden}
++.head-r{flex-shrink:0}
++.ichip{height:24px;padding:0 6px;font-family:var(--mono);font-size:11px;color:var(--fg2);background:var(--bg);border:1px solid var(--bd2);border-radius:4px;flex-shrink:0}
++.ichip.active{color:var(--fg);font-weight:600;box-shadow:inset 0 -2px 0 var(--ac-ring)}
++.model-lbl{font-family:var(--mono);font-size:11px;color:var(--fg2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px}
++.chat{flex:1;min-height:0;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:12px}
++.msg{font-size:13px;line-height:20px}
++.msg.user{background:var(--elev);border-radius:4px;padding:8px 12px}
++.msg.agent{padding:4px 0}
++.msg-role{font-size:12px;font-weight:600;color:var(--fg2);margin-bottom:4px;display:flex;align-items:center;gap:8px}
++.msg-body{margin:0;white-space:pre-wrap;word-break:break-word}
++.ref{color:var(--ac-fg);font-family:var(--mono);font-size:12px;text-decoration:underline;border:none;border-radius:0;padding:0;height:auto;display:inline;line-height:inherit;background:transparent}
++.ref:hover{background:var(--ac-bg)}
++.turn-metrics{margin-top:6px;font-family:var(--mono);font-size:11px;color:var(--fg2)}
++.hcard{margin-top:8px;border:1px solid var(--bd2);border-radius:4px;background:var(--panel);padding:6px 8px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--fg2)}
++.hcard-t{font-weight:600;color:var(--fg)}
++.tag{font-size:11px;padding:0 6px;border-radius:4px;background:var(--elev);color:var(--fg2);border:1px solid var(--bd2);white-space:nowrap;font-family:var(--mono)}
++.chat-in{padding:4px 12px 8px;border-top:1px solid var(--bd);background:var(--panel);display:flex;flex-direction:column;gap:4px;flex-shrink:0}
++.chat-opts{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:24px;flex-wrap:wrap}
++.chat-opts-l,.chat-opts-r{display:flex;align-items:center;gap:6px;min-width:0}
++.chat-in-box{width:100%;display:flex;align-items:flex-end;gap:8px}
++.chat-ta{flex:1;min-width:0;min-height:40px;max-height:112px;padding:8px 10px;background:var(--bg);border:1px solid var(--bd-in);border-radius:4px;font-size:13px;line-height:20px;resize:none}
++.send-btn{height:40px;padding:0 12px;flex-shrink:0}
++
++/* Barra de estado */
++.status{height:24px;flex-shrink:0;background:var(--elev);padding:0 12px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;color:var(--fg2);overflow:hidden}
++.st-grp{display:flex;align-items:center;gap:12px;white-space:nowrap;min-width:0}
++.st-btn{height:20px;padding:0 6px;border:1px solid transparent;border-radius:4px;font-size:11px;font-family:var(--mono);font-weight:600}
++.st-btn.st-verde{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-bd)}
++.st-btn.st-warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd)}
++.st-btn.st-err{background:var(--err-bg);color:var(--err);border-color:var(--err-bd)}
++
++/* Paleta Ctrl+K */
++.overlay{position:absolute;inset:0;background:rgba(15,23,42,0.36);display:flex;justify-content:center;align-items:flex-start;padding-top:64px;z-index:25}
++.palette{width:560px;max-width:92vw;background:var(--bg);border:1px solid var(--bd-in);border-radius:4px;overflow:hidden}
++.pal-in{width:100%;height:40px;padding:0 12px;border:none;border-bottom:1px solid var(--bd);background:var(--bg);font-size:13px}
++.pal-list{max-height:280px;overflow-y:auto;padding:4px 0}
++.pal-item{width:100%;height:32px;padding:0 12px;border:none;border-radius:0;justify-content:space-between;gap:12px;font-size:12px;color:var(--fg)}
++.pal-item:hover,.pal-item.sel{background:var(--elev)}
++.pal-r{font-family:var(--mono);font-size:12px;color:var(--fg2);white-space:nowrap;flex-shrink:0}
++</style>
++</head>
++<body>
++<div class="shell">
++  <header class="topbar">
++    <nav class="tabs" aria-label="Repositorios">
++      <button class="tab active" type="button"><span>orders-api</span><span class="jdk">JDK 21</span><span class="dot" title="Cambios en delta"></span></button>
++      <button class="tab" type="button"><span>billing-worker</span><span class="jdk">JDK 17</span></button>
++    </nav>
++    <div class="top-r">
++      <label class="chk-lbl" for="scenarioSel">Escenario:</label>
++      <select class="head-sel" id="scenarioSel" aria-label="Escenario de veredicto">
++        <option value="verde">verde</option>
++        <option value="verde_avisos" selected>verde_avisos</option>
++        <option value="rojo">rojo</option>
++        <option value="no_compila">no_compila</option>
++        <option value="fallo_build">fallo_build</option>
++        <option value="sin_tests">sin_tests</option>
++        <option value="tiempo">tiempo</option>
++        <option value="desactualizado">desactualizado</option>
++        <option value="sin_cambios">sin_cambios</option>
++        <option value="panel_plegado">panel_plegado</option>
++      </select>
++      <button class="btn-sm" id="themeBtn" type="button">Tema oscuro</button>
++      <button class="btn-sm" id="chatToggleBtn" type="button" title="Alternar chat (Ctrl+J)">Chat</button>
++      <button class="pal-trigger" id="palBtn" type="button"><span>Ir a…</span><kbd class="kbd">Ctrl+K</kbd></button>
++    </div>
++  </header>
++
++  <div class="main">
++    <aside class="pane-l" id="leftPane" aria-label="Explorador y tareas">
++      <section class="sec grow">
++        <div class="sec-h">
++          <button class="sec-tog" type="button">▾ Ficheros</button>
++          <button class="btn-icon btn-ghost" id="collapseLeftBtn" type="button" title="Plegar lateral (Ctrl+B)">«</button>
++        </div>
++        <div class="sec-b">
++          <div class="search-wrap"><input class="in-txt" id="fileSearch" type="text" placeholder="Filtrar ficheros…"></div>
++          <div class="tree" id="fileTree">
++            <button class="titem active" data-file="OrderService.java" type="button"><span class="titem-l"><span class="titem-name">OrderService.java</span></span><span class="git-badge git-M">M</span></button>
++            <button class="titem" data-file="OrderServiceTest.java" type="button"><span class="titem-l"><span class="titem-name">OrderServiceTest.java</span></span><span class="git-badge git-M">M</span></button>
++            <button class="titem" data-file="InvoiceHelper.java" type="button"><span class="titem-l"><span class="titem-name">InvoiceHelper.java</span></span><span class="git-badge git-A">A</span></button>
++            <button class="titem" data-file="OrderValidator.java" type="button"><span class="titem-l"><span class="titem-name">OrderValidator.java</span></span><span class="git-badge git-M">M</span></button>
++            <button class="titem" data-file="LegacyDiscount.java" type="button"><span class="titem-l"><span class="titem-name">LegacyDiscount.java</span></span><span class="git-badge git-D">D</span></button>
++            <button class="titem" data-file="pom.xml" type="button"><span class="titem-l"><span class="titem-name">pom.xml</span></span><span class="git-badge git-M">M</span></button>
++          </div>
++        </div>
++      </section>
++      <section class="sec">
++        <div class="sec-h"><button class="sec-tog" type="button">▾ Tareas</button></div>
++        <div class="sec-b">
++          <div class="task-row">
++            <button class="task-btn" data-task="compile" type="button">Compilar</button>
++            <button class="task-btn" data-task="test" type="button">Tests</button>
++            <button class="task-btn" data-task="clean" type="button">Limpiar</button>
++          </div>
++          <input class="in-txt mono" id="taskArgs" type="text" value="-Dtest=OrderServiceTest" aria-label="Argumentos de tarea">
++          <p class="task-msg" id="taskStatus">Última: mvn test · 16:42:10</p>
++        </div>
++      </section>
++      <section class="sec">
++        <div class="sec-h"><button class="sec-tog" type="button">▾ Guardián de JVM</button></div>
++        <div class="sec-b">
++          <div class="g-list">
++            <div class="g-row"><span>JDK 21 · 184 MB</span><span class="st-ok">OK</span></div>
++            <div class="g-row"><span>Daemon Maven</span><span class="st-ok">activo</span></div>
++            <div class="g-row"><span>Procesos huérfanos</span><span>0</span></div>
++          </div>
++        </div>
++      </section>
++    </aside>
++
++    <div class="center-col">
++      <section class="ed-pane" aria-label="Editor y Diff">
++        <div class="ed-head">
++          <div class="crumbs">
++            <span class="crumb-dir" id="crumbDir">src/main/java/com/acme/orders</span>
++            <span class="crumb-sep">/</span>
++            <span class="crumb-file" id="crumbFile">OrderService.java</span>
++          </div>
++          <div class="ed-acts">
++            <button class="btn-icon btn-ghost" type="button" title="Atrás">←</button>
++            <button class="btn-icon btn-ghost" type="button" title="Adelante">→</button>
++            <button class="btn-sm" id="runTestBtn" type="button">▶ Test</button>
++            <button class="btn-sm" type="button">Mapa</button>
++            <button class="btn-sm btn-p" type="button">Diff</button>
++            <button class="btn-sm" type="button">Editar</button>
++          </div>
++        </div>
++
++        <div class="diff-bar">
++          <div class="diff-bar-l">
++            <span class="diff-title">Delta del agente</span>
++            <span class="diff-summary" id="diffSummary">4 ficheros · +19 -4</span>
++            <button class="v-chip st-warn" id="topVerdictBtn" type="button" title="Abrir o alternar panel de problemas">VERDE · 3 avisos</button>
++          </div>
++          <div class="diff-bar-r">
++            <button class="btn-sm" id="verifyBtn" type="button">Verificar</button>
++            <button class="btn-sm btn-p" id="acceptBtn" type="button">Aceptar</button>
++            <button class="btn-sm btn-danger" id="discardBtn" type="button">Descartar</button>
++          </div>
++        </div>
++
++        <div class="diff-files" id="diffFiles">
++          <button class="diff-file-chip active" data-file="OrderService.java" type="button">OrderService.java <span class="git-badge git-M">M</span></button>
++          <button class="diff-file-chip" data-file="OrderServiceTest.java" type="button">OrderServiceTest.java <span class="git-badge git-M">M</span></button>
++          <button class="diff-file-chip" data-file="InvoiceHelper.java" type="button">InvoiceHelper.java <span class="git-badge git-A">A</span></button>
++          <button class="diff-file-chip" data-file="pom.xml" type="button">pom.xml <span class="git-badge git-M">M</span></button>
++        </div>
++
++        <div class="diff-table-wrap">
++          <table class="diff-sbs" id="diffTable">
++            <colgroup>
++              <col style="width:36px">
++              <col>
++              <col style="width:36px">
++              <col>
++            </colgroup>
++            <tbody id="diffBody"></tbody>
++          </table>
++        </div>
++      </section>
++
++      <section class="bottom-panel" id="bottomPanel" aria-label="Panel inferior">
++        <div class="bp-bar">
++          <div class="bp-tabs" role="tablist">
++            <button class="bp-tab active" id="tabProblemas" data-tab="problemas" type="button" role="tab" aria-selected="true">Problemas <span class="bp-badge st-warn" id="probBadge">3</span></button>
++            <button class="bp-tab" id="tabSalida" data-tab="salida" type="button" role="tab" aria-selected="false">Salida</button>
++          </div>
++          <div class="bp-r">
++            <span class="bp-sum" id="bpSummary">VERDE · tests: 18 · fallos: 0 · 16:42:10</span>
++            <button class="btn-icon btn-ghost" id="bpToggleBtn" type="button" title="Plegar o desplegar panel inferior">▾</button>
++          </div>
++        </div>
++        <div class="bp-body" id="bpBody">
++          <div id="panelProblemas">
++            <div class="prob-head">
++              <div class="prob-head-l">
++                <span class="v-chip st-warn" id="pPill">VERDE</span>
++                <span class="prob-msg st-warn" id="pMsg">VERDE — con avisos en el delta</span>
++                <span class="prob-counts" id="pCounts">tests: 18 · fallos: 0 · errores: 0 · saltados: 0</span>
++                <span class="v-stale hidden" id="pStale">Desactualizado</span>
++              </div>
++              <span class="prob-time" id="pTime">16:42:10</span>
++            </div>
++            <div class="prob-list" id="pList"></div>
++          </div>
++          <div id="panelSalida" class="hidden">
++            <pre class="out-pre" id="taskOutputPre"></pre>
++          </div>
++        </div>
++      </section>
++    </div>
++
++    <aside class="pane-chat" id="chatPane" aria-label="Chat del agente">
++      <div class="center-head">
++        <div class="chips">
++          <button class="ichip active" type="button">global.md</button>
++          <button class="ichip active" type="button">instrucciones.md</button>
++          <button class="ichip" type="button">handoff.md</button>
++        </div>
++        <div class="head-r">
++          <span class="model-lbl">claude-sonnet · medio</span>
++          <button class="btn-icon btn-ghost" id="chatCloseBtn" type="button" title="Plegar chat (Ctrl+J)">×</button>
++        </div>
++      </div>
++
++      <div class="chat">
++        <div class="msg user">
++          <div class="msg-role">Tú</div>
++          <p class="msg-body">Aplica el descuento por volumen (10% a partir de 5 unidades) en OrderService y formatea el total en la respuesta.</p>
++        </div>
++        <div class="msg agent">
++          <div class="msg-role">Agente</div>
++          <p class="msg-body">He actualizado el cálculo en <button class="ref" data-file="OrderService.java" data-line="39" type="button">OrderService.java:39</button>, añadido el formateo en <button class="ref" data-file="InvoiceHelper.java" data-line="4" type="button">InvoiceHelper.java:4</button> y cubierto el caso en <button class="ref" data-file="OrderServiceTest.java" data-line="56" type="button">OrderServiceTest.java:56</button>.</p>
++          <div class="turn-metrics">1.8 s · 1.4k tok · 4 ficheros en delta</div>
++          <div class="hcard">
++            <span class="hcard-t">Handoff · orders-api</span>
++            <span class="tag">listo para verificar</span>
++          </div>
++        </div>
++      </div>
++
++      <div class="chat-in">
++        <div class="chat-opts">
++          <div class="chat-opts-l">
++            <label class="chk-lbl"><input type="checkbox" checked> Escritura</label>
++            <select class="head-sel" aria-label="Skill">
++              <option>Skill: java-spring</option>
++              <option>Skill: junit5-tdd</option>
++            </select>
++          </div>
++          <div class="chat-opts-r">
++            <button class="btn-sm" type="button">Cerrar tarea</button>
++            <button class="btn-sm" type="button">Nuevo chat</button>
++          </div>
++        </div>
++        <div class="chat-in-box">
++          <textarea class="chat-ta" placeholder="Escribe una instrucción para el agente…"></textarea>
++          <button class="btn-p send-btn" type="button">Enviar</button>
++        </div>
++      </div>
++    </aside>
++  </div>
++
++  <footer class="status">
++    <div class="st-grp">
++      <span>rama: feat/volume-discount</span>
++      <button class="st-btn st-warn" id="statusVerdictBtn" type="button" title="Abrir o alternar panel inferior">VERDE · tests: 18 · avisos: 3</button>
++    </div>
++    <div class="st-grp">
++      <span>RAM 184 MB</span>
++      <span>JVM 21 OK</span>
++      <span class="mono" id="cursorPos">Ln 42, Col 18</span>
++    </div>
++  </footer>
++
++  <div class="overlay hidden" id="palOverlay" role="dialog" aria-modal="true" aria-label="Ir a fichero">
++    <div class="palette">
++      <input class="pal-in" id="palInput" type="text" placeholder="Ir a fichero en orders-api…">
++      <div class="pal-list" id="palList">
++        <button class="pal-item sel" data-file="OrderService.java" type="button"><span>OrderService.java</span><span class="pal-r">src/main/java/com/acme/orders</span></button>
++        <button class="pal-item" data-file="OrderServiceTest.java" type="button"><span>OrderServiceTest.java</span><span class="pal-r">src/test/java/com/acme/orders</span></button>
++        <button class="pal-item" data-file="InvoiceHelper.java" type="button"><span>InvoiceHelper.java</span><span class="pal-r">src/main/java/com/acme/orders</span></button>
++        <button class="pal-item" data-file="pom.xml" type="button"><span>pom.xml</span><span class="pal-r">raíz</span></button>
++      </div>
++    </div>
++  </div>
++</div>
++
++<script>
++(() => {
++  const params = new URLSearchParams(location.search);
++  const root = document.documentElement;
++  const themeBtn = document.getElementById('themeBtn');
++
++  function setTheme(t){
++    if(t === 'dark'){
++      root.setAttribute('data-theme', 'dark');
++      themeBtn.textContent = 'Tema claro';
++    } else {
++      root.removeAttribute('data-theme');
++      themeBtn.textContent = 'Tema oscuro';
++    }
++  }
++  setTheme(params.get('theme') === 'dark' ? 'dark' : 'light');
++  themeBtn.addEventListener('click', () => {
++    setTheme(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
++  });
++
++  const chatPane = document.getElementById('chatPane');
++  const chatToggleBtn = document.getElementById('chatToggleBtn');
++  const chatCloseBtn = document.getElementById('chatCloseBtn');
++  function setChatClosed(closed){
++    chatPane.classList.toggle('collapsed', closed);
++    chatToggleBtn.classList.toggle('btn-p', !closed);
++  }
++  setChatClosed(params.get('chat') === 'closed');
++  chatToggleBtn.addEventListener('click', () => setChatClosed(!chatPane.classList.contains('collapsed')));
++  chatCloseBtn.addEventListener('click', () => setChatClosed(true));
++
++  const leftPane = document.getElementById('leftPane');
++  document.getElementById('collapseLeftBtn').addEventListener('click', () => {
++    leftPane.classList.toggle('collapsed');
++  });
++
++  const bottomPanel = document.getElementById('bottomPanel');
++  const bpToggleBtn = document.getElementById('bpToggleBtn');
++  const tabProblemas = document.getElementById('tabProblemas');
++  const tabSalida = document.getElementById('tabSalida');
++  const panelProblemas = document.getElementById('panelProblemas');
++  const panelSalida = document.getElementById('panelSalida');
++
++  function setPanelCollapsed(collapsed){
++    bottomPanel.classList.toggle('collapsed', collapsed);
++    bpToggleBtn.textContent = collapsed ? '▴' : '▾';
++  }
++  function switchBottomTab(name){
++    const isProb = name === 'problemas';
++    tabProblemas.classList.toggle('active', isProb);
++    tabProblemas.setAttribute('aria-selected', String(isProb));
++    tabSalida.classList.toggle('active', !isProb);
++    tabSalida.setAttribute('aria-selected', String(!isProb));
++    panelProblemas.classList.toggle('hidden', !isProb);
++    panelSalida.classList.toggle('hidden', isProb);
++  }
++  bpToggleBtn.addEventListener('click', () => setPanelCollapsed(!bottomPanel.classList.contains('collapsed')));
++  tabProblemas.addEventListener('click', () => { switchBottomTab('problemas'); setPanelCollapsed(false); });
++  tabSalida.addEventListener('click', () => { switchBottomTab('salida'); setPanelCollapsed(false); });
++
++  function toggleProblemasPanel(){
++    if(bottomPanel.classList.contains('collapsed')){
++      switchBottomTab('problemas');
++      setPanelCollapsed(false);
++    } else if(!panelProblemas.classList.contains('hidden')){
++      setPanelCollapsed(true);
++    } else {
++      switchBottomTab('problemas');
++    }
++  }
++  document.getElementById('topVerdictBtn').addEventListener('click', toggleProblemasPanel);
++  document.getElementById('statusVerdictBtn').addEventListener('click', toggleProblemasPanel);
++
++  const DIRS = {
++    'OrderService.java': 'src/main/java/com/acme/orders',
++    'OrderServiceTest.java': 'src/test/java/com/acme/orders',
++    'InvoiceHelper.java': 'src/main/java/com/acme/orders',
++    'OrderValidator.java': 'src/main/java/com/acme/orders',
++    'LegacyDiscount.java': 'src/main/java/com/acme/orders',
++    'pom.xml': 'orders-api'
++  };
++
++  const DIFFS = {
++    'OrderService.java': [
++      { hunk: '@@ -36,8 +36,12 @@ public OrderSummary createOrder(OrderRequest req) {' },
++      { l: '36', lt: '  Objects.requireNonNull(req, "req must not be null");', r: '36', rt: '  Objects.requireNonNull(req, "req must not be null");', type: 'ctx' },
++      { l: '37', lt: '  BigDecimal subtotal = calcSubtotal(req.items(), req.currency());', r: '37', rt: '  BigDecimal subtotal = calcSubtotal(req.items(), req.currency());', type: 'ctx' },
++      { l: '38', lt: '  BigDecimal total = subtotal.setScale(2, RoundingMode.HALF_UP);', r: '38', rt: '  BigDecimal discounted = applyVolumeDiscount(subtotal, req.units());', type: 'chg' },
++      { l: '', lt: '', r: '39', rt: '  BigDecimal total = discounted.setScale(2, RoundingMode.HALF_UP);', type: 'add' },
++      { l: '', lt: '', r: '40', rt: '  String formattedLabel = InvoiceHelper.formatTotal(total, "EUR");', type: 'add' },
++      { l: '39', lt: '  return new OrderSummary(req.id(), total, req.customerTier());', r: '41', rt: '  return new OrderSummary(req.id(), total, formattedLabel, req.tier());', type: 'chg' },
++      { l: '40', lt: '}', r: '42', rt: '}', type: 'ctx' }
++    ],
++    'OrderServiceTest.java': [
++      { hunk: '@@ -53,6 +53,10 @@ void calculaDescuentoPorVolumen() {' },
++      { l: '53', lt: '  OrderRequest req = sampleOrder(6, new BigDecimal("100.00"), "EUR");', r: '53', rt: '  OrderRequest req = sampleOrder(6, new BigDecimal("100.00"), "EUR");', type: 'ctx' },
++      { l: '54', lt: '  OrderSummary res = service.createOrder(req);', r: '54', rt: '  OrderSummary res = service.createOrder(req);', type: 'ctx' },
++      { l: '55', lt: '  assertEquals(new BigDecimal("100.00"), res.total());', r: '55', rt: '  assertEquals(new BigDecimal("90.00"), res.total());', type: 'chg' },
++      { l: '', lt: '', r: '56', rt: '  assertEquals("90,00 EUR", res.formattedLabel());', type: 'add' },
++      { l: '', lt: '', r: '57', rt: '  assertTrue(res.discountApplied());', type: 'add' },
++      { l: '56', lt: '}', r: '58', rt: '}', type: 'ctx' }
++    ],
++    'InvoiceHelper.java': [
++      { hunk: '@@ -0,0 +1,8 @@ (nuevo fichero)' },
++      { l: '', lt: '', r: '1', rt: 'package com.acme.orders;', type: 'add' },
++      { l: '', lt: '', r: '2', rt: '', type: 'add' },
++      { l: '', lt: '', r: '3', rt: 'public final class InvoiceHelper {', type: 'add' },
++      { l: '', lt: '', r: '4', rt: '  public static String formatTotal(BigDecimal total, String currency) {', type: 'add' },
++      { l: '', lt: '', r: '5', rt: '    return total.setScale(2, RoundingMode.HALF_UP) + " " + currency;', type: 'add' },
++      { l: '', lt: '', r: '6', rt: '  }', type: 'add' },
++      { l: '', lt: '', r: '7', rt: '}', type: 'add' }
++    ],
++    'pom.xml': [
++      { hunk: '@@ -29,4 +29,5 @@ <dependencies>' },
++      { l: '29', lt: '  <dependency><groupId>org.springframework.boot</groupId>', r: '29', rt: '  <dependency><groupId>org.springframework.boot</groupId>', type: 'ctx' },
++      { l: '30', lt: '    <artifactId>spring-boot-starter-web</artifactId></dependency>', r: '30', rt: '    <artifactId>spring-boot-starter-web</artifactId></dependency>', type: 'ctx' },
++      { l: '', lt: '', r: '31', rt: '  <dependency><groupId>com.acme</groupId><artifactId>money-fmt</artifactId><version>1.2.0</version></dependency>', type: 'add' }
++    ]
++  };
++
++  const diffBody = document.getElementById('diffBody');
++  const diffFiles = document.getElementById('diffFiles');
++  const crumbDir = document.getElementById('crumbDir');
++  const crumbFile = document.getElementById('crumbFile');
++  const cursorPos = document.getElementById('cursorPos');
++  let activeFile = 'OrderService.java';
++
++  function renderDiff(file, highlightLine){
++    activeFile = DIFFS[file] ? file : 'OrderService.java';
++    crumbDir.textContent = DIRS[activeFile] || 'src/main/java/com/acme/orders';
++    crumbFile.textContent = activeFile;
++
++    for(const b of diffFiles.querySelectorAll('.diff-file-chip')){
++      b.classList.toggle('active', b.dataset.file === activeFile);
++    }
++    for(const t of document.querySelectorAll('#fileTree .titem')){
++      t.classList.toggle('active', t.dataset.file === activeFile);
++    }
++
++    diffBody.innerHTML = '';
++    const rows = DIFFS[activeFile] || [];
++    let hlTr = null;
++    for(const r of rows){
++      const tr = document.createElement('tr');
++      if(r.hunk){
++        tr.className = 'diff-row-hunk';
++        const td = document.createElement('td');
++        td.colSpan = 4;
++        td.textContent = r.hunk;
++        tr.append(td);
++      } else {
++        const lClass = r.type === 'chg' ? 'diff-del' : (r.type === 'add' ? 'diff-empty' : '');
++        const rClass = (r.type === 'chg' || r.type === 'add') ? 'diff-add' : '';
++        tr.innerHTML =
++          '<td class="diff-ln">' + r.l + '</td>' +
++          '<td class="diff-tx ' + lClass + '"></td>' +
++          '<td class="diff-ln">' + r.r + '</td>' +
++          '<td class="diff-tx ' + rClass + '"></td>';
++        tr.children[1].textContent = r.lt;
++        tr.children[3].textContent = r.rt;
++        const rowLine = r.r || r.l;
++        if(highlightLine && String(rowLine) === String(highlightLine)){
++          tr.classList.add('diff-row-hl');
++          hlTr = tr;
++        }
++        tr.addEventListener('click', () => {
++          for(const x of diffBody.querySelectorAll('.diff-row-hl')) x.classList.remove('diff-row-hl');
++          tr.classList.add('diff-row-hl');
++          cursorPos.textContent = 'Ln ' + (rowLine || 1) + ', Col 1';
++        });
++      }
++      diffBody.append(tr);
++    }
++    if(hlTr){
++      hlTr.scrollIntoView({ block: 'center' });
++      cursorPos.textContent = 'Ln ' + highlightLine + ', Col 1';
++    }
++  }
++
++  diffFiles.addEventListener('click', (e) => {
++    const btn = e.target.closest('.diff-file-chip');
++    if(btn) renderDiff(btn.dataset.file);
++  });
++  document.getElementById('fileTree').addEventListener('click', (e) => {
++    const btn = e.target.closest('.titem');
++    if(btn && DIFFS[btn.dataset.file]) renderDiff(btn.dataset.file);
++  });
++
++  document.addEventListener('click', (e) => {
++    const refBtn = e.target.closest('.ref');
++    if(!refBtn) return;
++    const f = refBtn.dataset.file;
++    const ln = refBtn.dataset.line;
++    if(f) renderDiff(f, ln);
++  });
++
++  const SCENARIOS = {
++    verde: {
++      tone: 'st-verde', pill: 'VERDE', topText: 'VERDE · 18/18 OK',
++      statusText: 'VERDE · tests: 18 · fallos: 0', badge: '0',
++      msg: 'VERDE — todos los tests pasan y sin avisos',
++      counts: 'tests: 18 · fallos: 0 · errores: 0 · saltados: 0',
++      time: '16:42:10', stale: false, autoOpen: false,
++      details: [],
++      output: '[INFO] Scanning for projects...\n[INFO] --- surefire:3.2.5:test (default-test) @ orders-api ---\n[INFO] Running com.acme.orders.OrderServiceTest\n[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0\n[INFO] BUILD SUCCESS (2.41 s)'
++    },
++    verde_avisos: {
++      tone: 'st-warn', pill: 'VERDE', topText: 'VERDE · 4 avisos',
++      statusText: 'VERDE · tests: 18 · avisos: 4', badge: '4',
++      msg: 'VERDE — con avisos en el delta',
++      counts: 'tests: 18 · fallos: 0 · errores: 0 · saltados: 0',
++      time: '16:42:10', stale: false, autoOpen: false,
++      details: [
++        { code: 'TOCA_TESTS', file: 'OrderServiceTest.java', line: '55', text: 'OrderServiceTest.java:55 modificado por el agente' },
++        { code: 'TOCA_BUILD', file: 'pom.xml', line: '31', text: 'pom.xml:31 añade dependencia money-fmt' },
++        { code: 'BORRA', text: 'LegacyDiscount.java eliminado en el delta' },
++        { code: 'SIN_TEST', file: 'InvoiceHelper.java', line: '3', text: 'InvoiceHelper.java:3 sin clase de test asociada' }
++      ],
++      output: '[INFO] Scanning for projects...\n[INFO] --- surefire:3.2.5:test (default-test) @ orders-api ---\n[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0\n[INFO] BUILD SUCCESS (2.48 s)'
++    },
++    rojo: {
++      tone: 'st-err', pill: 'ROJO', topText: 'ROJO · 2 fallos · 1 error',
++      statusText: 'ROJO · tests: 18 · fallos: 2 · errores: 1', badge: '4',
++      msg: 'ROJO — hay tests que fallan',
++      counts: 'tests: 18 · fallos: 2 · errores: 1 · saltados: 0',
++      time: '16:42:10', stale: false, autoOpen: true,
++      details: [
++        { code: 'FALLO', file: 'OrderServiceTest.java', line: '55', text: 'OrderServiceTest.java:55 calculaDescuentoPorVolumen — expected: <85.00> but was: <90.00>' },
++        { code: 'FALLO', file: 'OrderServiceTest.java', line: '57', text: 'OrderServiceTest.java:57 rechazaPedidoSinStock — Expected StockInsuficienteException' },
++        { code: 'ERROR', file: 'OrderService.java', line: '40', text: 'OrderService.java:40 NullPointerException en InvoiceHelper.formatTotal' },
++        { code: 'SIN_TEST', file: 'InvoiceHelper.java', line: '3', text: 'InvoiceHelper.java:3 sin clase de test asociada' }
++      ],
++      output: '[INFO] Running com.acme.orders.OrderServiceTest\n[ERROR] Tests run: 18, Failures: 2, Errors: 1, Skipped: 0\n[ERROR] OrderServiceTest.calculaDescuentoPorVolumen:55 expected: <85.00> but was: <90.00>\n[ERROR] BUILD FAILURE'
++    },
++    no_compila: {
++      tone: 'st-err', pill: 'NO_COMPILA', topText: 'NO_COMPILA · 1 error',
++      statusText: 'NO_COMPILA · error de compilación', badge: '1',
++      msg: 'NO_COMPILA — error de compilación',
++      counts: 'tests: — · fallos: — · errores: — · saltados: —',
++      time: '16:42:10', stale: false, autoOpen: true,
++      details: [
++        { code: 'COMPILACION', file: 'OrderService.java', line: '38', text: 'OrderService.java:38 cannot find symbol: method applyVolumeDiscount(BigDecimal,int)' }
++      ],
++      output: '[INFO] --- compiler:3.13.0:compile (default-compile) @ orders-api ---\n[ERROR] /src/main/java/com/acme/orders/OrderService.java:[38,28] cannot find symbol\n[ERROR] BUILD FAILURE'
++    },
++    fallo_build: {
++      tone: 'st-err', pill: 'FALLO_BUILD', topText: 'FALLO_BUILD · Maven',
++      statusText: 'FALLO_BUILD · pom.xml', badge: '1',
++      msg: 'FALLO_BUILD — error en resolución de dependencias Maven',
++      counts: 'tests: — · fallos: — · errores: — · saltados: —',
++      time: '16:42:10', stale: false, autoOpen: true,
++      details: [
++        { code: '[ERROR]', file: 'pom.xml', line: '31', text: 'pom.xml:31 Could not resolve artifact com.acme:money-fmt:jar:1.2.0' }
++      ],
++      output: '[INFO] Scanning for projects...\n[ERROR] Failed to execute goal on project orders-api: Could not resolve dependencies\n[ERROR] com.acme:money-fmt:jar:1.2.0 was not found in central\n[ERROR] BUILD FAILURE'
++    },
++    sin_tests: {
++      tone: 'st-warn', pill: 'SIN_TESTS', topText: 'SIN_TESTS · 0 ejec.',
++      statusText: 'SIN_TESTS · 0 ejecutados · 4 saltados', badge: '1',
++      msg: 'SIN_TESTS — compila, pero 0 tests ejecutados',
++      counts: 'tests: 0 · fallos: 0 · errores: 0 · saltados: 4',
++      time: '16:42:10', stale: false, autoOpen: false,
++      details: [
++        { code: 'AVISO', file: 'OrderServiceTest.java', line: '53', text: 'OrderServiceTest.java:53 4 tests marcados con @Disabled; 0 ejecutados' }
++      ],
++      output: '[INFO] --- surefire:3.2.5:test (default-test) @ orders-api ---\n[WARNING] Tests run: 0, Failures: 0, Errors: 0, Skipped: 4\n[INFO] BUILD SUCCESS'
++    },
++    tiempo: {
++      tone: 'st-err', pill: 'TIEMPO', topText: 'TIEMPO · >600 s',
++      statusText: 'TIEMPO · tope de 600 s superado', badge: '1',
++      msg: 'TIEMPO — superado el tope de 600 s',
++      counts: 'tests: — · fallos: — · errores: — · saltados: —',
++      time: '16:42:10', stale: false, autoOpen: false,
++      details: [
++        { code: 'TOPE 600 s', file: 'OrderServiceTest.java', line: '53', text: 'OrderServiceTest.java:53 ejecución detenida por tiempo máximo' }
++      ],
++      output: '[INFO] Running com.acme.orders.OrderServiceTest\n[ERROR] Timeout 600s exceeded; process terminated by JVM Guardian.'
++    },
++    desactualizado: {
++      tone: 'st-warn', pill: 'VERDE', topText: 'VERDE · Desactualizado',
++      statusText: 'VERDE (Desactualizado) · tests: 18', badge: '1',
++      msg: 'Desactualizado — un fichero del delta cambió tras verificar',
++      counts: 'tests: 18 · fallos: 0 · errores: 0 · saltados: 0',
++      time: '16:38:04', stale: true, autoOpen: false,
++      details: [
++        { code: 'DESACTUALIZADO', file: 'OrderService.java', line: '39', text: 'OrderService.java:39 editado a las 16:41:52 tras la verificación' }
++      ],
++      output: '[INFO] Última verificación completada a las 16:38:04 (desactualizada por cambios posteriores).'
++    },
++    sin_cambios: {
++      tone: 'st-warn', pill: 'SIN_CAMBIOS', topText: 'SIN_CAMBIOS',
++      statusText: 'SIN_CAMBIOS', badge: '0',
++      msg: 'SIN_CAMBIOS — el delta no tiene cambios efectivos',
++      counts: 'tests: — · fallos: — · errores: — · saltados: —',
++      time: '16:42:10', stale: false, autoOpen: false,
++      details: [
++        { code: 'SIN_CAMBIOS', text: 'No hay cambios efectivos en el delta actual' }
++      ],
++      output: '[INFO] git diff --stat: 0 líneas efectivas modificadas.'
++    },
++    panel_plegado: {
++      tone: 'st-verde', pill: 'VERDE', topText: 'VERDE · 18/18 OK',
++      statusText: 'VERDE · tests: 18 · fallos: 0', badge: '0',
++      msg: 'VERDE — todos los tests pasan',
++      counts: 'tests: 18 · fallos: 0 · errores: 0 · saltados: 0',
++      time: '16:42:10', stale: false, autoOpen: false, forceCollapse: true,
++      details: [],
++      output: '[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0\n[INFO] BUILD SUCCESS (2.41 s)'
++    }
++  };
++
++  const scenarioSel = document.getElementById('scenarioSel');
++  const topVerdictBtn = document.getElementById('topVerdictBtn');
++  const statusVerdictBtn = document.getElementById('statusVerdictBtn');
++  const probBadge = document.getElementById('probBadge');
++  const bpSummary = document.getElementById('bpSummary');
++  const pPill = document.getElementById('pPill');
++  const pMsg = document.getElementById('pMsg');
++  const pCounts = document.getElementById('pCounts');
++  const pStale = document.getElementById('pStale');
++  const pTime = document.getElementById('pTime');
++  const pList = document.getElementById('pList');
++  const taskOutputPre = document.getElementById('taskOutputPre');
++  const diffSummary = document.getElementById('diffSummary');
++
++  function renderScenario(key, customTime){
++    const s = SCENARIOS[key] || SCENARIOS.verde_avisos;
++    if(scenarioSel.value !== key) scenarioSel.value = key;
++
++    topVerdictBtn.className = 'v-chip ' + s.tone;
++    topVerdictBtn.textContent = s.topText;
++    statusVerdictBtn.className = 'st-btn ' + s.tone;
++    statusVerdictBtn.textContent = s.statusText;
++    probBadge.className = 'bp-badge ' + s.tone;
++    probBadge.textContent = s.badge;
++
++    const t = customTime || s.time;
++    bpSummary.textContent = s.pill + ' · ' + s.counts + ' · ' + t;
++    pPill.className = 'v-chip ' + s.tone;
++    pPill.textContent = s.pill;
++    pMsg.className = 'prob-msg ' + s.tone;
++    pMsg.textContent = s.msg;
++    pCounts.textContent = s.counts;
++    pTime.textContent = t;
++    pStale.classList.toggle('hidden', !s.stale);
++    taskOutputPre.textContent = s.output;
++    diffSummary.textContent = key === 'sin_cambios' ? '0 cambios efectivos' : '4 ficheros · +19 -4';
++
++    pList.innerHTML = '';
++    for(const d of s.details){
++      const row = document.createElement('div');
++      row.className = 'prob-row';
++      const code = document.createElement('span');
++      code.className = 'v-code ' + (s.tone === 'st-err' ? 'st-err' : (s.tone === 'st-warn' ? 'st-warn' : ''));
++      code.textContent = d.code;
++      row.append(code);
++      if(d.file && d.line){
++        const ref = document.createElement('button');
++        ref.type = 'button';
++        ref.className = 'ref';
++        ref.dataset.file = d.file;
++        ref.dataset.line = d.line;
++        ref.textContent = d.file + ':' + d.line;
++        const rest = document.createElement('span');
++        rest.className = 'v-errline';
++        rest.textContent = d.text.replace(d.file + ':' + d.line, '').trim();
++        row.append(ref, rest);
++      } else {
++        const txt = document.createElement('span');
++        txt.className = 'v-errline';
++        txt.textContent = d.text;
++        row.append(txt);
++      }
++      pList.append(row);
++    }
++
++    if(params.get('panel') === 'collapsed' || s.forceCollapse){
++      setPanelCollapsed(true);
++    } else if(s.autoOpen){
++      switchBottomTab('problemas');
++      setPanelCollapsed(false);
++    }
++  }
++
++  const initEstado = SCENARIOS[params.get('estado')] ? params.get('estado') : 'verde_avisos';
++  renderScenario(initEstado);
++  scenarioSel.addEventListener('change', () => renderScenario(scenarioSel.value));
++
++  const verifyBtn = document.getElementById('verifyBtn');
++  verifyBtn.addEventListener('click', () => {
++    verifyBtn.disabled = true;
++    verifyBtn.textContent = 'Verificando…';
++    setTimeout(() => {
++      const now = new Date();
++      const hh = String(now.getHours()).padStart(2,'0');
++      const mm = String(now.getMinutes()).padStart(2,'0');
++      const ss = String(now.getSeconds()).padStart(2,'0');
++      const next = scenarioSel.value === 'desactualizado' ? 'verde' : scenarioSel.value;
++      renderScenario(next, hh + ':' + mm + ':' + ss);
++      verifyBtn.disabled = false;
++      verifyBtn.textContent = 'Verificar';
++    }, 350);
++  });
++
++  const taskStatus = document.getElementById('taskStatus');
++  for(const btn of document.querySelectorAll('.task-btn')){
++    btn.addEventListener('click', () => {
++      const cmd = btn.dataset.task === 'compile' ? 'mvn compile' : (btn.dataset.task === 'clean' ? 'mvn clean' : 'mvn test');
++      taskStatus.textContent = 'Última: ' + cmd + ' · ahora';
++      taskOutputPre.textContent = '$ ' + cmd + ' ' + document.getElementById('taskArgs').value + '\n[INFO] Ejecutando ' + cmd + '...\n[INFO] BUILD SUCCESS (1.82 s)';
++      switchBottomTab('salida');
++      setPanelCollapsed(false);
++    });
++  }
++  document.getElementById('runTestBtn').addEventListener('click', () => {
++    taskStatus.textContent = 'Última: mvn test (' + activeFile + ')';
++    switchBottomTab('salida');
++    setPanelCollapsed(false);
++  });
++
++  const palOverlay = document.getElementById('palOverlay');
++  const palInput = document.getElementById('palInput');
++  document.getElementById('palBtn').addEventListener('click', () => {
++    palOverlay.classList.remove('hidden');
++    palInput.focus();
++  });
++  palOverlay.addEventListener('click', (e) => {
++    if(e.target === palOverlay) palOverlay.classList.add('hidden');
++  });
++  document.getElementById('palList').addEventListener('click', (e) => {
++    const item = e.target.closest('.pal-item');
++    if(!item) return;
++    renderDiff(item.dataset.file);
++    palOverlay.classList.add('hidden');
++  });
++
++  document.addEventListener('keydown', (e) => {
++    if(e.ctrlKey && e.key.toLowerCase() === 'j'){
++      e.preventDefault();
++      setChatClosed(!chatPane.classList.contains('collapsed'));
++    } else if(e.ctrlKey && e.key.toLowerCase() === 'b'){
++      e.preventDefault();
++      leftPane.classList.toggle('collapsed');
++    } else if(e.ctrlKey && e.key.toLowerCase() === 'k'){
++      e.preventDefault();
++      palOverlay.classList.toggle('hidden');
++      if(!palOverlay.classList.contains('hidden')) palInput.focus();
++    } else if(e.key === 'Escape'){
++      palOverlay.classList.add('hidden');
++    }
++  });
++
++  renderDiff('OrderService.java');
++})();
++</script>
++</body>
++</html>
+diff --git a/docs/maquetas/vscode-b.html b/docs/maquetas/vscode-b.html
+new file mode 100644
+index 0000000..2c707cc
+--- /dev/null
++++ b/docs/maquetas/vscode-b.html
+@@ -0,0 +1,889 @@
++<!DOCTYPE html>
++<html lang="es">
++<head>
++<meta charset="UTF-8">
++<meta name="viewport" content="width=device-width, initial-scale=1.0">
++<title>IdeFalso — Maqueta VS Code B (panel inferior de lado a lado)</title>
++<link rel="icon" href="data:,">
++<style>
++:root{
++  color-scheme:light;
++  --bg:#ffffff;--panel:#f8fafc;--elev:#f1f5f9;--hover:#e2e8f0;
++  --bd:#d8e0ea;--bd2:#b8c4d4;--bd-in:#707d8f;--fg:#0f172a;--fg2:#475569;--fg3:#4f5d6e;
++  --ac:#2563eb;--ac-hover:#1d4ed8;--ac-fg:#1d4ed8;--ac-ring:#2563eb;--ac-bg:#eff6ff;
++  --ok:#166534;--ok-bg:#f0fdf4;--ok-bd:#bbf7d0;
++  --warn:#92400e;--warn-bg:#fef3c7;--warn-bd:#fde68a;--warn-dot:#b45309;
++  --err:#be123c;--err-bg:#fff1f2;--err-bd:#fecdd3;
++  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
++  --mono:"Cascadia Mono",Consolas,ui-monospace,monospace;
++}
++html[data-theme="dark"]{
++  color-scheme:dark;
++  --bg:#0d1117;--panel:#161b22;--elev:#1f242c;--hover:#29303b;
++  --bd:#30363d;--bd2:#48505a;--bd-in:#768390;--fg:#e6edf3;--fg2:#adbac7;--fg3:#9ba5b1;
++  --ac:#2563eb;--ac-hover:#1d4ed8;--ac-fg:#79b8ff;--ac-ring:#60a5fa;--ac-bg:rgba(59,130,246,0.16);
++  --ok:#4ade80;--ok-bg:rgba(63,185,80,0.14);--ok-bd:rgba(74,222,128,0.35);
++  --warn:#fbbf24;--warn-bg:rgba(210,153,34,0.16);--warn-bd:rgba(251,191,36,0.35);--warn-dot:#fbbf24;
++  --err:#fb7185;--err-bg:rgba(248,81,73,0.16);--err-bd:rgba(251,113,133,0.35);
++}
++*{box-sizing:border-box}
++html,body{margin:0;padding:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:13px;line-height:20px}
++code,pre,kbd,.mono{font-family:var(--mono)}
++button,input,textarea,select{font-family:inherit;font-size:13px;color:inherit}
++::placeholder{color:var(--fg3);opacity:1}
++:where(button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--ac-ring);outline-offset:-2px}
++.ref:focus-visible{outline-offset:1px}
++button{cursor:pointer;background:transparent;border:1px solid var(--bd2);border-radius:4px;padding:0 8px;height:28px;display:inline-flex;align-items:center;justify-content:center;gap:4px;line-height:20px;white-space:nowrap}
++button:hover{background:var(--hover)}
++button:disabled{opacity:0.55;cursor:default}
++.btn-sm{height:24px;font-size:12px;padding:0 8px}
++.btn-icon{width:24px;height:24px;padding:0;font-size:13px}
++.btn-ghost{border-color:transparent;color:var(--fg2)}
++.btn-ghost:hover,.tab:hover,.pal-trigger:hover,.sec-tog:hover,.titem:hover,.ichip:hover,.crumb-sym:hover,.st-btn:hover{background:var(--hover);color:var(--fg)}
++.btn-p{background:var(--ac);color:#ffffff;border-color:var(--ac);font-weight:600}
++.btn-p:hover{background:var(--ac-hover);border-color:var(--ac-hover);color:#ffffff}
++.btn-danger{background:var(--err-bg);color:var(--err);border-color:var(--err-bd)}
++.btn-danger:hover{background:var(--err);color:#ffffff}
++.hidden{display:none!important}
++
++.shell{display:flex;flex-direction:column;height:100vh;width:100vw;overflow:hidden;position:relative}
++.topbar{height:40px;flex-shrink:0;background:var(--panel);border-bottom:1px solid var(--bd);display:flex;align-items:center;justify-content:space-between;padding:0 12px;gap:8px}
++.tabs{display:flex;align-items:center;gap:4px;min-width:0;overflow:hidden}
++.tab{height:28px;padding:0 8px;gap:8px;border:none;border-radius:4px;color:var(--fg2);flex-shrink:0;font-size:13px}
++.tab.active{color:var(--fg);font-weight:600;box-shadow:inset 0 -2px 0 var(--ac-ring);border-radius:4px 4px 0 0}
++.jdk,.kbd{font-size:12px;color:var(--fg3);flex-shrink:0}
++.jdk{font-family:var(--mono)}
++.dot{width:8px;height:8px;border-radius:50%;background:var(--warn-dot);flex-shrink:0;display:inline-block}
++.top-r{display:flex;align-items:center;gap:8px;flex-shrink:0}
++.pal-trigger{height:28px;padding:0 8px;gap:8px;border:1px solid var(--bd-in);background:var(--bg);color:var(--fg2);font-size:12px;flex-shrink:0}
++.head-sel{height:24px;max-width:168px;padding:0 4px;font-family:var(--mono);font-size:12px;color:var(--fg);background:var(--bg);border:1px solid var(--bd-in);border-radius:4px}
++.chk-lbl{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--fg2);cursor:pointer;min-height:24px}
++
++/* Disposicion B: main es columna (fila superior: lateral | editor | chat; abajo: panel de lado a lado) */
++.main{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;border-bottom:1px solid var(--bd)}
++.main-top{flex:1;min-height:0;display:flex;overflow:hidden}
++.pane-l{width:216px;flex-shrink:0;background:var(--panel);border-right:1px solid var(--bd);display:flex;flex-direction:column;min-height:0;overflow:hidden}
++.pane-l.collapsed{display:none}
++.pane-chat{width:340px;flex-shrink:0;background:var(--bg);border-left:1px solid var(--bd);display:flex;flex-direction:column;min-height:0;overflow:hidden}
++.pane-chat.collapsed{display:none}
++@media(min-width:1420px){
++  .pane-l{width:232px}
++  .pane-chat{width:380px}
++}
++
++/* Barra lateral izquierda */
++.sec{display:flex;flex-direction:column;border-bottom:1px solid var(--bd);flex-shrink:0}
++.sec.grow{flex:1;min-height:0}
++.sec:last-child{border-bottom:none}
++.sec-h{height:32px;display:flex;align-items:center;justify-content:space-between;padding:0 8px;gap:4px;flex-shrink:0}
++.sec-tog{flex:1;min-width:0;height:24px;justify-content:flex-start;border:none;padding:0 4px;font-size:12px;font-weight:600;color:var(--fg2)}
++.sec-b{padding:0 8px 8px;display:flex;flex-direction:column;gap:8px;min-height:0}
++.sec.grow .sec-b{flex:1;padding:0 0 8px;gap:4px}
++.search-wrap{padding:0 8px 4px}
++.in-txt{width:100%;height:28px;padding:0 8px;background:var(--bg);border:1px solid var(--bd-in);border-radius:4px;font-size:12px}
++.tree{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column}
++.titem{width:100%;height:28px;padding:0 8px;border:none;border-radius:0;justify-content:space-between;gap:6px;font-size:12px;color:var(--fg2);flex-shrink:0}
++.titem.active{background:var(--elev);color:var(--fg);font-weight:600;box-shadow:inset 2px 0 0 var(--ac-ring)}
++.titem-l{display:flex;align-items:center;gap:4px;min-width:0;overflow:hidden}
++.titem-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
++.git-badge{display:inline-block;margin-left:auto;padding:0 5px;border-radius:4px;font:600 10px/15px var(--mono);background:var(--elev);color:var(--fg2);flex-shrink:0}
++.git-badge.git-M{background:var(--warn-bg);color:var(--warn)}
++.git-badge.git-A{background:var(--ok-bg);color:var(--ok)}
++.git-badge.git-D{background:var(--err-bg);color:var(--err)}
++.task-row{display:flex;gap:4px;flex-wrap:wrap}
++.task-row button{flex:1;min-width:56px;height:28px;font-size:12px;background:var(--bg)}
++.task-msg{font-size:12px;color:var(--fg2);margin:0}
++.g-list{display:flex;flex-direction:column;gap:4px;font-size:12px}
++.g-row{min-height:24px;line-height:20px;color:var(--fg2);padding:0 4px;display:flex;align-items:center;justify-content:space-between;gap:8px}
++.st-ok{color:var(--ok);font-weight:600}
++
++/* Editor / Diff central */
++.ed-pane{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--bg);overflow:hidden}
++.ed-head,.center-head{height:32px;flex-shrink:0;padding:0 8px;border-bottom:1px solid var(--bd);background:var(--panel);display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
++.ed-head{padding:0 8px 0 12px}
++.crumbs{display:flex;align-items:center;gap:4px;min-width:0;font-family:var(--mono);font-size:12px;overflow:hidden}
++.crumb-dir,.crumb-sep{color:var(--fg3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
++.crumb-file{font-weight:600;color:var(--fg);flex-shrink:0}
++.ed-acts{display:flex;align-items:center;gap:4px;flex-shrink:0}
++.diff-bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:6px 12px;border-bottom:1px solid var(--bd);background:var(--panel);flex-shrink:0}
++.diff-bar-l,.diff-bar-r{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
++.diff-title{font-weight:600;font-size:12px;color:var(--fg)}
++.diff-summary{font-family:var(--mono);font-size:12px;color:var(--fg2)}
++.v-chip{height:24px;padding:0 8px;border-radius:4px;font-family:var(--mono);font-size:11px;font-weight:700;border:1px solid currentColor;display:inline-flex;align-items:center;gap:4px}
++.v-chip.st-verde{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-bd)}
++.v-chip.st-warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd)}
++.v-chip.st-err{background:var(--err-bg);color:var(--err);border-color:var(--err-bd)}
++.diff-files{display:flex;flex-wrap:wrap;gap:4px;padding:6px 12px;border-bottom:1px solid var(--bd);background:var(--bg);flex-shrink:0}
++.diff-file-chip{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:4px;border:1px solid var(--bd2);background:var(--panel);font-family:var(--mono);font-size:12px;color:var(--fg2)}
++.diff-file-chip.active{border-color:var(--ac-ring);color:var(--fg);font-weight:600;background:var(--ac-bg)}
++.diff-table-wrap{flex:1;min-height:0;overflow:auto;background:var(--bg)}
++.diff-sbs{width:100%;border-collapse:collapse;font:12px/18px var(--mono);table-layout:fixed}
++.diff-ln{width:36px;text-align:right;padding:1px 6px;color:var(--fg3);user-select:none;border-right:1px solid var(--bd)}
++.diff-tx{padding:1px 8px;white-space:pre-wrap;word-break:break-word;vertical-align:top}
++.diff-del{background:var(--err-bg)}
++.diff-add{background:var(--ok-bg)}
++.diff-empty{background:var(--panel)}
++.diff-row-hunk td{background:var(--elev);color:var(--fg2);padding:4px 8px;font-weight:600;border-top:1px solid var(--bd);border-bottom:1px solid var(--bd)}
++.diff-row-hl td{box-shadow:inset 0 0 0 1px var(--ac-ring);background:var(--ac-bg)}
++
++/* Panel inferior de lado a lado (Problemas / Salida) */
++.bottom-panel{flex-shrink:0;width:100%;border-top:1px solid var(--bd);background:var(--panel);display:flex;flex-direction:column;height:184px;min-height:28px}
++.bottom-panel.collapsed{height:28px}
++.bp-bar{height:28px;flex-shrink:0;padding:0 8px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid var(--bd);background:var(--panel)}
++.bottom-panel.collapsed .bp-bar{border-bottom:none}
++.bp-tabs{display:flex;align-items:center;gap:4px}
++.bp-tab{height:24px;padding:0 8px;border:none;border-radius:4px;font-size:12px;font-weight:600;color:var(--fg2);gap:6px}
++.bp-tab.active{color:var(--fg);background:var(--bg);box-shadow:inset 0 -2px 0 var(--ac-ring)}
++.bp-badge{font-family:var(--mono);font-size:11px;padding:0 5px;border-radius:4px;background:var(--elev);color:var(--fg2)}
++.bp-badge.st-err{background:var(--err-bg);color:var(--err)}
++.bp-badge.st-warn{background:var(--warn-bg);color:var(--warn)}
++.bp-badge.st-ok{background:var(--ok-bg);color:var(--ok)}
++.bp-r{display:flex;align-items:center;gap:8px;min-width:0}
++.bp-sum{font-family:var(--mono);font-size:11px;color:var(--fg2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
++.bp-body{flex:1;min-height:0;overflow:auto;background:var(--bg);padding:8px 12px}
++.bottom-panel.collapsed .bp-body{display:none}
++.prob-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid var(--bd)}
++.prob-head-l{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
++.prob-msg{font-weight:600;font-size:12px}
++.prob-msg.st-verde{color:var(--ok)}
++.prob-msg.st-warn{color:var(--warn)}
++.prob-msg.st-err{color:var(--err)}
++.prob-counts,.prob-time{font-family:var(--mono);font-size:11px;color:var(--fg2)}
++.v-stale{font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn-bd)}
++.prob-list{display:flex;flex-direction:column;gap:4px}
++.prob-row{display:flex;align-items:baseline;gap:8px;font-size:12px;line-height:18px;flex-wrap:nowrap;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
++.v-code{font-family:var(--mono);font-size:11px;font-weight:600;padding:0 5px;border-radius:4px;background:var(--panel);border:1px solid var(--bd2);color:var(--fg);white-space:nowrap;flex-shrink:0}
++.v-code.st-err{background:var(--err-bg);color:var(--err);border-color:var(--err-bd)}
++.v-code.st-warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd)}
++.v-errline{font-family:var(--mono);font-size:11px;color:var(--fg2);overflow:hidden;text-overflow:ellipsis}
++.out-pre{margin:0;font-family:var(--mono);font-size:11px;line-height:16px;color:var(--fg2);white-space:pre-wrap;word-break:break-word}
++
++/* Chat derecho */
++.chips,.head-r{display:flex;align-items:center;gap:4px;min-width:0}
++.chips{overflow:hidden}
++.head-r{flex-shrink:0}
++.ichip{height:24px;padding:0 6px;font-family:var(--mono);font-size:11px;color:var(--fg2);background:var(--bg);border:1px solid var(--bd2);border-radius:4px;flex-shrink:0}
++.ichip.active{color:var(--fg);font-weight:600;box-shadow:inset 0 -2px 0 var(--ac-ring)}
++.model-lbl{font-family:var(--mono);font-size:11px;color:var(--fg2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px}
++.chat{flex:1;min-height:0;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:12px}
++.msg{font-size:13px;line-height:20px}
++.msg.user{background:var(--elev);border-radius:4px;padding:8px 12px}
++.msg.agent{padding:4px 0}
++.msg-role{font-size:12px;font-weight:600;color:var(--fg2);margin-bottom:4px;display:flex;align-items:center;gap:8px}
++.msg-body{margin:0;white-space:pre-wrap;word-break:break-word}
++.ref{color:var(--ac-fg);font-family:var(--mono);font-size:12px;text-decoration:underline;border:none;border-radius:0;padding:0;height:auto;display:inline;line-height:inherit;background:transparent;flex-shrink:0}
++.ref:hover{background:var(--ac-bg)}
++.turn-metrics{margin-top:6px;font-family:var(--mono);font-size:11px;color:var(--fg2)}
++.hcard{margin-top:8px;border:1px solid var(--bd2);border-radius:4px;background:var(--panel);padding:6px 8px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--fg2)}
++.hcard-t{font-weight:600;color:var(--fg)}
++.tag{font-size:11px;padding:0 6px;border-radius:4px;background:var(--elev);color:var(--fg2);border:1px solid var(--bd2);white-space:nowrap;font-family:var(--mono)}
++.chat-in{padding:4px 12px 8px;border-top:1px solid var(--bd);background:var(--panel);display:flex;flex-direction:column;gap:4px;flex-shrink:0}
++.chat-opts{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:24px;flex-wrap:wrap}
++.chat-opts-l,.chat-opts-r{display:flex;align-items:center;gap:6px;min-width:0}
++.chat-in-box{width:100%;display:flex;align-items:flex-end;gap:8px}
++.chat-ta{flex:1;min-width:0;min-height:40px;max-height:112px;padding:8px 10px;background:var(--bg);border:1px solid var(--bd-in);border-radius:4px;font-size:13px;line-height:20px;resize:none}
++.send-btn{height:40px;padding:0 12px;flex-shrink:0}
++
++/* Barra de estado */
++.status{height:24px;flex-shrink:0;background:var(--elev);padding:0 12px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;color:var(--fg2);overflow:hidden}
++.st-grp{display:flex;align-items:center;gap:12px;white-space:nowrap;min-width:0}
++.st-btn{height:20px;padding:0 6px;border:1px solid transparent;border-radius:4px;font-size:11px;font-family:var(--mono);font-weight:600}
++.st-btn.st-verde{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-bd)}
++.st-btn.st-warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd)}
++.st-btn.st-err{background:var(--err-bg);color:var(--err);border-color:var(--err-bd)}
++
++/* Paleta Ctrl+K */
++.overlay{position:absolute;inset:0;background:rgba(15,23,42,0.36);display:flex;justify-content:center;align-items:flex-start;padding-top:64px;z-index:25}
++.palette{width:560px;max-width:92vw;background:var(--bg);border:1px solid var(--bd-in);border-radius:4px;overflow:hidden}
++.pal-in{width:100%;height:40px;padding:0 12px;border:none;border-bottom:1px solid var(--bd);background:var(--bg);font-size:13px}
++.pal-list{max-height:280px;overflow-y:auto;padding:4px 0}
++.pal-item{width:100%;height:32px;padding:0 12px;border:none;border-radius:0;justify-content:space-between;gap:12px;font-size:12px;color:var(--fg)}
++.pal-item:hover,.pal-item.sel{background:var(--elev)}
++.pal-r{font-family:var(--mono);font-size:12px;color:var(--fg2);white-space:nowrap;flex-shrink:0}
++</style>
++</head>
++<body>
++<div class="shell">
++  <header class="topbar">
++    <nav class="tabs" aria-label="Repositorios">
++      <button class="tab active" type="button"><span>orders-api</span><span class="jdk">JDK 21</span><span class="dot" title="Cambios en delta"></span></button>
++      <button class="tab" type="button"><span>billing-worker</span><span class="jdk">JDK 17</span></button>
++    </nav>
++    <div class="top-r">
++      <label class="chk-lbl" for="scenarioSel">Escenario:</label>
++      <select class="head-sel" id="scenarioSel" aria-label="Escenario de veredicto">
++        <option value="verde">verde</option>
++        <option value="verde_avisos" selected>verde_avisos</option>
++        <option value="rojo">rojo</option>
++        <option value="no_compila">no_compila</option>
++        <option value="fallo_build">fallo_build</option>
++        <option value="sin_tests">sin_tests</option>
++        <option value="tiempo">tiempo</option>
++        <option value="desactualizado">desactualizado</option>
++        <option value="sin_cambios">sin_cambios</option>
++        <option value="panel_plegado">panel_plegado</option>
++      </select>
++      <button class="btn-sm" id="themeBtn" type="button">Tema oscuro</button>
++      <button class="btn-sm" id="chatToggleBtn" type="button" title="Alternar chat (Ctrl+J)">Chat</button>
++      <button class="pal-trigger" id="palBtn" type="button"><span>Ir a…</span><kbd class="kbd">Ctrl+K</kbd></button>
++    </div>
++  </header>
++
++  <div class="main">
++    <div class="main-top">
++      <aside class="pane-l" id="leftPane" aria-label="Explorador y tareas">
++        <section class="sec grow">
++          <div class="sec-h">
++            <button class="sec-tog" type="button">▾ Ficheros</button>
++            <button class="btn-icon btn-ghost" id="collapseLeftBtn" type="button" title="Plegar lateral (Ctrl+B)">«</button>
++          </div>
++          <div class="sec-b">
++            <div class="search-wrap"><input class="in-txt" id="fileSearch" type="text" placeholder="Filtrar ficheros…"></div>
++            <div class="tree" id="fileTree">
++              <button class="titem active" data-file="OrderService.java" type="button"><span class="titem-l"><span class="titem-name">OrderService.java</span></span><span class="git-badge git-M">M</span></button>
++              <button class="titem" data-file="OrderServiceTest.java" type="button"><span class="titem-l"><span class="titem-name">OrderServiceTest.java</span></span><span class="git-badge git-M">M</span></button>
++              <button class="titem" data-file="InvoiceHelper.java" type="button"><span class="titem-l"><span class="titem-name">InvoiceHelper.java</span></span><span class="git-badge git-A">A</span></button>
++              <button class="titem" data-file="OrderValidator.java" type="button"><span class="titem-l"><span class="titem-name">OrderValidator.java</span></span><span class="git-badge git-M">M</span></button>
++              <button class="titem" data-file="LegacyDiscount.java" type="button"><span class="titem-l"><span class="titem-name">LegacyDiscount.java</span></span><span class="git-badge git-D">D</span></button>
++              <button class="titem" data-file="pom.xml" type="button"><span class="titem-l"><span class="titem-name">pom.xml</span></span><span class="git-badge git-M">M</span></button>
++            </div>
++          </div>
++        </section>
++        <section class="sec">
++          <div class="sec-h"><button class="sec-tog" type="button">▾ Tareas</button></div>
++          <div class="sec-b">
++            <div class="task-row">
++              <button class="task-btn" data-task="compile" type="button">Compilar</button>
++              <button class="task-btn" data-task="test" type="button">Tests</button>
++              <button class="task-btn" data-task="clean" type="button">Limpiar</button>
++            </div>
++            <input class="in-txt mono" id="taskArgs" type="text" value="-Dtest=OrderServiceTest" aria-label="Argumentos de tarea">
++            <p class="task-msg" id="taskStatus">Última: mvn test · 16:42:10</p>
++          </div>
++        </section>
++        <section class="sec">
++          <div class="sec-h"><button class="sec-tog" type="button">▾ Guardián de JVM</button></div>
++          <div class="sec-b">
++            <div class="g-list">
++              <div class="g-row"><span>JDK 21 · 184 MB</span><span class="st-ok">OK</span></div>
++              <div class="g-row"><span>Daemon Maven</span><span class="st-ok">activo</span></div>
++              <div class="g-row"><span>Procesos huérfanos</span><span>0</span></div>
++            </div>
++          </div>
++        </section>
++      </aside>
++
++      <section class="ed-pane" aria-label="Editor y Diff">
++        <div class="ed-head">
++          <div class="crumbs">
++            <span class="crumb-dir" id="crumbDir">src/main/java/com/acme/orders</span>
++            <span class="crumb-sep">/</span>
++            <span class="crumb-file" id="crumbFile">OrderService.java</span>
++          </div>
++          <div class="ed-acts">
++            <button class="btn-icon btn-ghost" type="button" title="Atrás">←</button>
++            <button class="btn-icon btn-ghost" type="button" title="Adelante">→</button>
++            <button class="btn-sm" id="runTestBtn" type="button">▶ Test</button>
++            <button class="btn-sm" type="button">Mapa</button>
++            <button class="btn-sm btn-p" type="button">Diff</button>
++            <button class="btn-sm" type="button">Editar</button>
++          </div>
++        </div>
++
++        <div class="diff-bar">
++          <div class="diff-bar-l">
++            <span class="diff-title">Delta del agente</span>
++            <span class="diff-summary" id="diffSummary">4 ficheros · +19 -4</span>
++            <button class="v-chip st-warn" id="topVerdictBtn" type="button" title="Abrir o alternar panel de problemas">VERDE · 3 avisos</button>
++          </div>
++          <div class="diff-bar-r">
++            <button class="btn-sm" id="verifyBtn" type="button">Verificar</button>
++            <button class="btn-sm btn-p" id="acceptBtn" type="button">Aceptar</button>
++            <button class="btn-sm btn-danger" id="discardBtn" type="button">Descartar</button>
++          </div>
++        </div>
++
++        <div class="diff-files" id="diffFiles">
++          <button class="diff-file-chip active" data-file="OrderService.java" type="button">OrderService.java <span class="git-badge git-M">M</span></button>
++          <button class="diff-file-chip" data-file="OrderServiceTest.java" type="button">OrderServiceTest.java <span class="git-badge git-M">M</span></button>
++          <button class="diff-file-chip" data-file="InvoiceHelper.java" type="button">InvoiceHelper.java <span class="git-badge git-A">A</span></button>
++          <button class="diff-file-chip" data-file="pom.xml" type="button">pom.xml <span class="git-badge git-M">M</span></button>
++        </div>
++
++        <div class="diff-table-wrap">
++          <table class="diff-sbs" id="diffTable">
++            <colgroup>
++              <col style="width:36px">
++              <col>
++              <col style="width:36px">
++              <col>
++            </colgroup>
++            <tbody id="diffBody"></tbody>
++          </table>
++        </div>
++      </section>
++
++      <aside class="pane-chat" id="chatPane" aria-label="Chat del agente">
++        <div class="center-head">
++          <div class="chips">
++            <button class="ichip active" type="button">global.md</button>
++            <button class="ichip active" type="button">instrucciones.md</button>
++            <button class="ichip" type="button">handoff.md</button>
++          </div>
++          <div class="head-r">
++            <span class="model-lbl">claude-sonnet · medio</span>
++            <button class="btn-icon btn-ghost" id="chatCloseBtn" type="button" title="Plegar chat (Ctrl+J)">×</button>
++          </div>
++        </div>
++
++        <div class="chat">
++          <div class="msg user">
++            <div class="msg-role">Tú</div>
++            <p class="msg-body">Aplica el descuento por volumen (10% a partir de 5 unidades) en OrderService y formatea el total en la respuesta.</p>
++          </div>
++          <div class="msg agent">
++            <div class="msg-role">Agente</div>
++            <p class="msg-body">He actualizado el cálculo en <button class="ref" data-file="OrderService.java" data-line="39" type="button">OrderService.java:39</button>, añadido el formateo en <button class="ref" data-file="InvoiceHelper.java" data-line="4" type="button">InvoiceHelper.java:4</button> y cubierto el caso en <button class="ref" data-file="OrderServiceTest.java" data-line="56" type="button">OrderServiceTest.java:56</button>.</p>
++            <div class="turn-metrics">1.8 s · 1.4k tok · 4 ficheros en delta</div>
++            <div class="hcard">
++              <span class="hcard-t">Handoff · orders-api</span>
++              <span class="tag">listo para verificar</span>
++            </div>
++          </div>
++        </div>
++
++        <div class="chat-in">
++          <div class="chat-opts">
++            <div class="chat-opts-l">
++              <label class="chk-lbl"><input type="checkbox" checked> Escritura</label>
++              <select class="head-sel" aria-label="Skill">
++                <option>Skill: java-spring</option>
++                <option>Skill: junit5-tdd</option>
++              </select>
++            </div>
++            <div class="chat-opts-r">
++              <button class="btn-sm" type="button">Cerrar tarea</button>
++              <button class="btn-sm" type="button">Nuevo chat</button>
++            </div>
++          </div>
++          <div class="chat-in-box">
++            <textarea class="chat-ta" placeholder="Escribe una instrucción para el agente…"></textarea>
++            <button class="btn-p send-btn" type="button">Enviar</button>
++          </div>
++        </div>
++      </aside>
++    </div>
++
++    <section class="bottom-panel" id="bottomPanel" aria-label="Panel inferior">
++      <div class="bp-bar">
++        <div class="bp-tabs" role="tablist">
++          <button class="bp-tab active" id="tabProblemas" data-tab="problemas" type="button" role="tab" aria-selected="true">Problemas <span class="bp-badge st-warn" id="probBadge">3</span></button>
++          <button class="bp-tab" id="tabSalida" data-tab="salida" type="button" role="tab" aria-selected="false">Salida</button>
++        </div>
++        <div class="bp-r">
++          <span class="bp-sum" id="bpSummary">VERDE · tests: 18 · fallos: 0 · 16:42:10</span>
++          <button class="btn-icon btn-ghost" id="bpToggleBtn" type="button" title="Plegar o desplegar panel inferior">▾</button>
++        </div>
++      </div>
++      <div class="bp-body" id="bpBody">
++        <div id="panelProblemas">
++          <div class="prob-head">
++            <div class="prob-head-l">
++              <span class="v-chip st-warn" id="pPill">VERDE</span>
++              <span class="prob-msg st-warn" id="pMsg">VERDE — con avisos en el delta</span>
++              <span class="prob-counts" id="pCounts">tests: 18 · fallos: 0 · errores: 0 · saltados: 0</span>
++              <span class="v-stale hidden" id="pStale">Desactualizado</span>
++            </div>
++            <span class="prob-time" id="pTime">16:42:10</span>
++          </div>
++          <div class="prob-list" id="pList"></div>
++        </div>
++        <div id="panelSalida" class="hidden">
++          <pre class="out-pre" id="taskOutputPre"></pre>
++        </div>
++      </div>
++    </section>
++  </div>
++
++  <footer class="status">
++    <div class="st-grp">
++      <span>rama: feat/volume-discount</span>
++      <button class="st-btn st-warn" id="statusVerdictBtn" type="button" title="Abrir o alternar panel inferior">VERDE · tests: 18 · avisos: 3</button>
++    </div>
++    <div class="st-grp">
++      <span>RAM 184 MB</span>
++      <span>JVM 21 OK</span>
++      <span class="mono" id="cursorPos">Ln 42, Col 18</span>
++    </div>
++  </footer>
++
++  <div class="overlay hidden" id="palOverlay" role="dialog" aria-modal="true" aria-label="Ir a fichero">
++    <div class="palette">
++      <input class="pal-in" id="palInput" type="text" placeholder="Ir a fichero en orders-api…">
++      <div class="pal-list" id="palList">
++        <button class="pal-item sel" data-file="OrderService.java" type="button"><span>OrderService.java</span><span class="pal-r">src/main/java/com/acme/orders</span></button>
++        <button class="pal-item" data-file="OrderServiceTest.java" type="button"><span>OrderServiceTest.java</span><span class="pal-r">src/test/java/com/acme/orders</span></button>
++        <button class="pal-item" data-file="InvoiceHelper.java" type="button"><span>InvoiceHelper.java</span><span class="pal-r">src/main/java/com/acme/orders</span></button>
++        <button class="pal-item" data-file="pom.xml" type="button"><span>pom.xml</span><span class="pal-r">raíz</span></button>
++      </div>
++    </div>
++  </div>
++</div>
++
++<script>
++(() => {
++  const params = new URLSearchParams(location.search);
++  const root = document.documentElement;
++  const themeBtn = document.getElementById('themeBtn');
++
++  function setTheme(t){
++    if(t === 'dark'){
++      root.setAttribute('data-theme', 'dark');
++      themeBtn.textContent = 'Tema claro';
++    } else {
++      root.removeAttribute('data-theme');
++      themeBtn.textContent = 'Tema oscuro';
++    }
++  }
++  setTheme(params.get('theme') === 'dark' ? 'dark' : 'light');
++  themeBtn.addEventListener('click', () => {
++    setTheme(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
++  });
++
++  const chatPane = document.getElementById('chatPane');
++  const chatToggleBtn = document.getElementById('chatToggleBtn');
++  const chatCloseBtn = document.getElementById('chatCloseBtn');
++  function setChatClosed(closed){
++    chatPane.classList.toggle('collapsed', closed);
++    chatToggleBtn.classList.toggle('btn-p', !closed);
++  }
++  setChatClosed(params.get('chat') === 'closed');
++  chatToggleBtn.addEventListener('click', () => setChatClosed(!chatPane.classList.contains('collapsed')));
++  chatCloseBtn.addEventListener('click', () => setChatClosed(true));
++
++  const leftPane = document.getElementById('leftPane');
++  document.getElementById('collapseLeftBtn').addEventListener('click', () => {
++    leftPane.classList.toggle('collapsed');
++  });
++
++  const bottomPanel = document.getElementById('bottomPanel');
++  const bpToggleBtn = document.getElementById('bpToggleBtn');
++  const tabProblemas = document.getElementById('tabProblemas');
++  const tabSalida = document.getElementById('tabSalida');
++  const panelProblemas = document.getElementById('panelProblemas');
++  const panelSalida = document.getElementById('panelSalida');
++
++  function setPanelCollapsed(collapsed){
++    bottomPanel.classList.toggle('collapsed', collapsed);
++    bpToggleBtn.textContent = collapsed ? '▴' : '▾';
++  }
++  function switchBottomTab(name){
++    const isProb = name === 'problemas';
++    tabProblemas.classList.toggle('active', isProb);
++    tabProblemas.setAttribute('aria-selected', String(isProb));
++    tabSalida.classList.toggle('active', !isProb);
++    tabSalida.setAttribute('aria-selected', String(!isProb));
++    panelProblemas.classList.toggle('hidden', !isProb);
++    panelSalida.classList.toggle('hidden', isProb);
++  }
++  bpToggleBtn.addEventListener('click', () => setPanelCollapsed(!bottomPanel.classList.contains('collapsed')));
++  tabProblemas.addEventListener('click', () => { switchBottomTab('problemas'); setPanelCollapsed(false); });
++  tabSalida.addEventListener('click', () => { switchBottomTab('salida'); setPanelCollapsed(false); });
++
++  function toggleProblemasPanel(){
++    if(bottomPanel.classList.contains('collapsed')){
++      switchBottomTab('problemas');
++      setPanelCollapsed(false);
++    } else if(!panelProblemas.classList.contains('hidden')){
++      setPanelCollapsed(true);
++    } else {
++      switchBottomTab('problemas');
++    }
++  }
++  document.getElementById('topVerdictBtn').addEventListener('click', toggleProblemasPanel);
++  document.getElementById('statusVerdictBtn').addEventListener('click', toggleProblemasPanel);
++
++  const DIRS = {
++    'OrderService.java': 'src/main/java/com/acme/orders',
++    'OrderServiceTest.java': 'src/test/java/com/acme/orders',
++    'InvoiceHelper.java': 'src/main/java/com/acme/orders',
++    'OrderValidator.java': 'src/main/java/com/acme/orders',
++    'LegacyDiscount.java': 'src/main/java/com/acme/orders',
++    'pom.xml': 'orders-api'
++  };
++
++  const DIFFS = {
++    'OrderService.java': [
++      { hunk: '@@ -36,8 +36,12 @@ public OrderSummary createOrder(OrderRequest req) {' },
++      { l: '36', lt: '  Objects.requireNonNull(req, "req must not be null");', r: '36', rt: '  Objects.requireNonNull(req, "req must not be null");', type: 'ctx' },
++      { l: '37', lt: '  BigDecimal subtotal = calcSubtotal(req.items(), req.currency());', r: '37', rt: '  BigDecimal subtotal = calcSubtotal(req.items(), req.currency());', type: 'ctx' },
++      { l: '38', lt: '  BigDecimal total = subtotal.setScale(2, RoundingMode.HALF_UP);', r: '38', rt: '  BigDecimal discounted = applyVolumeDiscount(subtotal, req.units());', type: 'chg' },
++      { l: '', lt: '', r: '39', rt: '  BigDecimal total = discounted.setScale(2, RoundingMode.HALF_UP);', type: 'add' },
++      { l: '', lt: '', r: '40', rt: '  String formattedLabel = InvoiceHelper.formatTotal(total, "EUR");', type: 'add' },
++      { l: '39', lt: '  return new OrderSummary(req.id(), total, req.customerTier());', r: '41', rt: '  return new OrderSummary(req.id(), total, formattedLabel, req.tier());', type: 'chg' },
++      { l: '40', lt: '}', r: '42', rt: '}', type: 'ctx' }
++    ],
++    'OrderServiceTest.java': [
++      { hunk: '@@ -53,6 +53,10 @@ void calculaDescuentoPorVolumen() {' },
++      { l: '53', lt: '  OrderRequest req = sampleOrder(6, new BigDecimal("100.00"), "EUR");', r: '53', rt: '  OrderRequest req = sampleOrder(6, new BigDecimal("100.00"), "EUR");', type: 'ctx' },
++      { l: '54', lt: '  OrderSummary res = service.createOrder(req);', r: '54', rt: '  OrderSummary res = service.createOrder(req);', type: 'ctx' },
++      { l: '55', lt: '  assertEquals(new BigDecimal("100.00"), res.total());', r: '55', rt: '  assertEquals(new BigDecimal("90.00"), res.total());', type: 'chg' },
++      { l: '', lt: '', r: '56', rt: '  assertEquals("90,00 EUR", res.formattedLabel());', type: 'add' },
++      { l: '', lt: '', r: '57', rt: '  assertTrue(res.discountApplied());', type: 'add' },
++      { l: '56', lt: '}', r: '58', rt: '}', type: 'ctx' }
++    ],
++    'InvoiceHelper.java': [
++      { hunk: '@@ -0,0 +1,8 @@ (nuevo fichero)' },
++      { l: '', lt: '', r: '1', rt: 'package com.acme.orders;', type: 'add' },
++      { l: '', lt: '', r: '2', rt: '', type: 'add' },
++      { l: '', lt: '', r: '3', rt: 'public final class InvoiceHelper {', type: 'add' },
++      { l: '', lt: '', r: '4', rt: '  public static String formatTotal(BigDecimal total, String currency) {', type: 'add' },
++      { l: '', lt: '', r: '5', rt: '    return total.setScale(2, RoundingMode.HALF_UP) + " " + currency;', type: 'add' },
++      { l: '', lt: '', r: '6', rt: '  }', type: 'add' },
++      { l: '', lt: '', r: '7', rt: '}', type: 'add' }
++    ],
++    'pom.xml': [
++      { hunk: '@@ -29,4 +29,5 @@ <dependencies>' },
++      { l: '29', lt: '  <dependency><groupId>org.springframework.boot</groupId>', r: '29', rt: '  <dependency><groupId>org.springframework.boot</groupId>', type: 'ctx' },
++      { l: '30', lt: '    <artifactId>spring-boot-starter-web</artifactId></dependency>', r: '30', rt: '    <artifactId>spring-boot-starter-web</artifactId></dependency>', type: 'ctx' },
++      { l: '', lt: '', r: '31', rt: '  <dependency><groupId>com.acme</groupId><artifactId>money-fmt</artifactId><version>1.2.0</version></dependency>', type: 'add' }
++    ]
++  };
++
++  const diffBody = document.getElementById('diffBody');
++  const diffFiles = document.getElementById('diffFiles');
++  const crumbDir = document.getElementById('crumbDir');
++  const crumbFile = document.getElementById('crumbFile');
++  const cursorPos = document.getElementById('cursorPos');
++  let activeFile = 'OrderService.java';
++
++  function renderDiff(file, highlightLine){
++    activeFile = DIFFS[file] ? file : 'OrderService.java';
++    crumbDir.textContent = DIRS[activeFile] || 'src/main/java/com/acme/orders';
++    crumbFile.textContent = activeFile;
++
++    for(const b of diffFiles.querySelectorAll('.diff-file-chip')){
++      b.classList.toggle('active', b.dataset.file === activeFile);
++    }
++    for(const t of document.querySelectorAll('#fileTree .titem')){
++      t.classList.toggle('active', t.dataset.file === activeFile);
++    }
++
++    diffBody.innerHTML = '';
++    const rows = DIFFS[activeFile] || [];
++    let hlTr = null;
++    for(const r of rows){
++      const tr = document.createElement('tr');
++      if(r.hunk){
++        tr.className = 'diff-row-hunk';
++        const td = document.createElement('td');
++        td.colSpan = 4;
++        td.textContent = r.hunk;
++        tr.append(td);
++      } else {
++        const lClass = r.type === 'chg' ? 'diff-del' : (r.type === 'add' ? 'diff-empty' : '');
++        const rClass = (r.type === 'chg' || r.type === 'add') ? 'diff-add' : '';
++        tr.innerHTML =
++          '<td class="diff-ln">' + r.l + '</td>' +
++          '<td class="diff-tx ' + lClass + '"></td>' +
++          '<td class="diff-ln">' + r.r + '</td>' +
++          '<td class="diff-tx ' + rClass + '"></td>';
++        tr.children[1].textContent = r.lt;
++        tr.children[3].textContent = r.rt;
++        const rowLine = r.r || r.l;
++        if(highlightLine && String(rowLine) === String(highlightLine)){
++          tr.classList.add('diff-row-hl');
++          hlTr = tr;
++        }
++        tr.addEventListener('click', () => {
++          for(const x of diffBody.querySelectorAll('.diff-row-hl')) x.classList.remove('diff-row-hl');
++          tr.classList.add('diff-row-hl');
++          cursorPos.textContent = 'Ln ' + (rowLine || 1) + ', Col 1';
++        });
++      }
++      diffBody.append(tr);
++    }
++    if(hlTr){
++      hlTr.scrollIntoView({ block: 'center' });
++      cursorPos.textContent = 'Ln ' + highlightLine + ', Col 1';
++    }
++  }
++
++  diffFiles.addEventListener('click', (e) => {
++    const btn = e.target.closest('.diff-file-chip');
++    if(btn) renderDiff(btn.dataset.file);
++  });
++  document.getElementById('fileTree').addEventListener('click', (e) => {
++    const btn = e.target.closest('.titem');
++    if(btn && DIFFS[btn.dataset.file]) renderDiff(btn.dataset.file);
++  });
++
++  document.addEventListener('click', (e) => {
++    const refBtn = e.target.closest('.ref');
++    if(!refBtn) return;
++    const f = refBtn.dataset.file;
++    const ln = refBtn.dataset.line;
++    if(f) renderDiff(f, ln);
++  });
++
++  const SCENARIOS = {
++    verde: {
++      tone: 'st-verde', pill: 'VERDE', topText: 'VERDE · 18/18 OK',
++      statusText: 'VERDE · tests: 18 · fallos: 0', badge: '0',
++      msg: 'VERDE — todos los tests pasan y sin avisos',
++      counts: 'tests: 18 · fallos: 0 · errores: 0 · saltados: 0',
++      time: '16:42:10', stale: false, autoOpen: false,
++      details: [],
++      output: '[INFO] Scanning for projects...\n[INFO] --- surefire:3.2.5:test (default-test) @ orders-api ---\n[INFO] Running com.acme.orders.OrderServiceTest\n[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0\n[INFO] BUILD SUCCESS (2.41 s)'
++    },
++    verde_avisos: {
++      tone: 'st-warn', pill: 'VERDE', topText: 'VERDE · 4 avisos',
++      statusText: 'VERDE · tests: 18 · avisos: 4', badge: '4',
++      msg: 'VERDE — con avisos en el delta',
++      counts: 'tests: 18 · fallos: 0 · errores: 0 · saltados: 0',
++      time: '16:42:10', stale: false, autoOpen: false,
++      details: [
++        { code: 'TOCA_TESTS', file: 'OrderServiceTest.java', line: '55', text: 'OrderServiceTest.java:55 modificado por el agente' },
++        { code: 'TOCA_BUILD', file: 'pom.xml', line: '31', text: 'pom.xml:31 añade dependencia money-fmt' },
++        { code: 'BORRA', text: 'LegacyDiscount.java eliminado en el delta' },
++        { code: 'SIN_TEST', file: 'InvoiceHelper.java', line: '3', text: 'InvoiceHelper.java:3 sin clase de test asociada' }
++      ],
++      output: '[INFO] Scanning for projects...\n[INFO] --- surefire:3.2.5:test (default-test) @ orders-api ---\n[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0\n[INFO] BUILD SUCCESS (2.48 s)'
++    },
++    rojo: {
++      tone: 'st-err', pill: 'ROJO', topText: 'ROJO · 2 fallos · 1 error',
++      statusText: 'ROJO · tests: 18 · fallos: 2 · errores: 1', badge: '4',
++      msg: 'ROJO — hay tests que fallan',
++      counts: 'tests: 18 · fallos: 2 · errores: 1 · saltados: 0',
++      time: '16:42:10', stale: false, autoOpen: true,
++      details: [
++        { code: 'FALLO', file: 'OrderServiceTest.java', line: '55', text: 'OrderServiceTest.java:55 calculaDescuentoPorVolumen — expected: <85.00> but was: <90.00>' },
++        { code: 'FALLO', file: 'OrderServiceTest.java', line: '57', text: 'OrderServiceTest.java:57 rechazaPedidoSinStock — Expected StockInsuficienteException' },
++        { code: 'ERROR', file: 'OrderService.java', line: '40', text: 'OrderService.java:40 NullPointerException en InvoiceHelper.formatTotal' },
++        { code: 'SIN_TEST', file: 'InvoiceHelper.java', line: '3', text: 'InvoiceHelper.java:3 sin clase de test asociada' }
++      ],
++      output: '[INFO] Running com.acme.orders.OrderServiceTest\n[ERROR] Tests run: 18, Failures: 2, Errors: 1, Skipped: 0\n[ERROR] OrderServiceTest.calculaDescuentoPorVolumen:55 expected: <85.00> but was: <90.00>\n[ERROR] BUILD FAILURE'
++    },
++    no_compila: {
++      tone: 'st-err', pill: 'NO_COMPILA', topText: 'NO_COMPILA · 1 error',
++      statusText: 'NO_COMPILA · error de compilación', badge: '1',
++      msg: 'NO_COMPILA — error de compilación',
++      counts: 'tests: — · fallos: — · errores: — · saltados: —',
++      time: '16:42:10', stale: false, autoOpen: true,
++      details: [
++        { code: 'COMPILACION', file: 'OrderService.java', line: '38', text: 'OrderService.java:38 cannot find symbol: method applyVolumeDiscount(BigDecimal,int)' }
++      ],
++      output: '[INFO] --- compiler:3.13.0:compile (default-compile) @ orders-api ---\n[ERROR] /src/main/java/com/acme/orders/OrderService.java:[38,28] cannot find symbol\n[ERROR] BUILD FAILURE'
++    },
++    fallo_build: {
++      tone: 'st-err', pill: 'FALLO_BUILD', topText: 'FALLO_BUILD · Maven',
++      statusText: 'FALLO_BUILD · pom.xml', badge: '1',
++      msg: 'FALLO_BUILD — error en resolución de dependencias Maven',
++      counts: 'tests: — · fallos: — · errores: — · saltados: —',
++      time: '16:42:10', stale: false, autoOpen: true,
++      details: [
++        { code: '[ERROR]', file: 'pom.xml', line: '31', text: 'pom.xml:31 Could not resolve artifact com.acme:money-fmt:jar:1.2.0' }
++      ],
++      output: '[INFO] Scanning for projects...\n[ERROR] Failed to execute goal on project orders-api: Could not resolve dependencies\n[ERROR] com.acme:money-fmt:jar:1.2.0 was not found in central\n[ERROR] BUILD FAILURE'
++    },
++    sin_tests: {
++      tone: 'st-warn', pill: 'SIN_TESTS', topText: 'SIN_TESTS · 0 ejec.',
++      statusText: 'SIN_TESTS · 0 ejecutados · 4 saltados', badge: '1',
++      msg: 'SIN_TESTS — compila, pero 0 tests ejecutados',
++      counts: 'tests: 0 · fallos: 0 · errores: 0 · saltados: 4',
++      time: '16:42:10', stale: false, autoOpen: false,
++      details: [
++        { code: 'AVISO', file: 'OrderServiceTest.java', line: '53', text: 'OrderServiceTest.java:53 4 tests marcados con @Disabled; 0 ejecutados' }
++      ],
++      output: '[INFO] --- surefire:3.2.5:test (default-test) @ orders-api ---\n[WARNING] Tests run: 0, Failures: 0, Errors: 0, Skipped: 4\n[INFO] BUILD SUCCESS'
++    },
++    tiempo: {
++      tone: 'st-err', pill: 'TIEMPO', topText: 'TIEMPO · >600 s',
++      statusText: 'TIEMPO · tope de 600 s superado', badge: '1',
++      msg: 'TIEMPO — superado el tope de 600 s',
++      counts: 'tests: — · fallos: — · errores: — · saltados: —',
++      time: '16:42:10', stale: false, autoOpen: false,
++      details: [
++        { code: 'TOPE 600 s', file: 'OrderServiceTest.java', line: '53', text: 'OrderServiceTest.java:53 ejecución detenida por tiempo máximo' }
++      ],
++      output: '[INFO] Running com.acme.orders.OrderServiceTest\n[ERROR] Timeout 600s exceeded; process terminated by JVM Guardian.'
++    },
++    desactualizado: {
++      tone: 'st-warn', pill: 'VERDE', topText: 'VERDE · Desactualizado',
++      statusText: 'VERDE (Desactualizado) · tests: 18', badge: '1',
++      msg: 'Desactualizado — un fichero del delta cambió tras verificar',
++      counts: 'tests: 18 · fallos: 0 · errores: 0 · saltados: 0',
++      time: '16:38:04', stale: true, autoOpen: false,
++      details: [
++        { code: 'DESACTUALIZADO', file: 'OrderService.java', line: '39', text: 'OrderService.java:39 editado a las 16:41:52 tras la verificación' }
++      ],
++      output: '[INFO] Última verificación completada a las 16:38:04 (desactualizada por cambios posteriores).'
++    },
++    sin_cambios: {
++      tone: 'st-warn', pill: 'SIN_CAMBIOS', topText: 'SIN_CAMBIOS',
++      statusText: 'SIN_CAMBIOS', badge: '0',
++      msg: 'SIN_CAMBIOS — el delta no tiene cambios efectivos',
++      counts: 'tests: — · fallos: — · errores: — · saltados: —',
++      time: '16:42:10', stale: false, autoOpen: false,
++      details: [
++        { code: 'SIN_CAMBIOS', text: 'No hay cambios efectivos en el delta actual' }
++      ],
++      output: '[INFO] git diff --stat: 0 líneas efectivas modificadas.'
++    },
++    panel_plegado: {
++      tone: 'st-verde', pill: 'VERDE', topText: 'VERDE · 18/18 OK',
++      statusText: 'VERDE · tests: 18 · fallos: 0', badge: '0',
++      msg: 'VERDE — todos los tests pasan',
++      counts: 'tests: 18 · fallos: 0 · errores: 0 · saltados: 0',
++      time: '16:42:10', stale: false, autoOpen: false, forceCollapse: true,
++      details: [],
++      output: '[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0\n[INFO] BUILD SUCCESS (2.41 s)'
++    }
++  };
++
++  const scenarioSel = document.getElementById('scenarioSel');
++  const topVerdictBtn = document.getElementById('topVerdictBtn');
++  const statusVerdictBtn = document.getElementById('statusVerdictBtn');
++  const probBadge = document.getElementById('probBadge');
++  const bpSummary = document.getElementById('bpSummary');
++  const pPill = document.getElementById('pPill');
++  const pMsg = document.getElementById('pMsg');
++  const pCounts = document.getElementById('pCounts');
++  const pStale = document.getElementById('pStale');
++  const pTime = document.getElementById('pTime');
++  const pList = document.getElementById('pList');
++  const taskOutputPre = document.getElementById('taskOutputPre');
++  const diffSummary = document.getElementById('diffSummary');
++
++  function renderScenario(key, customTime){
++    const s = SCENARIOS[key] || SCENARIOS.verde_avisos;
++    if(scenarioSel.value !== key) scenarioSel.value = key;
++
++    topVerdictBtn.className = 'v-chip ' + s.tone;
++    topVerdictBtn.textContent = s.topText;
++    statusVerdictBtn.className = 'st-btn ' + s.tone;
++    statusVerdictBtn.textContent = s.statusText;
++    probBadge.className = 'bp-badge ' + s.tone;
++    probBadge.textContent = s.badge;
++
++    const t = customTime || s.time;
++    bpSummary.textContent = s.pill + ' · ' + s.counts + ' · ' + t;
++    pPill.className = 'v-chip ' + s.tone;
++    pPill.textContent = s.pill;
++    pMsg.className = 'prob-msg ' + s.tone;
++    pMsg.textContent = s.msg;
++    pCounts.textContent = s.counts;
++    pTime.textContent = t;
++    pStale.classList.toggle('hidden', !s.stale);
++    taskOutputPre.textContent = s.output;
++    diffSummary.textContent = key === 'sin_cambios' ? '0 cambios efectivos' : '4 ficheros · +19 -4';
++
++    pList.innerHTML = '';
++    for(const d of s.details){
++      const row = document.createElement('div');
++      row.className = 'prob-row';
++      const code = document.createElement('span');
++      code.className = 'v-code ' + (s.tone === 'st-err' ? 'st-err' : (s.tone === 'st-warn' ? 'st-warn' : ''));
++      code.textContent = d.code;
++      row.append(code);
++      if(d.file && d.line){
++        const ref = document.createElement('button');
++        ref.type = 'button';
++        ref.className = 'ref';
++        ref.dataset.file = d.file;
++        ref.dataset.line = d.line;
++        ref.textContent = d.file + ':' + d.line;
++        const rest = document.createElement('span');
++        rest.className = 'v-errline';
++        rest.textContent = d.text.replace(d.file + ':' + d.line, '').trim();
++        row.append(ref, rest);
++      } else {
++        const txt = document.createElement('span');
++        txt.className = 'v-errline';
++        txt.textContent = d.text;
++        row.append(txt);
++      }
++      pList.append(row);
++    }
++
++    if(params.get('panel') === 'collapsed' || s.forceCollapse){
++      setPanelCollapsed(true);
++    } else if(s.autoOpen){
++      switchBottomTab('problemas');
++      setPanelCollapsed(false);
++    }
++  }
++
++  const initEstado = SCENARIOS[params.get('estado')] ? params.get('estado') : 'verde_avisos';
++  renderScenario(initEstado);
++  scenarioSel.addEventListener('change', () => renderScenario(scenarioSel.value));
++
++  const verifyBtn = document.getElementById('verifyBtn');
++  verifyBtn.addEventListener('click', () => {
++    verifyBtn.disabled = true;
++    verifyBtn.textContent = 'Verificando…';
++    setTimeout(() => {
++      const now = new Date();
++      const hh = String(now.getHours()).padStart(2,'0');
++      const mm = String(now.getMinutes()).padStart(2,'0');
++      const ss = String(now.getSeconds()).padStart(2,'0');
++      const next = scenarioSel.value === 'desactualizado' ? 'verde' : scenarioSel.value;
++      renderScenario(next, hh + ':' + mm + ':' + ss);
++      verifyBtn.disabled = false;
++      verifyBtn.textContent = 'Verificar';
++    }, 350);
++  });
++
++  const taskStatus = document.getElementById('taskStatus');
++  for(const btn of document.querySelectorAll('.task-btn')){
++    btn.addEventListener('click', () => {
++      const cmd = btn.dataset.task === 'compile' ? 'mvn compile' : (btn.dataset.task === 'clean' ? 'mvn clean' : 'mvn test');
++      taskStatus.textContent = 'Última: ' + cmd + ' · ahora';
++      taskOutputPre.textContent = '$ ' + cmd + ' ' + document.getElementById('taskArgs').value + '\n[INFO] Ejecutando ' + cmd + '...\n[INFO] BUILD SUCCESS (1.82 s)';
++      switchBottomTab('salida');
++      setPanelCollapsed(false);
++    });
++  }
++  document.getElementById('runTestBtn').addEventListener('click', () => {
++    taskStatus.textContent = 'Última: mvn test (' + activeFile + ')';
++    switchBottomTab('salida');
++    setPanelCollapsed(false);
++  });
++
++  const palOverlay = document.getElementById('palOverlay');
++  const palInput = document.getElementById('palInput');
++  document.getElementById('palBtn').addEventListener('click', () => {
++    palOverlay.classList.remove('hidden');
++    palInput.focus();
++  });
++  palOverlay.addEventListener('click', (e) => {
++    if(e.target === palOverlay) palOverlay.classList.add('hidden');
++  });
++  document.getElementById('palList').addEventListener('click', (e) => {
++    const item = e.target.closest('.pal-item');
++    if(!item) return;
++    renderDiff(item.dataset.file);
++    palOverlay.classList.add('hidden');
++  });
++
++  document.addEventListener('keydown', (e) => {
++    if(e.ctrlKey && e.key.toLowerCase() === 'j'){
++      e.preventDefault();
++      setChatClosed(!chatPane.classList.contains('collapsed'));
++    } else if(e.ctrlKey && e.key.toLowerCase() === 'b'){
++      e.preventDefault();
++      leftPane.classList.toggle('collapsed');
++    } else if(e.ctrlKey && e.key.toLowerCase() === 'k'){
++      e.preventDefault();
++      palOverlay.classList.toggle('hidden');
++      if(!palOverlay.classList.contains('hidden')) palInput.focus();
++    } else if(e.key === 'Escape'){
++      palOverlay.classList.add('hidden');
++    }
++  });
++
++  renderDiff('OrderService.java');
++})();
++</script>
++</body>
++</html>
+diff --git a/docs/maquetas/vscode-index.html b/docs/maquetas/vscode-index.html
+new file mode 100644
+index 0000000..cd1198d
+--- /dev/null
++++ b/docs/maquetas/vscode-index.html
+@@ -0,0 +1,122 @@
++<!DOCTYPE html>
++<html lang="es">
++<head>
++<meta charset="UTF-8">
++<meta name="viewport" content="width=device-width, initial-scale=1.0">
++<title>IdeFalso — Índice de maquetas tipo VS Code</title>
++<link rel="icon" href="data:,">
++<style>
++:root{
++  color-scheme:light;
++  --bg:#ffffff;--panel:#f8fafc;--elev:#f1f5f9;--hover:#e2e8f0;
++  --bd:#d8e0ea;--bd2:#b8c4d4;--fg:#0f172a;--fg2:#475569;--fg3:#4f5d6e;
++  --ac:#2563eb;--ac-fg:#1d4ed8;--ac-bg:#eff6ff;
++  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
++  --mono:"Cascadia Mono",Consolas,ui-monospace,monospace;
++}
++html[data-theme="dark"]{
++  color-scheme:dark;
++  --bg:#0d1117;--panel:#161b22;--elev:#1f242c;--hover:#29303b;
++  --bd:#30363d;--bd2:#48505a;--fg:#e6edf3;--fg2:#adbac7;--fg3:#9ba5b1;
++  --ac:#2563eb;--ac-fg:#79b8ff;--ac-bg:rgba(59,130,246,0.16);
++}
++*{box-sizing:border-box}
++body{margin:0;padding:32px 24px;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:14px;line-height:22px}
++.wrap{max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:24px}
++header{display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--bd);padding-bottom:16px}
++h1{margin:0;font-size:20px;line-height:28px}
++h2{margin:0 0 8px;font-size:15px;line-height:22px}
++p{margin:0;color:var(--fg2)}
++.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
++.card{background:var(--panel);border:1px solid var(--bd);border-radius:4px;padding:16px;display:flex;flex-direction:column;gap:12px}
++.links{display:flex;flex-wrap:wrap;gap:8px}
++a.btn{display:inline-flex;align-items:center;height:28px;padding:0 10px;border:1px solid var(--bd2);border-radius:4px;background:var(--bg);color:var(--fg);text-decoration:none;font-size:12px;font-weight:500}
++a.btn:hover{background:var(--hover)}
++a.btn.primary{background:var(--ac);border-color:var(--ac);color:#ffffff;font-weight:600}
++table{width:100%;border-collapse:collapse;font-size:13px}
++th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--bd)}
++th{background:var(--panel);font-weight:600;color:var(--fg2)}
++code{font-family:var(--mono);font-size:12px;background:var(--elev);padding:1px 5px;border-radius:4px}
++button{cursor:pointer;height:28px;padding:0 10px;border:1px solid var(--bd2);border-radius:4px;background:var(--panel);color:var(--fg);font-size:12px}
++</style>
++</head>
++<body>
++<div class="wrap">
++  <header>
++    <div>
++      <h1>Maquetas tipo VS Code — IdeFalso</h1>
++      <p>Comparativa de disposición con panel inferior («Problemas» y «Salida»), barra de veredicto sobre el diff y chat plegable.</p>
++    </div>
++    <button id="themeBtn" type="button">Tema oscuro</button>
++  </header>
++
++  <section class="grid">
++    <article class="card">
++      <div>
++        <h2>Variante A — Panel inferior bajo el editor</h2>
++        <p>El panel inferior («Problemas» / «Salida») ocupa únicamente el ancho del editor/diff central. El chat del agente a la derecha mantiene toda la altura desde la barra superior hasta la barra de estado.</p>
++      </div>
++      <div class="links">
++        <a class="btn primary" href="vscode-a.html">Abrir A (claro)</a>
++        <a class="btn" href="vscode-a.html?theme=dark">A oscuro</a>
++        <a class="btn" href="vscode-a.html?estado=rojo">A rojo</a>
++        <a class="btn" href="vscode-a.html?estado=fallo_build">A fallo_build</a>
++        <a class="btn" href="vscode-a.html?chat=closed">A chat plegado</a>
++        <a class="btn" href="vscode-a.html?panel=collapsed">A panel plegado</a>
++      </div>
++    </article>
++
++    <article class="card">
++      <div>
++        <h2>Variante B — Panel inferior de lado a lado</h2>
++        <p>El panel inferior cruza todo el ancho de la ventana (bajo lateral izquierdo, editor/diff y chat). Las filas largas de errores caben en una sola línea, a costa de reducir la altura del chat.</p>
++      </div>
++      <div class="links">
++        <a class="btn primary" href="vscode-b.html">Abrir B (claro)</a>
++        <a class="btn" href="vscode-b.html?theme=dark">B oscuro</a>
++        <a class="btn" href="vscode-b.html?estado=rojo">B rojo</a>
++        <a class="btn" href="vscode-b.html?estado=fallo_build">B fallo_build</a>
++        <a class="btn" href="vscode-b.html?chat=closed">B chat plegado</a>
++        <a class="btn" href="vscode-b.html?panel=collapsed">B panel plegado</a>
++      </div>
++    </article>
++  </section>
++
++  <section>
++    <h2>Los 10 escenarios soportados (<code>?estado=...</code>)</h2>
++    <table>
++      <thead>
++        <tr><th>Escenario</th><th>Comportamiento</th><th>Enlace A</th><th>Enlace B</th></tr>
++      </thead>
++      <tbody>
++        <tr><td><code>verde</code></td><td>18 tests OK, sin avisos</td><td><a href="vscode-a.html?estado=verde">A verde</a></td><td><a href="vscode-b.html?estado=verde">B verde</a></td></tr>
++        <tr><td><code>verde_avisos</code></td><td>VERDE con TOCA_TESTS, TOCA_BUILD, BORRA, SIN_TEST</td><td><a href="vscode-a.html?estado=verde_avisos">A verde_avisos</a></td><td><a href="vscode-b.html?estado=verde_avisos">B verde_avisos</a></td></tr>
++        <tr><td><code>rojo</code></td><td>2 fallos, 1 error, SIN_TEST; abre «Problemas»</td><td><a href="vscode-a.html?estado=rojo">A rojo</a></td><td><a href="vscode-b.html?estado=rojo">B rojo</a></td></tr>
++        <tr><td><code>no_compila</code></td><td>Error de compilación en OrderService.java:38; abre «Problemas»</td><td><a href="vscode-a.html?estado=no_compila">A no_compila</a></td><td><a href="vscode-b.html?estado=no_compila">B no_compila</a></td></tr>
++        <tr><td><code>fallo_build</code></td><td>Error Maven [ERROR] en pom.xml:31; abre «Problemas»</td><td><a href="vscode-a.html?estado=fallo_build">A fallo_build</a></td><td><a href="vscode-b.html?estado=fallo_build">B fallo_build</a></td></tr>
++        <tr><td><code>sin_tests</code></td><td>Compila, 0 tests ejecutados, 4 saltados (@Disabled)</td><td><a href="vscode-a.html?estado=sin_tests">A sin_tests</a></td><td><a href="vscode-b.html?estado=sin_tests">B sin_tests</a></td></tr>
++        <tr><td><code>tiempo</code></td><td>Superado el tope de 600 s</td><td><a href="vscode-a.html?estado=tiempo">A tiempo</a></td><td><a href="vscode-b.html?estado=tiempo">B tiempo</a></td></tr>
++        <tr><td><code>desactualizado</code></td><td>Fichero modificado tras verificar; etiqueta Desactualizado</td><td><a href="vscode-a.html?estado=desactualizado">A desactualizado</a></td><td><a href="vscode-b.html?estado=desactualizado">B desactualizado</a></td></tr>
++        <tr><td><code>sin_cambios</code></td><td>SIN_CAMBIOS solo y sin ruta</td><td><a href="vscode-a.html?estado=sin_cambios">A sin_cambios</a></td><td><a href="vscode-b.html?estado=sin_cambios">B sin_cambios</a></td></tr>
++        <tr><td><code>panel_plegado</code></td><td>Panel inferior plegado a barra de 1 línea (28 px)</td><td><a href="vscode-a.html?estado=panel_plegado">A panel_plegado</a></td><td><a href="vscode-b.html?estado=panel_plegado">B panel_plegado</a></td></tr>
++      </tbody>
++    </table>
++  </section>
++</div>
++<script>
++(() => {
++  const btn = document.getElementById('themeBtn');
++  btn.addEventListener('click', () => {
++    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
++    if(isDark){
++      document.documentElement.removeAttribute('data-theme');
++      btn.textContent = 'Tema oscuro';
++    } else {
++      document.documentElement.setAttribute('data-theme', 'dark');
++      btn.textContent = 'Tema claro';
++    }
++  });
++})();
++</script>
++</body>
++</html>

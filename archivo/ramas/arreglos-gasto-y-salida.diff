@@ -1,0 +1,272 @@
+diff --git a/src/ide/AgentMetrics.java b/src/ide/AgentMetrics.java
+index 0ba2ea7..5eb1e90 100644
+--- a/src/ide/AgentMetrics.java
++++ b/src/ide/AgentMetrics.java
+@@ -1,10 +1,15 @@
+ package ide;
+ 
++import ide.bench.AgentUsage;
++import ide.bench.CopilotUsage;
++
+ import java.util.regex.Matcher;
+ import java.util.regex.Pattern;
+ 
+ /**
+  * Metricas ligeras de una invocacion del agente (duracion, modelo, esfuerzo, skill y tokens/coste si estan disponibles).
++ * El uso de Copilot (creditos, tokens, peticiones premium) se lee con {@link CopilotUsage}, la misma lectura que el banco;
++ * el de claude y agy, de los campos de su JSON.
+  */
+ public record AgentMetrics(
+         long durationMs,
+@@ -37,13 +42,14 @@ public record AgentMetrics(
+                     null, null, null, null, null, null, null, null);
+         }
+ 
+-        Long inputTok = null;
+-        Long cacheReadTok = null;
++        CopilotUsage copilot = CopilotUsage.parseText(stdout);
++        Long inputTok = copilot.inputTokens();
++        Long cacheReadTok = copilot.cachedTokens();
+         Long cacheWriteTok = null;
+-        Long outputTok = null;
++        Long outputTok = copilot.outputTokens();
+         Double costUsd = null;
+-        Double nanoAiu = null;
+-        Integer premiumRequests = null;
++        Double nanoAiu = copilot.nanoAiu();
++        Integer premiumRequests = copilot.premiumRequests();
+ 
+         for (String line : stdout.split("\\R")) {
+             String t = line.trim();
+@@ -55,33 +61,24 @@ public record AgentMetrics(
+                 String key = m.group(1);
+                 String val = m.group(2);
+                 switch (key) {
+-                    case "inputTokens", "input_tokens" -> inputTok = parseLong(val, inputTok);
+-                    case "cachedTokens", "cache_read_input_tokens", "cache_read_tokens" ->
+-                            cacheReadTok = parseLong(val, cacheReadTok);
++                    case "input_tokens" -> inputTok = parseLong(val, inputTok);
++                    case "cache_read_input_tokens", "cache_read_tokens" -> cacheReadTok = parseLong(val, cacheReadTok);
+                     case "cache_creation_input_tokens" -> cacheWriteTok = parseLong(val, cacheWriteTok);
+-                    case "outputTokens", "output_tokens" -> outputTok = parseLong(val, outputTok);
++                    case "output_tokens" -> outputTok = parseLong(val, outputTok);
+                     case "total_cost_usd" -> costUsd = parseDouble(val, costUsd);
+-                    case "nanoAiu" -> nanoAiu = parseDouble(val, nanoAiu);
+-                    case "premiumRequests" -> premiumRequests = parseInt(val, premiumRequests);
+                     default -> {
+                     }
+                 }
+             }
+         }
+ 
+-        Long total = (inputTok == null && cacheReadTok == null && cacheWriteTok == null && outputTok == null)
+-                ? null
+-                : zero(inputTok) + zero(cacheReadTok) + zero(cacheWriteTok) + zero(outputTok);
++        Long total = AgentUsage.computeTotalTokens(inputTok, cacheReadTok, cacheWriteTok, outputTok);
+ 
+         return new AgentMetrics(duration, effModel, effEffort, effSkill,
+                 inputTok, cacheReadTok, cacheWriteTok, outputTok, total,
+                 costUsd, nanoAiu, premiumRequests);
+     }
+ 
+-    private static long zero(Long v) {
+-        return v == null ? 0L : v;
+-    }
+-
+     private static Long parseLong(String s, Long fallback) {
+         try {
+             return (long) Double.parseDouble(s);
+@@ -90,14 +87,6 @@ public record AgentMetrics(
+         }
+     }
+ 
+-    private static Integer parseInt(String s, Integer fallback) {
+-        try {
+-            return (int) Double.parseDouble(s);
+-        } catch (NumberFormatException e) {
+-            return fallback;
+-        }
+-    }
+-
+     private static Double parseDouble(String s, Double fallback) {
+         try {
+             return Double.parseDouble(s);
+diff --git a/src/ide/server/LogTailReader.java b/src/ide/server/LogTailReader.java
+index 9ed3eab..e817728 100644
+--- a/src/ide/server/LogTailReader.java
++++ b/src/ide/server/LogTailReader.java
+@@ -29,8 +29,11 @@ public final class LogTailReader {
+     private LogTailReader() {}
+ 
+     /**
+-     * El trozo acaba en un salto de línea, salvo si llega al final del fichero. Una línea más larga que el trozo se lee
+-     * entera en este mismo trozo y se enseña cortada; el desplazamiento siguiente cae justo después de ella.
++     * El trozo acaba en un salto de línea, salvo si llega al final del fichero de un run que ya acabó. Una línea más
++     * larga que el trozo se lee entera en este mismo trozo y se enseña cortada; el desplazamiento siguiente cae justo
++     * después de ella. Con el run vivo (finished = false), la última línea sin salto de línea no se enseña todavía: el
++     * agente aún la escribe y, si saliera ahora y luego el resto, cada parte se cortaría por su cuenta (dos recortes
++     * pegados en una línea). Sale entera, y cortada una sola vez, cuando la línea acaba o cuando acaba el run.
+      */
+     public static Chunk read(Path file, long requestedOffset, int maxBytes, boolean finished) throws IOException {
+         if (file == null || !Files.isRegularFile(file)) {
+@@ -59,25 +62,30 @@ public final class LogTailReader {
+             if (!finished || offset + actualRead < totalBytes) {
+                 validLen = trimIncompleteTrailingUtf8(raw, actualRead);
+             }
+-            long nextOffset;
+-            String text;
+-            if (offset + validLen >= totalBytes) {
++            boolean toEnd = offset + validLen >= totalBytes;
++            // El run sigue vivo y lo leido acaba a mitad de una línea: esa línea aún no está completa
++            boolean lineaViva = !finished && toEnd && raw[validLen - 1] != '\n';
++            if (toEnd && !lineaViva) {
+                 // Llega al final del fichero: todo lo leido, con la ultima linea aunque no lleve salto
+-                text = LineClip.clipLines(new String(raw, 0, validLen, StandardCharsets.UTF_8));
+-                nextOffset = offset + validLen;
+-            } else {
+-                int lastNewline = lastNewline(raw, validLen);
+-                if (lastNewline >= 0) {
+-                    // Solo las lineas completas: la que queda a medias se lee en la proxima vuelta
+-                    text = LineClip.clipLines(new String(raw, 0, lastNewline + 1, StandardCharsets.UTF_8));
+-                    nextOffset = offset + lastNewline + 1;
+-                } else {
+-                    LongLine line = scanLine(channel, offset, totalBytes);
+-                    text = line.clipped();
+-                    nextOffset = line.endOffset();
+-                }
++                String text = LineClip.clipLines(new String(raw, 0, validLen, StandardCharsets.UTF_8));
++                return new Chunk(text, offset, offset + validLen, totalBytes, false);
++            }
++            int lastNewline = lastNewline(raw, validLen);
++            if (lastNewline >= 0) {
++                // Solo las lineas completas: la que queda a medias se lee en la proxima vuelta (y si es la que
++                // se esta escribiendo, no hay mas que leer por ahora)
++                String text = LineClip.clipLines(new String(raw, 0, lastNewline + 1, StandardCharsets.UTF_8));
++                return new Chunk(text, offset, offset + lastNewline + 1, totalBytes, !toEnd);
++            }
++            if (toEnd) {
++                // Una sola linea a medias y es la que se esta escribiendo: se enseña cuando acabe
++                return new Chunk("", offset, offset, totalBytes, false);
++            }
++            LongLine line = scanLine(channel, offset, totalBytes);
++            if (!line.terminated() && !finished) {
++                return new Chunk("", offset, offset, totalBytes, false);
+             }
+-            return new Chunk(text, offset, nextOffset, totalBytes, nextOffset < totalBytes);
++            return new Chunk(line.clipped(), offset, line.endOffset(), totalBytes, line.endOffset() < totalBytes);
+         }
+     }
+ 
+@@ -90,11 +98,12 @@ public final class LogTailReader {
+         return -1;
+     }
+ 
+-    private record LongLine(String clipped, long endOffset) {}
++    private record LongLine(String clipped, long endOffset, boolean terminated) {}
+ 
+     /**
+      * Lee una linea que no cabe en el trozo, sin guardarla: se queda con el principio, cuenta los caracteres y
+-     * busca el salto de linea. Si no hay (la linea sigue escribiendose o es la ultima), llega hasta el final del fichero.
++     * busca el salto de linea. Si no hay (la linea sigue escribiendose o es la ultima), llega hasta el final del fichero
++     * y lo dice en {@code terminated}.
+      */
+     private static LongLine scanLine(FileChannel channel, long start, long totalBytes) throws IOException {
+         ByteBuffer block = ByteBuffer.allocate(SCAN_BLOCK_BYTES);
+@@ -132,7 +141,7 @@ public final class LogTailReader {
+             int cut = LineClip.cutPoint(line, 0);
+             shown = line.substring(0, cut) + LineClip.moreMarker(chars - cut);
+         }
+-        return new LongLine(terminated ? shown + "\n" : shown, pos);
++        return new LongLine(terminated ? shown + "\n" : shown, pos, terminated);
+     }
+ 
+     /** Caracteres de Java que ocupan estos bytes de UTF-8: cuenta por el primer byte, asi un corte entre dos bloques no importa. */
+diff --git a/tests/UnitChecks.java b/tests/UnitChecks.java
+index 936cf2a..6e7c097 100644
+--- a/tests/UnitChecks.java
++++ b/tests/UnitChecks.java
+@@ -668,18 +668,60 @@ public final class UnitChecks {
+         assertEquals("abc", leerLogComoLaVista(log, 65_536), "una linea corta sin salto de linea se enseña tal cual");
+         Files.writeString(log, "x".repeat(5000), StandardCharsets.UTF_8);
+         assertEquals("x".repeat(2000) + "… (3000 caracteres más)", leerLogComoLaVista(log, 65_536), "una linea larga sin salto de linea");
+-        // Un log que crece: lo que ya se leyo no se repite
++        checkLogLineaLargaALasMedias(log);
++        // Un log que crece: lo que ya se leyo no se repite, y una linea a medias espera a que acabe (el run sigue vivo)
+         Files.writeString(log, "uno\npar", StandardCharsets.UTF_8);
+         ide.server.LogTailReader.Chunk a = ide.server.LogTailReader.read(log, 0, 65_536, false);
+-        assertEquals("uno\npar", a.text(), "lo escrito hasta ahora");
++        assertEquals("uno\n", a.text(), "lo escrito hasta ahora, sin la linea que se esta escribiendo");
++        assertEquals(4L, a.nextOffset(), "el desplazamiento cae antes de la linea a medias");
+         Files.writeString(log, "uno\npare\n", StandardCharsets.UTF_8);
+         ide.server.LogTailReader.Chunk b = ide.server.LogTailReader.read(log, a.nextOffset(), 65_536, false);
+-        assertEquals("e\n", b.text(), "solo lo nuevo");
++        assertEquals("pare\n", b.text(), "la linea entera, cuando acaba");
+         assertTrue(!b.hasMore(), "no queda mas");
++        // Con el run ya acabado, la ultima linea sin salto de linea sale igual
++        Files.writeString(log, "uno\npar", StandardCharsets.UTF_8);
++        assertEquals("par", ide.server.LogTailReader.read(log, 4L, 65_536, true).text(), "acabado: la ultima linea sin salto sale");
+         // Un log que no existe sigue dando un trozo vacio
+         assertEquals("", ide.server.LogTailReader.read(dir.resolve("no-existe.log"), 0, 65_536, true).text(), "sin fichero, vacio");
+     }
+ 
++    /**
++     * C2: una linea larga que el agente aun esta escribiendo no sale como dos recortes pegados. Se simula la ventana: lee
++     * mientras el run vive, el log crece hasta acabar la linea, y sigue leyendo. Sin depender del tiempo: el corte del log
++     * a mitad de la linea es el que se elige aqui.
++     */
++    private static void checkLogLineaLargaALasMedias(Path log) throws Exception {
++        String esperada = "ANTES\n" + "x".repeat(2000) + "… (198000 caracteres más)\nDESPUES\n";
++        for (int maxBytes : new int[] {65_536, 1000}) {
++            for (int escrito : new int[] {1, 1999, 2000, 2001, 5000, 70_000}) {
++                String caso = "maxBytes=" + maxBytes + ", linea escrita a medias hasta " + escrito;
++                Files.writeString(log, "ANTES\n" + "x".repeat(escrito), StandardCharsets.UTF_8);
++                StringBuilder visto = new StringBuilder();
++                long offset = leerMientrasVive(log, 0L, maxBytes, visto);
++                Files.writeString(log, "x".repeat(200_000 - escrito) + "\nDESPUES\n", StandardCharsets.UTF_8,
++                        java.nio.file.StandardOpenOption.APPEND);
++                offset = leerMientrasVive(log, offset, maxBytes, visto);
++                ide.server.LogTailReader.Chunk fin = ide.server.LogTailReader.read(log, offset, maxBytes, true);
++                visto.append(fin.text());
++                assertEquals(esperada, visto.toString(), caso + ": la linea sale como un solo recorte");
++                assertEquals(Files.size(log), fin.nextOffset(), caso + ": se lee hasta el final");
++            }
++        }
++    }
++
++    /** Pide trozos con el run vivo hasta que no queda mas por ahora; devuelve el desplazamiento siguiente. */
++    private static long leerMientrasVive(Path log, long offset, int maxBytes, StringBuilder visto) throws Exception {
++        for (int i = 0; i < 10_000; i++) {
++            ide.server.LogTailReader.Chunk c = ide.server.LogTailReader.read(log, offset, maxBytes, false);
++            visto.append(c.text());
++            offset = c.nextOffset();
++            if (!c.hasMore()) {
++                return offset;
++            }
++        }
++        throw new AssertionError("el log no acaba de leerse con maxBytes=" + maxBytes);
++    }
++
+     /** X1: el log de un check fallido de la PR corta cada linea que enseña igual que el log de las tareas (una sola funcion de corte). */
+     private static void checkPrLogLineasLargas() {
+         String larga = "[ERROR] " + "x".repeat(199_992);
+@@ -1804,12 +1846,17 @@ public final class UnitChecks {
+         assertEquals(175L, mClaude.totalTokens(), "totalTokens Claude");
+         assertNear(0.0123, mClaude.costUsd(), 1e-6, "costUsd Claude");
+ 
+-        String copilotOut = "{\"type\":\"session.usage_checkpoint\",\"inputTokens\":10,\"cachedTokens\":20,\"outputTokens\":5,\"nanoAiu\":250000000,\"premiumRequests\":1}\n";
++        // La salida real de Copilot (--output-format json): el gasto viene en totalNanoAiu, dentro de data, y los tokens en tokenDetails
++        String copilotOut = String.join("\n",
++                "{\"type\":\"assistant.message\",\"data\":{\"model\":\"modelo-pequeno-1\",\"content\":\"ok\"}}",
++                "{\"type\":\"session.usage_checkpoint\",\"data\":{\"totalNanoAiu\":364984000,\"accountingSnapshot\":{\"totalNanoAiu\":364984000,\"tokenDetails\":{\"input\":{\"tokenCount\":18104},\"cache_read\":{\"tokenCount\":1152},\"output\":{\"tokenCount\":5}}}}}",
++                "{\"type\":\"result\",\"exitCode\":0,\"usage\":{\"premiumRequests\":1}}") + "\n";
+         var mCopilot = ide.AgentMetrics.fromRun(
+                 new ide.AgentRunner.RunResult(runDir, copilotOut, "", 0, 800L, false, 1, false, copilotOut.length()),
+                 "gpt-5", "low", "");
+-        assertEquals(35L, mCopilot.totalTokens(), "totalTokens Copilot");
+-        assertNear(250_000_000.0, mCopilot.nanoAiu(), 1.0, "nanoAiu Copilot");
++        assertTrue(mCopilot.nanoAiu() != null, "Copilot: la ventana recibe el gasto (nanoAiu) de totalNanoAiu");
++        assertNear(364_984_000.0, mCopilot.nanoAiu(), 1.0, "nanoAiu Copilot");
++        assertEquals(18104L + 1152L + 5L, mCopilot.totalTokens(), "totalTokens Copilot");
+         assertEquals(1, mCopilot.premiumRequests(), "premiumRequests Copilot");
+     }
+ 

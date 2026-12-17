@@ -1,0 +1,1806 @@
+diff --git a/docs/maquetas/pr/index.html b/docs/maquetas/pr/index.html
+new file mode 100644
+index 0000000..e0e6863
+--- /dev/null
++++ b/docs/maquetas/pr/index.html
+@@ -0,0 +1,153 @@
++<!DOCTYPE html>
++<html lang="es">
++<head>
++<meta charset="UTF-8">
++<meta name="viewport" content="width=device-width, initial-scale=1.0">
++<title>IdeFalso — Maquetas de Entrega PR (pr-a vs pr-b)</title>
++<link rel="icon" href="data:,">
++<style>
++:root{
++  color-scheme:light;
++  --bg:#ffffff;--panel:#f8fafc;--elev:#f1f5f9;--hover:#e2e8f0;
++  --bd:#d8e0ea;--bd2:#b8c4d4;--fg:#0f172a;--fg2:#475569;
++  --ac:#2563eb;--ac-fg:#1d4ed8;--ac-bg:#eff6ff;
++  --ok:#166534;--ok-bg:#f0fdf4;--ok-bd:#bbf7d0;
++  --warn:#92400e;--warn-bg:#fef3c7;--warn-bd:#fde68a;
++  --err:#be123c;--err-bg:#fff1f2;--err-bd:#fecdd3;
++  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
++  --mono:"Cascadia Mono",Consolas,ui-monospace,monospace;
++}
++html[data-theme="dark"]{
++  color-scheme:dark;
++  --bg:#0d1117;--panel:#161b22;--elev:#1f242c;--hover:#29303b;
++  --bd:#30363d;--bd2:#48505a;--fg:#e6edf3;--fg2:#adbac7;
++  --ac:#2563eb;--ac-fg:#79b8ff;--ac-bg:rgba(59,130,246,0.16);
++  --ok:#4ade80;--ok-bg:rgba(63,185,80,0.14);--ok-bd:rgba(74,222,128,0.35);
++  --warn:#fbbf24;--warn-bg:rgba(210,153,34,0.16);--warn-bd:rgba(251,191,36,0.35);
++  --err:#fb7185;--err-bg:rgba(248,81,73,0.16);--err-bd:rgba(251,113,133,0.35);
++}
++*{box-sizing:border-box}
++body{margin:0;padding:24px;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:14px;line-height:21px}
++.wrap{max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
++header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--bd);padding-bottom:12px}
++h1{margin:0;font-size:20px}
++.sub{color:var(--fg2);font-size:13px;margin:4px 0 0}
++.btn{cursor:pointer;background:var(--panel);border:1px solid var(--bd2);border-radius:6px;padding:6px 12px;font-size:13px;color:var(--fg);text-decoration:none;display:inline-flex;align-items:center;gap:6px}
++.btn:hover{background:var(--hover)}
++.cmp{display:grid;grid-template-columns:1fr 1fr;gap:16px}
++@media(max-width:760px){.cmp{grid-template-columns:1fr}}
++.card{border:1px solid var(--bd);border-radius:8px;background:var(--panel);padding:16px;display:flex;flex-direction:column;gap:10px}
++.card h2{margin:0;font-size:16px}
++.card ul{margin:0;padding-left:18px;color:var(--fg2);font-size:13px}
++table{width:100%;border-collapse:collapse;font-size:13px;border:1px solid var(--bd);border-radius:8px;overflow:hidden}
++th,td{padding:10px 12px;border-bottom:1px solid var(--bd);text-align:left;vertical-align:top}
++th{background:var(--panel);font-weight:600}
++.mono{font-family:var(--mono);font-size:12px}
++.links{display:flex;gap:8px;flex-wrap:wrap}
++.pill{font-family:var(--mono);font-size:11px;font-weight:700;padding:2px 6px;border-radius:4px;border:1px solid var(--bd2);background:var(--elev)}
++.pill.ok{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-bd)}
++.pill.warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd)}
++.pill.err{background:var(--err-bg);color:var(--err);border-color:var(--err-bd)}
++</style>
++</head>
++<body>
++<div class="wrap">
++  <header>
++    <div>
++      <h1>IdeFalso — Maquetas de «Entrega PR»</h1>
++      <p class="sub">Comparativa de disposiciones <code>pr-a.html</code> y <code>pr-b.html</code> con 8 estados compartidos (datos inventados: <code>billing-api</code>, <code>feat/retry-invoice-timeout</code>).</p>
++    </div>
++    <button class="btn" id="themeBtn" type="button">Tema oscuro</button>
++  </header>
++
++  <section class="cmp" aria-label="Comparativa de maquetas">
++    <article class="card">
++      <h2>pr-a.html — Panel inferior (Entrega + Sonar)</h2>
++      <ul>
++        <li>Barra izquierda idéntica a la ventana actual (Ficheros, Tareas, Guardián de JVM).</li>
++        <li>Panel inferior con 4 pestañas: <strong>Problemas</strong>, <strong>Salida</strong>, <strong>Entrega</strong> (PR1 + PR1b + PR2) y <strong>Sonar</strong> (PR3).</li>
++        <li>Mantiene el editor visible arriba y la barra con <strong>Commit</strong>, <strong>Push</strong> y <strong>PR en borrador</strong> siempre accesible.</li>
++      </ul>
++      <div class="links">
++        <a class="btn" href="pr-a.html?estado=todo-bien">Abrir pr-a (claro)</a>
++        <a class="btn" href="pr-a.html?estado=todo-bien&theme=dark">Abrir pr-a (oscuro)</a>
++      </div>
++    </article>
++
++    <article class="card">
++      <h2>pr-b.html — Vista lateral Entrega tipo Source Control</h2>
++      <ul>
++        <li>Franja vertical de <code>40px</code> a la izquierda con vistas <strong>Ficheros</strong> y <strong>Entrega</strong>.</li>
++        <li>Panel lateral de <code>232px</code> con los 4 pasos (<code>1. Verificar</code>, <code>2. Antes del push</code>, <code>3. PR y checks</code>, <code>4. Sonar</code>) y el bloque de acciones (<strong>Commit</strong>, <strong>Push</strong>, <strong>PR en borrador</strong>).</li>
++        <li>Detalle del paso en el centro con conmutador rápido <code>Detalle entrega | Código/Diff</code>.</li>
++      </ul>
++      <div class="links">
++        <a class="btn" href="pr-b.html?estado=todo-bien">Abrir pr-b (claro)</a>
++        <a class="btn" href="pr-b.html?estado=todo-bien&theme=dark">Abrir pr-b (oscuro)</a>
++      </div>
++    </article>
++  </section>
++
++  <section aria-label="Estados disponibles">
++    <table>
++      <thead>
++        <tr>
++          <th>Estado (<code>?estado=...</code>)</th>
++          <th>Qué demuestra</th>
++          <th>Enlaces directos</th>
++        </tr>
++      </thead>
++      <tbody>
++        <tr>
++          <td><span class="pill ok">todo-bien</span></td>
++          <td>8/8 checks PR1 en BIEN, PR #42 en borrador 3/3 verdes, Sonar fresco.</td>
++          <td class="links"><a class="btn" href="pr-a.html?estado=todo-bien">pr-a</a><a class="btn" href="pr-b.html?estado=todo-bien">pr-b</a></td>
++        </tr>
++        <tr>
++          <td><span class="pill err">prepush-mal</span></td>
++          <td>6 BIEN + 2 MAL (<code>puertas</code>: <code>@Disabled</code> en <code>InvoiceRetryTest.java:42</code>; <code>marcadores</code>: <code>TODO_ENV_PLACEHOLDER</code> en <code>ci/deploy.yml:18</code>).</td>
++          <td class="links"><a class="btn" href="pr-a.html?estado=prepush-mal">pr-a</a><a class="btn" href="pr-b.html?estado=prepush-mal">pr-b</a></td>
++        </tr>
++        <tr>
++          <td><span class="pill warn">confirmar-push</span></td>
++          <td>Confirmación explícita de Push: remoto <code>origin</code>, rama <code>feat/retry-invoice-timeout -&gt; development</code>, HEAD <code>a3f91c2</code>, commits y los 2 fallos de PR1.</td>
++          <td class="links"><a class="btn" href="pr-a.html?estado=confirmar-push">pr-a</a><a class="btn" href="pr-b.html?estado=confirmar-push">pr-b</a></td>
++        </tr>
++        <tr>
++          <td><span class="pill err">check-rojo</span></td>
++          <td>PR #42 con <code>ci-build</code> en ROJO, líneas clave resaltadas y últimas 20 líneas de 2.387 (≤ 25).</td>
++          <td class="links"><a class="btn" href="pr-a.html?estado=check-rojo">pr-a</a><a class="btn" href="pr-b.html?estado=check-rojo">pr-b</a></td>
++        </tr>
++        <tr>
++          <td><span class="pill warn">falta-check</span></td>
++          <td>PR #42 con <code>security-scan</code> faltante y su pista (falta la marca <code>[sec-scan]</code> de <code>.idefalso/pr.properties</code>).</td>
++          <td class="links"><a class="btn" href="pr-a.html?estado=falta-check">pr-a</a><a class="btn" href="pr-b.html?estado=falta-check">pr-b</a></td>
++        </tr>
++        <tr>
++          <td><span class="pill warn">checks-pendientes</span></td>
++          <td>PR #42 en borrador con <code>quality-gate</code> en curso y <code>security-scan</code> en cola (<code>Pendiente · código 8</code>) + aviso de borrador.</td>
++          <td class="links"><a class="btn" href="pr-a.html?estado=checks-pendientes">pr-a</a><a class="btn" href="pr-b.html?estado=checks-pendientes">pr-b</a></td>
++        </tr>
++        <tr>
++          <td><span class="pill ok">sonar-fresco</span></td>
++          <td>Informe <code>sonar-billing-api.xlsx</code> fresco (<code>0/14 filas no cuadran · 0,0 %</code>), filtrado y agrupado por familia con enlaces clicables.</td>
++          <td class="links"><a class="btn" href="pr-a.html?estado=sonar-fresco">pr-a</a><a class="btn" href="pr-b.html?estado=sonar-fresco">pr-b</a></td>
++        </tr>
++        <tr>
++          <td><span class="pill err">sonar-viejo</span></td>
++          <td>Aviso de informe viejo (<code>9 de 24 filas no cuadran (37,5 %, umbral 10 %)</code>) y filas <code>No cuadra</code> con motivo concreto.</td>
++          <td class="links"><a class="btn" href="pr-a.html?estado=sonar-viejo">pr-a</a><a class="btn" href="pr-b.html?estado=sonar-viejo">pr-b</a></td>
++        </tr>
++      </tbody>
++    </table>
++  </section>
++</div>
++<script>
++document.getElementById('themeBtn').addEventListener('click', () => {
++  const dark = document.documentElement.getAttribute('data-theme') !== 'dark';
++  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
++  document.getElementById('themeBtn').textContent = dark ? 'Tema claro' : 'Tema oscuro';
++});
++</script>
++</body>
++</html>
+diff --git a/docs/maquetas/pr/pr-a.html b/docs/maquetas/pr/pr-a.html
+new file mode 100644
+index 0000000..cee0010
+--- /dev/null
++++ b/docs/maquetas/pr/pr-a.html
+@@ -0,0 +1,816 @@
++<!DOCTYPE html>
++<html lang="es">
++<head>
++<meta charset="UTF-8">
++<meta name="viewport" content="width=device-width, initial-scale=1.0">
++<title>IdeFalso — Entrega PR · Maqueta A (panel inferior)</title>
++<link rel="icon" href="data:,">
++<style>
++:root{
++  color-scheme:light;
++  --bg:#ffffff;--panel:#f8fafc;--elev:#f1f5f9;--hover:#e2e8f0;
++  --bd:#d8e0ea;--bd2:#b8c4d4;--bd-in:#707d8f;--fg:#0f172a;--fg2:#475569;--fg3:#4f5d6e;
++  --ac:#2563eb;--ac-hover:#1d4ed8;--ac-fg:#1d4ed8;--ac-ring:#2563eb;--ac-bg:#eff6ff;
++  --ok:#166534;--ok-bg:#f0fdf4;--ok-bd:#bbf7d0;
++  --warn:#92400e;--warn-bg:#fef3c7;--warn-bd:#fde68a;--warn-dot:#b45309;
++  --err:#be123c;--err-bg:#fff1f2;--err-bd:#fecdd3;
++  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
++  --mono:"Cascadia Mono",Consolas,ui-monospace,monospace;
++}
++html[data-theme="dark"]{
++  color-scheme:dark;
++  --bg:#0d1117;--panel:#161b22;--elev:#1f242c;--hover:#29303b;
++  --bd:#30363d;--bd2:#48505a;--bd-in:#768390;--fg:#e6edf3;--fg2:#adbac7;--fg3:#9ba5b1;
++  --ac:#2563eb;--ac-hover:#1d4ed8;--ac-fg:#79b8ff;--ac-ring:#60a5fa;--ac-bg:rgba(59,130,246,0.16);
++  --ok:#4ade80;--ok-bg:rgba(63,185,80,0.14);--ok-bd:rgba(74,222,128,0.35);
++  --warn:#fbbf24;--warn-bg:rgba(210,153,34,0.16);--warn-bd:rgba(251,191,36,0.35);--warn-dot:#fbbf24;
++  --err:#fb7185;--err-bg:rgba(248,81,73,0.16);--err-bd:rgba(251,113,133,0.35);
++}
++*{box-sizing:border-box}
++html,body{margin:0;padding:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:13px;line-height:20px}
++code,pre,kbd,.mono{font-family:var(--mono)}
++button,input,textarea,select{font-family:inherit;font-size:13px;color:inherit}
++::placeholder{color:var(--fg3);opacity:1}
++:where(button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--ac-ring);outline-offset:-2px}
++.ref:focus-visible{outline-offset:1px}
++button{cursor:pointer;background:transparent;border:1px solid var(--bd2);border-radius:4px;padding:0 8px;height:28px;display:inline-flex;align-items:center;justify-content:center;gap:4px;line-height:20px;white-space:nowrap}
++button:hover{background:var(--hover)}
++button:disabled{opacity:0.55;cursor:default}
++.btn-sm{height:24px;font-size:12px;padding:0 8px}
++.btn-icon{width:24px;height:24px;padding:0;font-size:13px}
++.btn-ghost{border-color:transparent;color:var(--fg2)}
++.btn-ghost:hover,.tab:hover,.pal-trigger:hover,.sec-tog:hover,.titem:hover,.ichip:hover,.crumb-sym:hover,.st-btn:hover{background:var(--hover);color:var(--fg)}
++.btn-p{background:var(--ac);color:#ffffff;border-color:var(--ac);font-weight:600}
++.btn-p:hover{background:var(--ac-hover);border-color:var(--ac-hover);color:#ffffff}
++.btn-danger{background:var(--err-bg);color:var(--err);border-color:var(--err-bd)}
++.btn-danger:hover{background:var(--err);color:#ffffff}
++.hidden{display:none!important}
++
++.shell{display:flex;flex-direction:column;height:100vh;width:100vw;overflow:hidden;position:relative}
++.topbar{height:40px;flex-shrink:0;background:var(--panel);border-bottom:1px solid var(--bd);display:flex;align-items:center;justify-content:space-between;padding:0 12px;gap:8px;min-width:0}
++.tabs{display:flex;align-items:center;gap:4px;min-width:0;overflow:hidden}
++.tab{height:28px;max-width:180px;padding:0 8px;gap:8px;border:none;border-radius:4px;color:var(--fg2);flex-shrink:0;font-size:13px}
++.tab.active{color:var(--fg);font-weight:600;box-shadow:inset 0 -2px 0 var(--ac-ring);border-radius:4px 4px 0 0}
++.tab-name,.model-lbl,.crumb-dir,.sec-tog span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
++.jdk,.kbd,.titem-ext{font-size:12px;color:var(--fg3);flex-shrink:0}
++.jdk{font-family:var(--mono)}
++.dot{width:8px;height:8px;border-radius:50%;background:var(--warn-dot);flex-shrink:0;display:inline-block}
++.top-r{display:flex;align-items:center;gap:6px;flex-shrink:0}
++.pal-trigger{height:24px;padding:0 8px;gap:6px;border:1px solid var(--bd-in);background:var(--bg);color:var(--fg2);font-size:12px;flex-shrink:0}
++.head-sel{height:24px;max-width:170px;padding:0 4px;font-family:var(--mono);font-size:12px;color:var(--fg);background:var(--bg);border:1px solid var(--bd-in);border-radius:4px}
++.chk-lbl{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--fg2);cursor:pointer;min-height:24px}
++
++.main{flex:1;min-height:0;min-width:0;display:flex;position:relative;overflow:hidden;border-bottom:1px solid var(--bd)}
++.pane-l{width:216px;flex-shrink:0;background:var(--panel);border-right:1px solid var(--bd);display:flex;flex-direction:column;min-height:0;overflow:hidden}
++.center-col{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--bg);overflow:hidden}
++.pane-chat{width:340px;flex-shrink:0;background:var(--bg);border-left:1px solid var(--bd);display:flex;flex-direction:column;min-height:0;overflow:hidden}
++.pane-chat.collapsed{display:none}
++@media(min-width:1420px){
++  .pane-l{width:232px}
++  .pane-chat{width:380px}
++}
++
++/* Barra lateral izquierda */
++.sec{display:flex;flex-direction:column;border-bottom:1px solid var(--bd);flex-shrink:0}
++.sec.grow{flex:1;min-height:0}
++.sec:last-child{border-bottom:none}
++.sec-h{height:32px;display:flex;align-items:center;justify-content:space-between;padding:0 8px;gap:4px;flex-shrink:0}
++.sec-tog{flex:1;min-width:0;height:24px;justify-content:flex-start;border:none;padding:0 4px;font-size:12px;font-weight:600;color:var(--fg2)}
++.sec-b{padding:0 8px 8px;display:flex;flex-direction:column;gap:8px;min-height:0}
++.sec.grow .sec-b{flex:1;padding:0 0 8px;gap:4px}
++.search-wrap{padding:0 8px 4px}
++.in-txt{width:100%;height:28px;padding:0 8px;background:var(--bg);border:1px solid var(--bd-in);border-radius:4px;font-size:12px}
++.tree{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column}
++.titem{width:100%;height:26px;padding:0 8px;border:none;border-radius:0;justify-content:space-between;gap:6px;font-size:12px;color:var(--fg2);flex-shrink:0}
++.titem.active{background:var(--elev);color:var(--fg);font-weight:600;box-shadow:inset 2px 0 0 var(--ac-ring)}
++.titem-l{display:flex;align-items:center;gap:4px;min-width:0;overflow:hidden}
++.titem-name,.crumb-file{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
++.git-badge{display:inline-block;margin-left:auto;padding:0 5px;border-radius:4px;font:600 10px/15px var(--mono);background:var(--elev);color:var(--fg2);flex-shrink:0}
++.git-badge.git-M{background:var(--warn-bg);color:var(--warn)}
++.git-badge.git-A{background:var(--ok-bg);color:var(--ok)}
++.task-row{display:flex;gap:4px;flex-wrap:wrap}
++.task-row button{flex:1;min-width:56px;height:26px;font-size:12px;background:var(--bg)}
++.task-msg{font-size:12px;color:var(--fg2);margin:0;word-break:break-word}
++.g-list{display:flex;flex-direction:column;gap:4px;font-size:12px}
++.g-row{min-height:22px;line-height:18px;color:var(--fg2);padding:0 4px;display:flex;align-items:center;justify-content:space-between;gap:8px}
++.st-ok{color:var(--ok);font-weight:600}
++
++/* Editor central */
++.ed-pane{flex:1;min-height:180px;min-width:0;display:flex;flex-direction:column;background:var(--bg);overflow:hidden}
++.ed-head{height:32px;flex-shrink:0;padding:0 8px 0 12px;border-bottom:1px solid var(--bd);background:var(--panel);display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
++.crumbs{display:flex;align-items:center;gap:4px;min-width:0;font-family:var(--mono);font-size:12px;overflow:hidden}
++.crumb-dir,.crumb-sep{color:var(--fg3)}
++.crumb-sep{flex-shrink:0}
++.crumb-file{font-weight:600;color:var(--fg);flex-shrink:0}
++.crumb-sym{height:24px;padding:0 4px;border:none;font-family:var(--mono);font-size:12px;color:var(--fg2);flex-shrink:0}
++.ed-acts{display:flex;align-items:center;gap:4px;flex-shrink:0}
++.code-wrap{flex:1;min-height:0;overflow:auto;padding:6px 0;font-family:var(--mono);font-size:12.5px;line-height:19px;background:var(--bg)}
++.cline{display:flex;min-width:max-content}
++.cline.hl{background:var(--ac-bg);box-shadow:inset 2px 0 0 var(--ac-ring)}
++.cline.hl-err{background:var(--err-bg);box-shadow:inset 2px 0 0 var(--err)}
++.ln{width:42px;flex-shrink:0;text-align:right;padding-right:8px;color:var(--fg3);user-select:none;border-right:1px solid var(--bd)}
++.lc{padding:0 10px;white-space:pre;flex:1}
++.tok-kw{color:var(--ac-fg)}.tok-ann{color:var(--warn)}.tok-str{color:var(--ok)}.tok-cm{color:var(--fg3)}
++
++/* Panel inferior */
++.bottom-panel{flex-shrink:0;border-top:1px solid var(--bd);background:var(--panel);display:flex;flex-direction:column;height:184px;min-height:28px;min-width:0}
++.bottom-panel.tall{height:348px}
++@media(min-height:850px){
++  .bottom-panel.tall{height:404px}
++}
++.bp-bar{height:30px;flex-shrink:0;padding:0 8px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid var(--bd);background:var(--panel);min-width:0}
++.bp-tabs{display:flex;align-items:center;gap:4px;flex-shrink:0}
++.bp-tab{height:24px;padding:0 8px;border:none;border-radius:4px;font-size:12px;font-weight:600;color:var(--fg2);gap:6px}
++.bp-tab.active{color:var(--fg);background:var(--bg);box-shadow:inset 0 -2px 0 var(--ac-ring)}
++.bp-badge{font-family:var(--mono);font-size:11px;padding:0 5px;border-radius:4px;background:var(--elev);color:var(--fg2)}
++.bp-badge.st-err{background:var(--err-bg);color:var(--err)}
++.bp-badge.st-warn{background:var(--warn-bg);color:var(--warn)}
++.bp-badge.st-verde{background:var(--ok-bg);color:var(--ok)}
++.bp-r{display:flex;align-items:center;gap:6px;min-width:0}
++.bp-sum{font-family:var(--mono);font-size:11px;color:var(--fg2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
++.bp-body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;background:var(--bg);padding:8px 12px}
++
++.v-chip{height:22px;padding:0 7px;border-radius:4px;font-family:var(--mono);font-size:11px;font-weight:700;border:1px solid var(--bd2);display:inline-flex;align-items:center;gap:4px;background:var(--elev);color:var(--fg2);white-space:nowrap;flex-shrink:0}
++.v-chip.st-verde{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-bd)}
++.v-chip.st-warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd)}
++.v-chip.st-err{background:var(--err-bg);color:var(--err);border-color:var(--err-bd)}
++.tag{font-size:11px;padding:0 6px;border-radius:4px;background:var(--elev);color:var(--fg2);border:1px solid var(--bd2);white-space:nowrap;font-family:var(--mono)}
++.tag-warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd);font-weight:600}
++.tag-ok{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-bd);font-weight:600}
++.tag-err{background:var(--err-bg);color:var(--err);border-color:var(--err-bd);font-weight:600}
++
++/* Entrega (PR1 + PR1b + PR2) */
++.pr-acts-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid var(--bd)}
++.pr-acts-l{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
++.pr-acts-btns{display:flex;align-items:center;gap:6px;flex-shrink:0}
++.pr-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;min-width:0}
++.pr-card{border:1px solid var(--bd);border-radius:6px;background:var(--panel);padding:8px 10px;display:flex;flex-direction:column;gap:6px;min-width:0}
++.pr-card-h{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
++.pr-card-t{font-size:12px;font-weight:700;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
++.chk-list{display:flex;flex-direction:column;gap:4px}
++.chk-row{display:flex;align-items:flex-start;gap:6px;font-size:12px;line-height:17px;padding:3px 6px;border-radius:4px;background:var(--bg);border:1px solid var(--bd)}
++.chk-row.is-err{border-color:var(--err-bd);background:var(--err-bg)}
++.chk-row.is-warn{border-color:var(--warn-bd);background:var(--warn-bg)}
++.chk-st{font-family:var(--mono);font-size:10.5px;font-weight:700;padding:0 5px;border-radius:3px;flex-shrink:0;line-height:17px}
++.chk-st.ok{background:var(--ok-bg);color:var(--ok);border:1px solid var(--ok-bd)}
++.chk-st.err{background:var(--err-bg);color:var(--err);border:1px solid var(--err-bd)}
++.chk-st.warn{background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn-bd)}
++.chk-id{font-family:var(--mono);font-size:11.5px;font-weight:600;color:var(--fg);flex-shrink:0}
++.chk-det{color:var(--fg2);min-width:0;word-break:break-word;flex:1}
++.ref{color:var(--ac-fg);font-family:var(--mono);font-size:11.5px;text-decoration:underline;border:none;border-radius:0;padding:0;height:auto;display:inline;line-height:inherit;background:transparent;white-space:normal;text-align:left}
++.ref:hover{background:var(--ac-bg)}
++
++.banner-box{padding:7px 10px;border-radius:6px;font-size:12px;line-height:17px;border:1px solid var(--bd);display:flex;flex-direction:column;gap:4px}
++.banner-box.warn{background:var(--warn-bg);border-color:var(--warn-bd);color:var(--warn)}
++.banner-box.err{background:var(--err-bg);border-color:var(--err-bd);color:var(--err)}
++.banner-box.info{background:var(--ac-bg);border-color:var(--ac-ring);color:var(--fg)}
++.confirm-card{border:2px solid var(--warn-dot);background:var(--panel);border-radius:6px;padding:8px 10px;margin-bottom:8px;display:flex;flex-direction:column;gap:6px}
++.confirm-meta{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:12px;font-family:var(--mono)}
++.commit-list{display:flex;flex-direction:column;gap:2px;font-family:var(--mono);font-size:11.5px;background:var(--bg);border:1px solid var(--bd);border-radius:4px;padding:4px 8px}
++.log-box{background:var(--bg);border:1px solid var(--bd);border-radius:4px;padding:6px 8px;display:flex;flex-direction:column;gap:4px}
++.log-pre{margin:0;font-family:var(--mono);font-size:11px;line-height:15px;color:var(--fg2);white-space:pre-wrap;word-break:break-word}
++.log-hl{background:var(--err-bg);color:var(--err);font-weight:600;padding:0 3px;border-radius:2px;display:inline-block}
++
++/* Sonar (PR3) */
++.sonar-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
++.sonar-table{width:100%;border-collapse:collapse;font-size:12px}
++.sonar-table th{text-align:left;font-size:11px;color:var(--fg2);border-bottom:1px solid var(--bd);padding:4px 6px;background:var(--panel);position:sticky;top:0}
++.sonar-table td{padding:4px 6px;border-bottom:1px solid var(--bd);vertical-align:top;word-break:break-word}
++.sonar-table tr.row-bad td{background:var(--err-bg)}
++
++/* Problemas / Salida */
++.prob-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid var(--bd)}
++.prob-msg{font-weight:600;font-size:12px;color:var(--ok)}
++.prob-list{display:flex;flex-direction:column;gap:4px}
++.prob-row{display:flex;align-items:baseline;gap:8px;font-size:12px;line-height:18px;flex-wrap:wrap}
++.out-pre{margin:0;font-family:var(--mono);font-size:11px;line-height:16px;color:var(--fg2);white-space:pre-wrap;word-break:break-word}
++
++/* Chat derecho */
++.chat-head{flex-shrink:0;padding:4px 8px;border-bottom:1px solid var(--bd);background:var(--panel);display:flex;flex-direction:column;gap:4px;min-width:0}
++.chat-head-row{display:flex;align-items:center;justify-content:space-between;gap:4px;min-width:0}
++.chat-head-sels{gap:6px}
++.chat-head-sels .head-sel{flex:1 1 0;min-width:0;max-width:none}
++.chips{display:flex;align-items:center;gap:4px;flex-wrap:wrap;flex:1;min-width:0}
++.ichip{height:22px;padding:0 5px;font-family:var(--sans);font-size:11px;color:var(--fg2);background:var(--bg);border:1px solid var(--bd2);border-radius:4px;flex-shrink:0;gap:4px}
++.ichip.active{color:var(--fg);font-weight:600;box-shadow:inset 0 -2px 0 var(--ac-ring)}
++.chat{flex:1;min-height:0;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:10px}
++.msg{font-size:13px;line-height:19px}
++.msg.user{background:var(--elev);border-radius:4px;padding:8px 10px}
++.msg-role{font-size:12px;font-weight:600;color:var(--fg2);margin-bottom:3px;display:flex;align-items:center;gap:6px}
++.msg-body{margin:0;white-space:pre-wrap;word-break:break-word}
++.turn-metrics{margin-top:4px;font-family:var(--mono);font-size:11px;color:var(--fg2)}
++.chat-in{padding:4px 10px 8px;border-top:1px solid var(--bd);background:var(--panel);display:flex;flex-direction:column;gap:4px;flex-shrink:0}
++.chat-opts{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:24px;flex-wrap:wrap}
++.chat-opts-l,.chat-opts-r{display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap}
++.chat-in-box{width:100%;display:flex;align-items:flex-end;gap:6px}
++.chat-ta{flex:1;min-width:0;min-height:36px;max-height:96px;padding:7px 9px;background:var(--bg);border:1px solid var(--bd-in);border-radius:4px;font-size:13px;line-height:20px;resize:none}
++.send-btn{height:36px;padding:0 10px;flex-shrink:0}
++
++/* Barra de estado */
++.status{height:24px;flex-shrink:0;background:var(--elev);padding:0 12px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;color:var(--fg2);overflow:hidden}
++.st-grp{display:flex;align-items:center;gap:10px;white-space:nowrap;min-width:0;overflow:hidden}
++.st-btn{height:20px;padding:0 6px;border:1px solid transparent;border-radius:4px;font-size:11px;font-family:var(--mono);font-weight:600}
++.st-btn.st-verde{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-bd)}
++.st-btn.st-warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd)}
++.st-btn.st-err{background:var(--err-bg);color:var(--err);border-color:var(--err-bd)}
++</style>
++</head>
++<body>
++<div class="shell">
++  <header class="topbar">
++    <nav class="tabs" aria-label="Repositorios">
++      <button class="tab active" type="button"><span class="tab-name">billing-api</span><span class="jdk">JDK 21</span><span class="dot" title="Cambios sin push"></span></button>
++      <button class="tab" type="button"><span class="tab-name">invoice-events</span><span class="jdk">JDK 21</span></button>
++    </nav>
++    <div class="top-r">
++      <select class="head-sel" id="estadoSelect" aria-label="Estado de maqueta">
++        <option value="todo-bien">Estado: todo-bien</option>
++        <option value="prepush-mal">Estado: prepush-mal</option>
++        <option value="confirmar-push">Estado: confirmar-push</option>
++        <option value="check-rojo">Estado: check-rojo</option>
++        <option value="falta-check">Estado: falta-check</option>
++        <option value="checks-pendientes">Estado: checks-pendientes</option>
++        <option value="sonar-fresco">Estado: sonar-fresco</option>
++        <option value="sonar-viejo">Estado: sonar-viejo</option>
++      </select>
++      <button class="btn-sm" id="themeBtn" type="button">Tema oscuro</button>
++      <button class="btn-sm" id="chatToggleBtn" type="button">Chat</button>
++      <button class="pal-trigger" type="button"><span>Ir a…</span><kbd class="kbd">Ctrl+K</kbd></button>
++    </div>
++  </header>
++
++  <div class="main">
++    <aside class="pane-l" aria-label="Explorador y tareas">
++      <div class="sec grow">
++        <div class="sec-h">
++          <button class="sec-tog" type="button"><span>▾ Ficheros</span></button>
++          <div class="ed-acts"><button class="btn-ghost btn-icon" type="button">+</button><button class="btn-ghost btn-icon" type="button">«</button></div>
++        </div>
++        <div class="sec-b">
++          <div class="search-wrap"><input class="in-txt" type="text" placeholder="Buscar fichero…" aria-label="Buscar fichero"></div>
++          <div class="tree">
++            <button class="titem active" type="button"><span class="titem-l"><span class="titem-name">InvoiceRetryService.java</span></span><span class="git-badge git-M">M</span></button>
++            <button class="titem" type="button"><span class="titem-l"><span class="titem-name">InvoiceRetryTest.java</span></span><span class="git-badge git-M">M</span></button>
++            <button class="titem" type="button"><span class="titem-l"><span class="titem-name">ci/deploy.yml</span></span><span class="git-badge git-M">M</span></button>
++            <button class="titem" type="button"><span class="titem-l"><span class="titem-name">pom.xml</span></span></button>
++            <button class="titem" type="button"><span class="titem-l"><span class="titem-name">.idefalso/pr.properties</span></span><span class="git-badge git-A">A</span></button>
++          </div>
++        </div>
++      </div>
++
++      <div class="sec">
++        <div class="sec-h"><button class="sec-tog" type="button"><span>▾ Tareas</span></button></div>
++        <div class="sec-b">
++          <div class="task-row">
++            <button type="button">Compilar</button>
++            <button type="button">Tests</button>
++            <button type="button">Verificar</button>
++          </div>
++          <input class="in-txt mono" type="text" placeholder="Argumentos de tarea" aria-label="Argumentos de tarea">
++          <p class="task-msg">Listo · 185 tests en 14,2 s</p>
++        </div>
++      </div>
++
++      <div class="sec">
++        <div class="sec-h"><button class="sec-tog" type="button"><span>▾ Guardián de JVM</span></button></div>
++        <div class="sec-b">
++          <div class="g-list">
++            <div class="g-row"><span>mvn test</span><span class="st-ok">OK</span></div>
++            <div class="g-row"><span>gh auth</span><span class="st-ok">activo</span></div>
++          </div>
++        </div>
++      </div>
++    </aside>
++
++    <div class="center-col">
++      <section class="ed-pane" aria-label="Visor de código">
++        <div class="ed-head">
++          <div class="crumbs">
++            <span class="crumb-dir">src/main/java/com/acme/billing</span><span class="crumb-sep">/</span>
++            <span class="crumb-file" id="edFileName">InvoiceRetryService.java</span>
++            <button class="crumb-sym" type="button">::retryWithBackoff</button>
++          </div>
++          <div class="ed-acts">
++            <button class="btn-ghost btn-icon" type="button" disabled>←</button>
++            <button class="btn-ghost btn-icon" type="button" disabled>→</button>
++            <button class="btn-sm" type="button">Mapa</button>
++            <button class="btn-sm" type="button">Diff</button>
++            <button class="btn-sm" type="button">Editar</button>
++            <button class="btn-sm" type="button">Guardar</button>
++          </div>
++        </div>
++        <div class="code-wrap" id="codeWrap" tabindex="0">
++          <div class="cline"><span class="ln">38</span><span class="lc"><span class="tok-ann">@Service</span></span></div>
++          <div class="cline"><span class="ln">39</span><span class="lc"><span class="tok-kw">public class</span> InvoiceRetryService {</span></div>
++          <div class="cline"><span class="ln">40</span><span class="lc">  <span class="tok-kw">private static final int</span> MAX_ATTEMPTS = 3;</span></div>
++          <div class="cline"><span class="ln">41</span><span class="lc"></span></div>
++          <div class="cline hl"><span class="ln">42</span><span class="lc">  <span class="tok-kw">public</span> RetryResult retryWithBackoff(InvoiceId id, Duration timeout) {</span></div>
++          <div class="cline"><span class="ln">43</span><span class="lc">    <span class="tok-kw">if</span> (id == <span class="tok-kw">null</span>) <span class="tok-kw">throw new</span> IllegalArgumentException(<span class="tok-str">"id required"</span>);</span></div>
++          <div class="cline"><span class="ln">44</span><span class="lc">    <span class="tok-kw">return</span> gatewayClient.sendWithRetry(id, MAX_ATTEMPTS, timeout);</span></div>
++          <div class="cline"><span class="ln">45</span><span class="lc">  }</span></div>
++          <div class="cline"><span class="ln">46</span><span class="lc">}</span></div>
++        </div>
++      </section>
++
++      <section class="bottom-panel tall" id="bottomPanel" aria-label="Panel inferior">
++        <div class="bp-bar">
++          <div class="bp-tabs" role="tablist">
++            <button class="bp-tab" data-tab="problemas" type="button" role="tab">Problemas <span class="bp-badge st-verde">0</span></button>
++            <button class="bp-tab" data-tab="salida" type="button" role="tab">Salida</button>
++            <button class="bp-tab active" data-tab="entrega" type="button" role="tab">Entrega <span class="bp-badge" id="badgeEntrega">PR #42</span></button>
++            <button class="bp-tab" data-tab="sonar" type="button" role="tab">Sonar <span class="bp-badge" id="badgeSonar">0/14</span></button>
++          </div>
++          <div class="bp-r">
++            <span class="bp-sum" id="bpSummary">feat/retry-invoice-timeout → development</span>
++            <button class="btn-sm" type="button">Verificar</button>
++          </div>
++        </div>
++
++        <div class="bp-body">
++          <div id="panelProblemas" class="hidden">
++            <div class="prob-head">
++              <span class="v-chip st-verde">VERDE</span>
++              <span class="prob-msg">Última verificación: 185 tests superados (0 fallos, 0 saltados)</span>
++            </div>
++            <div class="prob-list">
++              <div class="prob-row"><span class="v-code">surefire</span><span>Sin incidencias en el delta del agente.</span></div>
++            </div>
++          </div>
++
++          <div id="panelSalida" class="hidden">
++            <pre class="out-pre">[INFO] Tests run: 185, Failures: 0, Errors: 0, Skipped: 0
++[INFO] JaCoCo coverage: lines 74.2% (min 65%), branches 68.5% (min 65%)
++[INFO] BUILD SUCCESS</pre>
++          </div>
++
++          <div id="panelEntrega"></div>
++          <div id="panelSonar" class="hidden"></div>
++        </div>
++      </section>
++    </div>
++
++    <aside class="pane-chat" id="chatPane" aria-label="Agente">
++      <div class="chat-head">
++        <div class="chat-head-row">
++          <div class="chips">
++            <button class="ichip active" type="button">Agente #1</button>
++            <button class="ichip" type="button">+ Nuevo</button>
++          </div>
++          <button class="btn-icon btn-ghost" id="chatCloseBtn" type="button" title="Plegar chat">×</button>
++        </div>
++        <div class="chat-head-row chat-head-sels">
++          <select class="head-sel" aria-label="Modelo"><option>claude-sonnet-4</option></select>
++          <select class="head-sel" aria-label="Esfuerzo"><option>Esfuerzo: medio</option></select>
++        </div>
++      </div>
++      <div class="chat">
++        <div class="msg user">
++          <div class="msg-role">Tú</div>
++          <p class="msg-body">Añade reintentos con backoff exponencial en el timeout de facturación.</p>
++        </div>
++        <div class="msg agent">
++          <div class="msg-role">Agente</div>
++          <p class="msg-body">Implementado en <button class="ref" type="button">InvoiceRetryService.java:42</button> y cubierto en <button class="ref" type="button">InvoiceRetryTest.java:28</button>. Recuerda revisar las comprobaciones en Entrega antes de hacer push.</p>
++          <div class="turn-metrics">Solo lectura/edición · git push bloqueado al agente</div>
++        </div>
++      </div>
++      <div class="chat-in">
++        <div class="chat-opts">
++          <div class="chat-opts-l">
++            <label class="chk-lbl"><input type="checkbox" checked><span>Escritura</span></label>
++            <select class="head-sel" aria-label="Skill"><option>Sin skill</option></select>
++          </div>
++          <div class="chat-opts-r">
++            <button class="btn-ghost btn-sm" type="button">Nuevo chat</button>
++          </div>
++        </div>
++        <div class="chat-in-box">
++          <textarea class="chat-ta" rows="1" placeholder="Instrucción para el agente…"></textarea>
++          <button class="send-btn" type="button">Enviar</button>
++        </div>
++      </div>
++    </aside>
++  </div>
++
++  <footer class="status">
++    <div class="st-grp">
++      <span class="mono">rama: <strong>feat/retry-invoice-timeout</strong></span>
++      <span>base: <span class="mono">development</span></span>
++      <button class="st-btn st-verde" id="statusVerdictBtn" type="button">PR1: 8/8 BIEN</button>
++    </div>
++    <div class="st-grp">
++      <span id="statusPrInfo">PR #42 (borrador) · 3/3 verdes</span>
++      <span class="mono">a3f91c2</span>
++    </div>
++  </footer>
++</div>
++
++<script>
++const ESTADOS = {
++  'todo-bien': {
++    tab: 'entrega',
++    badgeEntrega: { text: '8/8 · 3/3', cls: 'st-verde' },
++    badgeSonar: { text: '0/14', cls: 'st-verde' },
++    statusBtn: { text: 'PR1: 8/8 BIEN', cls: 'st-verde' },
++    statusPr: 'PR #42 (borrador) · 3/3 verdes',
++    pr1: [
++      { id: 'veredicto', st: 'ok', lbl: 'BIEN', det: 'VERDE · 185 tests (0 fallos)' },
++      { id: 'rama', st: 'ok', lbl: 'BIEN', det: 'feat/retry-invoice-timeout (árbol limpio)' },
++      { id: 'tests', st: 'ok', lbl: 'BIEN', det: '185 tests en surefire (última verificación)' },
++      { id: 'cobertura', st: 'ok', lbl: 'BIEN', det: 'Líneas 74,2 % · Ramas 68,5 % (mín. 65 %)' },
++      { id: 'puertas', st: 'ok', lbl: 'BIEN', det: '0 @Disabled añadidos · +4 assert' },
++      { id: 'marcadores', st: 'ok', lbl: 'BIEN', det: 'Sin marcadores prohibidos en ci, cd' },
++      { id: 'parent', st: 'ok', lbl: 'BIEN', det: 'spring-boot-starter-parent 4.0.2 (mín. 4.0.0)' },
++      { id: 'titulo', st: 'ok', lbl: 'BIEN', det: '[sec-scan] feat: retry timeout on billing gateway' }
++    ],
++    pr2: {
++      chip: { text: 'PR #42 · BORRADOR · 3/3 VERDE', cls: 'st-verde' },
++      notice: { cls: 'info', text: 'PR #42 en borrador contra development. Todos los checks han pasado.' },
++      checks: [
++        { name: 'ci-build', st: 'ok', lbl: 'BIEN', det: 'maven-verify · 2m 14s' },
++        { name: 'quality-gate', st: 'ok', lbl: 'BIEN', det: 'sonar-gate · passed (0 bloqueantes)' },
++        { name: 'security-scan', st: 'ok', lbl: 'BIEN', det: 'sec-scan · 0 vulnerabilidades' }
++      ]
++    }
++  },
++  'prepush-mal': {
++    tab: 'entrega',
++    badgeEntrega: { text: '6/8 · 2 MAL', cls: 'st-err' },
++    badgeSonar: { text: '0/14', cls: 'st-verde' },
++    statusBtn: { text: 'PR1: 2 MAL', cls: 'st-err' },
++    statusPr: 'Sin push reciente · 2 avisos en PR1',
++    pr1: [
++      { id: 'veredicto', st: 'ok', lbl: 'BIEN', det: 'VERDE · 185 tests' },
++      { id: 'rama', st: 'ok', lbl: 'BIEN', det: 'feat/retry-invoice-timeout (árbol limpio)' },
++      { id: 'tests', st: 'ok', lbl: 'BIEN', det: '185 tests en surefire' },
++      { id: 'cobertura', st: 'ok', lbl: 'BIEN', det: 'Líneas 72,1 % · Ramas 66,0 %' },
++      { id: 'puertas', st: 'err', lbl: 'MAL', det: 'Se añadió @Disabled en ', ref: 'InvoiceRetryTest.java:42' },
++      { id: 'marcadores', st: 'err', lbl: 'MAL', det: 'Marcador TODO_ENV_PLACEHOLDER en ', ref: 'ci/deploy.yml:18' },
++      { id: 'parent', st: 'ok', lbl: 'BIEN', det: 'spring-boot-starter-parent 4.0.2' },
++      { id: 'titulo', st: 'ok', lbl: 'BIEN', det: 'Lleva marca [sec-scan]' }
++    ],
++    pr2: {
++      chip: { text: 'PR #42 · BORRADOR', cls: 'st-warn' },
++      notice: { cls: 'warn', text: 'Corrige los 2 fallos de PR1 o confirma explícitamente antes de hacer push.' },
++      checks: [
++        { name: 'ci-build', st: 'ok', lbl: 'BIEN', det: 'Último push (7c1e409)' },
++        { name: 'quality-gate', st: 'ok', lbl: 'BIEN', det: 'Último push (7c1e409)' },
++        { name: 'security-scan', st: 'ok', lbl: 'BIEN', det: 'Último push (7c1e409)' }
++      ]
++    }
++  },
++  'confirmar-push': {
++    tab: 'entrega',
++    badgeEntrega: { text: 'Confirmar Push', cls: 'st-warn' },
++    badgeSonar: { text: '0/14', cls: 'st-verde' },
++    statusBtn: { text: 'Push pendiente', cls: 'st-warn' },
++    statusPr: 'Confirmando push a origin',
++    confirmPush: {
++      remoto: 'origin',
++      rama: 'feat/retry-invoice-timeout -> development',
++      head: 'a3f91c2',
++      commits: [
++        'a3f91c2 feat: retry timeout on billing gateway',
++        '7c1e409 test: add backoff boundary cases'
++      ],
++      malPr1: [
++        'puertas (MAL): @Disabled en InvoiceRetryTest.java:42',
++        'marcadores (MAL): TODO_ENV_PLACEHOLDER en ci/deploy.yml:18'
++      ]
++    },
++    pr1: [
++      { id: 'veredicto', st: 'ok', lbl: 'BIEN', det: 'VERDE · 185 tests' },
++      { id: 'rama', st: 'ok', lbl: 'BIEN', det: 'feat/retry-invoice-timeout (HEAD a3f91c2)' },
++      { id: 'puertas', st: 'err', lbl: 'MAL', det: '@Disabled en ', ref: 'InvoiceRetryTest.java:42' },
++      { id: 'marcadores', st: 'err', lbl: 'MAL', det: 'TODO_ENV_PLACEHOLDER en ', ref: 'ci/deploy.yml:18' }
++    ],
++    pr2: {
++      chip: { text: 'PR #42 · BORRADOR', cls: 'st-warn' },
++      notice: { cls: 'info', text: 'Tras el push se actualizarán los checks de la PR #42.' },
++      checks: [
++        { name: 'ci-build', st: 'ok', lbl: 'BIEN', det: 'En commit anterior' },
++        { name: 'quality-gate', st: 'ok', lbl: 'BIEN', det: 'En commit anterior' }
++      ]
++    }
++  },
++  'check-rojo': {
++    tab: 'entrega',
++    badgeEntrega: { text: '1 ROJO', cls: 'st-err' },
++    badgeSonar: { text: '0/14', cls: 'st-verde' },
++    statusBtn: { text: 'PR #42: ROJO', cls: 'st-err' },
++    statusPr: 'PR #42 (borrador) · ci-build en ROJO',
++    pr1: [
++      { id: 'veredicto', st: 'ok', lbl: 'BIEN', det: 'VERDE en local' },
++      { id: 'rama', st: 'ok', lbl: 'BIEN', det: 'feat/retry-invoice-timeout (sincronizada)' },
++      { id: 'titulo', st: 'ok', lbl: 'BIEN', det: 'Marca [sec-scan] presente' }
++    ],
++    pr2: {
++      chip: { text: 'PR #42 · ci-build ROJO', cls: 'st-err' },
++      notice: { cls: 'err', text: 'Check ci-build fallido en remoto. Últimas 20 líneas de 2.387 (gh run view --log-failed).' },
++      checks: [
++        { name: 'ci-build', st: 'err', lbl: 'ROJO', det: 'Falló en test · run #9184' },
++        { name: 'quality-gate', st: 'ok', lbl: 'BIEN', det: 'passed' },
++        { name: 'security-scan', st: 'ok', lbl: 'BIEN', det: 'passed' }
++      ],
++      logHeader: 'Últimas 20 líneas de 2.387 (líneas clave resaltadas):',
++      logLines: [
++        { t: '[INFO] --- surefire:3.2.5:test (default-test) @ billing-api ---', hl: false },
++        { t: '[INFO] Running com.acme.billing.InvoiceRetryTest', hl: false },
++        { t: '[ERROR] Tests run: 185, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 14.18 s -- in com.acme.billing.InvoiceRetryTest', hl: true },
++        { t: '[ERROR] com.acme.billing.InvoiceRetryTest.shouldRetryOnGatewayTimeout -- Time elapsed: 0.41 s <<< FAILURE!', hl: true },
++        { t: 'org.opentest4j.AssertionFailedError: expected: <3> but was: <2>', hl: true },
++        { t: '  at com.acme.billing.InvoiceRetryTest.shouldRetryOnGatewayTimeout(InvoiceRetryTest.java:68)', hl: false },
++        { t: '[INFO] Results:', hl: false },
++        { t: '[ERROR] Failures:', hl: true },
++        { t: '[ERROR]   InvoiceRetryTest.shouldRetryOnGatewayTimeout:68 expected: <3> but was: <2>', hl: true },
++        { t: '[ERROR] Tests run: 185, Failures: 1, Errors: 0, Skipped: 0', hl: true },
++        { t: '[INFO] ------------------------------------------------------------------------', hl: false },
++        { t: '[INFO] BUILD FAILURE', hl: false },
++        { t: '[INFO] Total time: 38.412 s', hl: false },
++        { t: '[INFO] Finished at: 2026-12-03T15:42:11Z', hl: false },
++        { t: '[ERROR] Failed to execute goal org.apache.maven.plugins:maven-surefire-plugin:3.2.5:test (default-test) on project billing-api: There are test failures.', hl: true },
++        { t: '[ERROR] -> [Help 1]', hl: false },
++        { t: '[ERROR] Re-run Maven using the -X switch to enable Full Debug Log.', hl: false }
++      ]
++    }
++  },
++  'falta-check': {
++    tab: 'entrega',
++    badgeEntrega: { text: 'Falta 1 check', cls: 'st-warn' },
++    badgeSonar: { text: '0/14', cls: 'st-verde' },
++    statusBtn: { text: 'PR #42: falta check', cls: 'st-warn' },
++    statusPr: 'PR #42 (borrador) · falta security-scan',
++    pr1: [
++      { id: 'veredicto', st: 'ok', lbl: 'BIEN', det: 'VERDE · 185 tests' },
++      { id: 'rama', st: 'ok', lbl: 'BIEN', det: 'feat/retry-invoice-timeout' },
++      { id: 'titulo', st: 'err', lbl: 'MAL', det: 'Falta la marca [sec-scan] en el título de la PR' }
++    ],
++    pr2: {
++      chip: { text: 'PR #42 · FALTA CHECK', cls: 'st-warn' },
++      notice: { cls: 'warn', text: 'Falta check esperado: security-scan — pista: el título de la PR no lleva la marca [sec-scan] de .idefalso/pr.properties.' },
++      checks: [
++        { name: 'ci-build', st: 'ok', lbl: 'BIEN', det: 'passed · 2m 11s' },
++        { name: 'quality-gate', st: 'ok', lbl: 'BIEN', det: 'passed · 1m 05s' },
++        { name: 'security-scan', st: 'warn', lbl: 'FALTA', det: 'No reportado (el título de la PR no lleva la marca [sec-scan] de .idefalso/pr.properties)' }
++      ]
++    }
++  },
++  'checks-pendientes': {
++    tab: 'entrega',
++    badgeEntrega: { text: 'Pendiente · 8', cls: 'st-warn' },
++    badgeSonar: { text: '0/14', cls: 'st-verde' },
++    statusBtn: { text: 'Checks: código 8', cls: 'st-warn' },
++    statusPr: 'PR #42 (borrador) · 2 pendientes',
++    pr1: [
++      { id: 'veredicto', st: 'ok', lbl: 'BIEN', det: 'VERDE · 185 tests' },
++      { id: 'rama', st: 'ok', lbl: 'BIEN', det: 'feat/retry-invoice-timeout' },
++      { id: 'titulo', st: 'ok', lbl: 'BIEN', det: '[sec-scan] presente' }
++    ],
++    pr2: {
++      chip: { text: 'PR #42 · BORRADOR · PENDIENTE (código 8)', cls: 'st-warn' },
++      notice: { cls: 'warn', text: 'PR #42 en borrador: no se puede juntar hasta marcarla como lista. gh pr checks devolvió Pendiente · código 8.' },
++      checks: [
++        { name: 'ci-build', st: 'ok', lbl: 'BIEN', det: 'passed · 2m 08s' },
++        { name: 'quality-gate', st: 'warn', lbl: 'EN CURSO', det: 'Pendiente · código 8 (analizando)' },
++        { name: 'security-scan', st: 'warn', lbl: 'EN COLA', det: 'Pendiente · código 8 (esperando runner)' }
++      ]
++    }
++  },
++  'sonar-fresco': {
++    tab: 'sonar',
++    badgeEntrega: { text: 'PR #42', cls: 'st-verde' },
++    badgeSonar: { text: '0/14 · 0,0 %', cls: 'st-verde' },
++    statusBtn: { text: 'Sonar: fresco', cls: 'st-verde' },
++    statusPr: 'sonar-billing-api.xlsx · 0/14 no cuadran',
++    sonar: {
++      file: 'sonar-billing-api.xlsx',
++      fresh: true,
++      summary: '0/14 filas no cuadran · 0,0 % (umbral 10 %)',
++      filter: 'Filtro: Bug, Vulnerability · Blocker, Critical, Major (sin Minor ni Info)',
++      rows: [
++        { fam: 'NullPointer / Optional', sev: 'Critical', type: 'Bug', ref: 'InvoiceRetryService.java:43', msg: 'Evitar retorno nulo en gatewayClient cuando timeout == 0', st: 'Cuadra', ok: true },
++        { fam: 'Manejo de excepciones', sev: 'Major', type: 'Bug', ref: 'GatewayClient.java:112', msg: 'Cerrar respuesta HTTP en bloque try-with-resources', st: 'Cuadra', ok: true },
++        { fam: 'Validación de entrada', sev: 'Blocker', type: 'Vulnerability', ref: 'BillingController.java:79', msg: 'Sanitizar cabecera X-Retry-Token antes de loguear', st: 'Cuadra', ok: true }
++      ]
++    }
++  },
++  'sonar-viejo': {
++    tab: 'sonar',
++    badgeEntrega: { text: 'PR #42', cls: 'st-verde' },
++    badgeSonar: { text: '9/24 · 37,5 %', cls: 'st-err' },
++    statusBtn: { text: 'Sonar: viejo (37,5 %)', cls: 'st-err' },
++    statusPr: 'sonar-billing-api.xlsx · 9/24 no cuadran',
++    sonar: {
++      file: 'sonar-billing-api.xlsx',
++      fresh: false,
++      banner: '9 de 24 filas no cuadran (37,5 %, umbral 10 %): el informe parece viejo; haz push, espera el análisis y exporta otro',
++      filter: 'Filtro: Bug, Vulnerability · Blocker, Critical, Major',
++      rows: [
++        { fam: 'NullPointer / Optional', sev: 'Critical', type: 'Bug', ref: 'InvoiceRetryService.java:19', msg: "El método 'retryPolicy' puede devolver null", st: 'No cuadra', reason: "El mensaje nombra 'retryPolicy' y la línea no lo tiene", ok: false },
++        { fam: 'Manejo de excepciones', sev: 'Major', type: 'Bug', ref: 'InvoiceRetryService.java:41', msg: 'Capturar TimeoutException de forma explícita', st: 'No cuadra', reason: 'La línea está en blanco', ok: false },
++        { fam: 'Complejidad / Recursos', sev: 'Major', type: 'Bug', ref: 'GatewayClient.java:148', msg: 'Cerrar stream de respuesta', st: 'No cuadra', reason: 'La línea no existe (el fichero tiene 126 líneas)', ok: false },
++        { fam: 'Validación de entrada', sev: 'Blocker', type: 'Vulnerability', ref: 'BillingController.java:79', msg: 'Sanitizar cabecera X-Retry-Token', st: 'Cuadra', reason: 'Coincide con el código actual', ok: true }
++      ]
++    }
++  }
++};
++
++function esc(s) {
++  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
++}
++
++function renderEntrega(data) {
++  const host = document.getElementById('panelEntrega');
++  let confirmHtml = '';
++  if (data.confirmPush) {
++    const cp = data.confirmPush;
++    confirmHtml = `
++      <div class="confirm-card">
++        <div class="pr-card-h">
++          <span class="pr-card-t">Confirmar Push a remoto (PR1b)</span>
++          <span class="v-chip st-warn">2 comprobaciones MAL en PR1</span>
++        </div>
++        <div class="confirm-meta">
++          <span><strong>Remoto:</strong> ${esc(cp.remoto)}</span>
++          <span><strong>Rama:</strong> ${esc(cp.rama)}</span>
++          <span><strong>HEAD:</strong> ${esc(cp.head)}</span>
++        </div>
++        <div class="commit-list">
++          ${cp.commits.map(c => `<div>${esc(c)}</div>`).join('')}
++        </div>
++        <div class="banner-box err">
++          <strong>Lo que está mal en PR1:</strong>
++          ${cp.malPr1.map(m => `<div>• ${esc(m)}</div>`).join('')}
++        </div>
++        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
++          <label class="chk-lbl"><input type="checkbox" checked><span>Segunda confirmación explícita: quiero hacer push igualmente con estos 2 fallos</span></label>
++          <div style="display:flex;gap:6px">
++            <button class="btn-sm" type="button">Cancelar</button>
++            <button class="btn-sm btn-danger" type="button">Confirmar push a ${esc(cp.remoto)}</button>
++          </div>
++        </div>
++      </div>`;
++  }
++
++  const pr1List = data.pr1 || ESTADOS['todo-bien'].pr1;
++  const pr1Rows = pr1List.map(r => `
++    <div class="chk-row ${r.st === 'err' ? 'is-err' : r.st === 'warn' ? 'is-warn' : ''}">
++      <span class="chk-st ${r.st}">${esc(r.lbl)}</span>
++      <span class="chk-id">${esc(r.id)}</span>
++      <span class="chk-det">${esc(r.det)}${r.ref ? `<button class="ref" type="button">${esc(r.ref)}</button>` : ''}</span>
++    </div>`).join('');
++
++  const pr2 = data.pr2 || ESTADOS['todo-bien'].pr2;
++  const pr2Rows = pr2.checks.map(c => `
++    <div class="chk-row ${c.st === 'err' ? 'is-err' : c.st === 'warn' ? 'is-warn' : ''}">
++      <span class="chk-st ${c.st}">${esc(c.lbl)}</span>
++      <span class="chk-id">${esc(c.name)}</span>
++      <span class="chk-det">${esc(c.det)}</span>
++    </div>`).join('');
++
++  let logHtml = '';
++  if (pr2.logLines) {
++    logHtml = `
++      <div class="log-box">
++        <div style="font-size:11.5px;font-weight:600;color:var(--err)">${esc(pr2.logHeader)}</div>
++        <pre class="log-pre">${pr2.logLines.map(l => l.hl ? `<span class="log-hl">${esc(l.t)}</span>` : esc(l.t)).join('\n')}</pre>
++      </div>`;
++  }
++
++  host.innerHTML = `
++    <div class="pr-acts-bar">
++      <div class="pr-acts-l">
++        <span class="tag">billing-api</span>
++        <span class="mono" style="font-size:12px">feat/retry-invoice-timeout → development</span>
++        <span class="tag tag-ok">PR #42 (borrador)</span>
++      </div>
++      <div class="pr-acts-btns" aria-label="Acciones de entrega">
++        <button class="btn-sm" id="btnCommit" type="button">Commit</button>
++        <button class="btn-sm btn-p" id="btnPush" type="button">Push</button>
++        <button class="btn-sm" id="btnDraftPr" type="button">PR en borrador</button>
++      </div>
++    </div>
++    ${confirmHtml}
++    <div class="pr-grid">
++      <div class="pr-card">
++        <div class="pr-card-h">
++          <span class="pr-card-t">PR1 · Antes del push</span>
++          <span class="v-chip ${data.statusBtn.cls}">${esc(data.statusBtn.text)}</span>
++        </div>
++        <div class="chk-list">${pr1Rows}</div>
++      </div>
++      <div class="pr-card">
++        <div class="pr-card-h">
++          <span class="pr-card-t">PR2 · PR y checks</span>
++          <span class="v-chip ${pr2.chip.cls}">${esc(pr2.chip.text)}</span>
++        </div>
++        <div class="banner-box ${pr2.notice.cls}">${esc(pr2.notice.text)}</div>
++        <div class="chk-list">${pr2Rows}</div>
++        ${logHtml}
++      </div>
++    </div>`;
++}
++
++function renderSonar(data) {
++  const host = document.getElementById('panelSonar');
++  const s = data.sonar || ESTADOS['sonar-fresco'].sonar;
++  const banner = s.fresh
++    ? `<div class="banner-box info"><strong>Informe fresco:</strong> ${esc(s.file)} · ${esc(s.summary)}</div>`
++    : `<div class="banner-box err"><strong>Informe viejo:</strong> ${esc(s.banner)}</div>`;
++
++  const rows = s.rows.map(r => `
++    <tr class="${r.ok ? '' : 'row-bad'}">
++      <td><span class="chk-st ${r.ok ? 'ok' : 'err'}">${esc(r.st)}</span></td>
++      <td class="mono">${esc(r.sev)} · ${esc(r.type)}</td>
++      <td>${esc(r.fam)}</td>
++      <td><button class="ref" type="button">${esc(r.ref)}</button></td>
++      <td>${esc(r.msg)}${r.reason && !r.ok ? ` <strong style="color:var(--err)">(${esc(r.reason)})</strong>` : ''}</td>
++    </tr>`).join('');
++
++  host.innerHTML = `
++    <div class="sonar-head">
++      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
++        <span class="tag">${esc(s.file)}</span>
++        <span style="font-size:12px;color:var(--fg2)">${esc(s.filter)}</span>
++      </div>
++      <button class="btn-sm" type="button">Cargar .xlsx…</button>
++    </div>
++    ${banner}
++    <table class="sonar-table" style="margin-top:8px">
++      <thead><tr><th>Estado</th><th>Gravedad / Tipo</th><th>Familia</th><th>Ubicación</th><th>Mensaje / Motivo</th></tr></thead>
++      <tbody>${rows}</tbody>
++    </table>`;
++}
++
++function activateTab(tabName) {
++  const bp = document.getElementById('bottomPanel');
++  const panels = {
++    problemas: document.getElementById('panelProblemas'),
++    salida: document.getElementById('panelSalida'),
++    entrega: document.getElementById('panelEntrega'),
++    sonar: document.getElementById('panelSonar')
++  };
++  document.querySelectorAll('.bp-tab').forEach(btn => {
++    const active = btn.dataset.tab === tabName;
++    btn.classList.toggle('active', active);
++    btn.setAttribute('aria-selected', active ? 'true' : 'false');
++  });
++  Object.entries(panels).forEach(([k, el]) => el.classList.toggle('hidden', k !== tabName));
++  bp.classList.toggle('tall', tabName === 'entrega' || tabName === 'sonar');
++}
++
++function applyState(estadoKey) {
++  const key = ESTADOS[estadoKey] ? estadoKey : 'todo-bien';
++  const data = ESTADOS[key];
++  document.getElementById('estadoSelect').value = key;
++
++  const bEnt = document.getElementById('badgeEntrega');
++  bEnt.textContent = data.badgeEntrega.text;
++  bEnt.className = 'bp-badge ' + data.badgeEntrega.cls;
++
++  const bSon = document.getElementById('badgeSonar');
++  bSon.textContent = data.badgeSonar.text;
++  bSon.className = 'bp-badge ' + data.badgeSonar.cls;
++
++  const stBtn = document.getElementById('statusVerdictBtn');
++  stBtn.textContent = data.statusBtn.text;
++  stBtn.className = 'st-btn ' + data.statusBtn.cls;
++  document.getElementById('statusPrInfo').textContent = data.statusPr;
++
++  renderEntrega(data);
++  renderSonar(data);
++  activateTab(data.tab);
++}
++
++function applyTheme(dark) {
++  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
++  document.getElementById('themeBtn').textContent = dark ? 'Tema claro' : 'Tema oscuro';
++}
++
++const params = new URLSearchParams(location.search);
++applyTheme(params.get('theme') === 'dark');
++applyState(params.get('estado') || 'todo-bien');
++
++document.getElementById('estadoSelect').addEventListener('change', (e) => {
++  const next = e.target.value;
++  const u = new URL(location.href);
++  u.searchParams.set('estado', next);
++  history.replaceState(null, '', u);
++  applyState(next);
++});
++
++document.getElementById('themeBtn').addEventListener('click', () => {
++  const dark = document.documentElement.getAttribute('data-theme') !== 'dark';
++  applyTheme(dark);
++});
++
++document.querySelectorAll('.bp-tab').forEach(btn => {
++  btn.addEventListener('click', () => activateTab(btn.dataset.tab));
++});
++
++const chatPane = document.getElementById('chatPane');
++document.getElementById('chatToggleBtn').addEventListener('click', () => chatPane.classList.toggle('collapsed'));
++document.getElementById('chatCloseBtn').addEventListener('click', () => chatPane.classList.add('collapsed'));
++</script>
++</body>
++</html>
+diff --git a/docs/maquetas/pr/pr-b.html b/docs/maquetas/pr/pr-b.html
+new file mode 100644
+index 0000000..f3505fe
+--- /dev/null
++++ b/docs/maquetas/pr/pr-b.html
+@@ -0,0 +1,819 @@
++<!DOCTYPE html>
++<html lang="es">
++<head>
++<meta charset="UTF-8">
++<meta name="viewport" content="width=device-width, initial-scale=1.0">
++<title>IdeFalso — Entrega PR · Maqueta B (vista Entrega tipo Source Control)</title>
++<link rel="icon" href="data:,">
++<style>
++:root{
++  color-scheme:light;
++  --bg:#ffffff;--panel:#f8fafc;--elev:#f1f5f9;--hover:#e2e8f0;
++  --bd:#d8e0ea;--bd2:#b8c4d4;--bd-in:#707d8f;--fg:#0f172a;--fg2:#475569;--fg3:#4f5d6e;
++  --ac:#2563eb;--ac-hover:#1d4ed8;--ac-fg:#1d4ed8;--ac-ring:#2563eb;--ac-bg:#eff6ff;
++  --ok:#166534;--ok-bg:#f0fdf4;--ok-bd:#bbf7d0;
++  --warn:#92400e;--warn-bg:#fef3c7;--warn-bd:#fde68a;--warn-dot:#b45309;
++  --err:#be123c;--err-bg:#fff1f2;--err-bd:#fecdd3;
++  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
++  --mono:"Cascadia Mono",Consolas,ui-monospace,monospace;
++}
++html[data-theme="dark"]{
++  color-scheme:dark;
++  --bg:#0d1117;--panel:#161b22;--elev:#1f242c;--hover:#29303b;
++  --bd:#30363d;--bd2:#48505a;--bd-in:#768390;--fg:#e6edf3;--fg2:#adbac7;--fg3:#9ba5b1;
++  --ac:#2563eb;--ac-hover:#1d4ed8;--ac-fg:#79b8ff;--ac-ring:#60a5fa;--ac-bg:rgba(59,130,246,0.16);
++  --ok:#4ade80;--ok-bg:rgba(63,185,80,0.14);--ok-bd:rgba(74,222,128,0.35);
++  --warn:#fbbf24;--warn-bg:rgba(210,153,34,0.16);--warn-bd:rgba(251,191,36,0.35);--warn-dot:#fbbf24;
++  --err:#fb7185;--err-bg:rgba(248,81,73,0.16);--err-bd:rgba(251,113,133,0.35);
++}
++*{box-sizing:border-box}
++html,body{margin:0;padding:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:13px;line-height:20px}
++code,pre,kbd,.mono{font-family:var(--mono)}
++button,input,textarea,select{font-family:inherit;font-size:13px;color:inherit}
++::placeholder{color:var(--fg3);opacity:1}
++:where(button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--ac-ring);outline-offset:-2px}
++.ref:focus-visible{outline-offset:1px}
++button{cursor:pointer;background:transparent;border:1px solid var(--bd2);border-radius:4px;padding:0 8px;height:28px;display:inline-flex;align-items:center;justify-content:center;gap:4px;line-height:20px;white-space:nowrap}
++button:hover{background:var(--hover)}
++button:disabled{opacity:0.55;cursor:default}
++.btn-sm{height:24px;font-size:12px;padding:0 8px}
++.btn-icon{width:24px;height:24px;padding:0;font-size:13px}
++.btn-ghost{border-color:transparent;color:var(--fg2)}
++.btn-ghost:hover,.tab:hover,.pal-trigger:hover,.sec-tog:hover,.titem:hover,.ichip:hover,.act-btn:hover,.st-btn:hover{background:var(--hover);color:var(--fg)}
++.btn-p{background:var(--ac);color:#ffffff;border-color:var(--ac);font-weight:600}
++.btn-p:hover{background:var(--ac-hover);border-color:var(--ac-hover);color:#ffffff}
++.btn-danger{background:var(--err-bg);color:var(--err);border-color:var(--err-bd)}
++.btn-danger:hover{background:var(--err);color:#ffffff}
++.hidden{display:none!important}
++
++.shell{display:flex;flex-direction:column;height:100vh;width:100vw;overflow:hidden;position:relative}
++.topbar{height:40px;flex-shrink:0;background:var(--panel);border-bottom:1px solid var(--bd);display:flex;align-items:center;justify-content:space-between;padding:0 12px;gap:8px;min-width:0}
++.tabs{display:flex;align-items:center;gap:4px;min-width:0;overflow:hidden}
++.tab{height:28px;max-width:180px;padding:0 8px;gap:8px;border:none;border-radius:4px;color:var(--fg2);flex-shrink:0;font-size:13px}
++.tab.active{color:var(--fg);font-weight:600;box-shadow:inset 0 -2px 0 var(--ac-ring);border-radius:4px 4px 0 0}
++.tab-name,.sec-tog span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
++.jdk,.kbd{font-size:12px;color:var(--fg3);flex-shrink:0}
++.jdk{font-family:var(--mono)}
++.dot{width:8px;height:8px;border-radius:50%;background:var(--warn-dot);flex-shrink:0;display:inline-block}
++.top-r{display:flex;align-items:center;gap:6px;flex-shrink:0}
++.pal-trigger{height:24px;padding:0 8px;gap:6px;border:1px solid var(--bd-in);background:var(--bg);color:var(--fg2);font-size:12px;flex-shrink:0}
++.head-sel{height:24px;max-width:170px;padding:0 4px;font-family:var(--mono);font-size:12px;color:var(--fg);background:var(--bg);border:1px solid var(--bd-in);border-radius:4px}
++.chk-lbl{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--fg2);cursor:pointer;min-height:24px}
++
++.main{flex:1;min-height:0;min-width:0;display:flex;position:relative;overflow:hidden;border-bottom:1px solid var(--bd)}
++/* Franja vertical estrecha 40px */
++.act-rail{width:40px;flex-shrink:0;background:var(--elev);border-right:1px solid var(--bd);display:flex;flex-direction:column;align-items:center;padding:6px 0;gap:4px}
++.act-btn{width:36px;height:36px;padding:0;border:none;border-radius:4px;color:var(--fg2);flex-direction:column;gap:2px;font-size:9.5px;line-height:11px}
++.act-btn.active{background:var(--bg);color:var(--fg);font-weight:600;box-shadow:inset 2px 0 0 var(--ac-ring)}
++.act-ico{font-size:14px;line-height:14px}
++
++/* Panel lateral izquierdo 232px */
++.pane-l{width:232px;flex-shrink:0;background:var(--panel);border-right:1px solid var(--bd);display:flex;flex-direction:column;min-height:0;overflow:hidden}
++.center-col{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--bg);overflow:hidden}
++.pane-chat{width:340px;flex-shrink:0;background:var(--bg);border-left:1px solid var(--bd);display:flex;flex-direction:column;min-height:0;overflow:hidden}
++.pane-chat.collapsed{display:none}
++@media(min-width:1420px){
++  .pane-chat{width:380px}
++}
++
++.sec-h{height:32px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;border-bottom:1px solid var(--bd);flex-shrink:0}
++.sec-title{font-size:12px;font-weight:700;color:var(--fg2);text-transform:uppercase;letter-spacing:0.03em}
++.steps-list{display:flex;flex-direction:column;padding:6px;gap:4px;flex:1;min-height:0;overflow-y:auto}
++.step-item{width:100%;height:auto;min-height:38px;padding:6px 8px;border:1px solid transparent;border-radius:6px;justify-content:space-between;align-items:center;gap:6px;text-align:left;background:transparent}
++.step-item:hover{background:var(--hover)}
++.step-item.active{background:var(--bg);border-color:var(--bd2);box-shadow:inset 3px 0 0 var(--ac-ring);font-weight:600}
++.step-l{display:flex;flex-direction:column;min-width:0;flex:1}
++.step-name{font-size:12.5px;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
++.step-sub{font-size:11px;color:var(--fg2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
++.step-badge{font-family:var(--mono);font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:4px;flex-shrink:0;border:1px solid var(--bd2);background:var(--elev);color:var(--fg2)}
++.step-badge.ok{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-bd)}
++.step-badge.warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd)}
++.step-badge.err{background:var(--err-bg);color:var(--err);border-color:var(--err-bd)}
++
++.side-actions{padding:8px;border-top:1px solid var(--bd);background:var(--panel);display:flex;flex-direction:column;gap:6px;flex-shrink:0}
++.side-actions-lbl{font-size:11px;font-weight:700;color:var(--fg2);text-transform:uppercase;letter-spacing:0.03em}
++.side-btn-grid{display:flex;flex-wrap:wrap;gap:5px}
++.side-btn-grid button{flex:1 1 auto;height:26px;font-size:11.5px;padding:0 7px}
++.side-meta{font-family:var(--mono);font-size:11px;color:var(--fg2);line-height:15px;word-break:break-word}
++
++/* Ficheros vista alternativa */
++.tree{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;padding:4px 0}
++.titem{width:100%;height:26px;padding:0 10px;border:none;border-radius:0;justify-content:space-between;gap:6px;font-size:12px;color:var(--fg2);flex-shrink:0}
++.titem.active{background:var(--elev);color:var(--fg);font-weight:600;box-shadow:inset 2px 0 0 var(--ac-ring)}
++.git-badge{display:inline-block;padding:0 5px;border-radius:4px;font:600 10px/15px var(--mono);background:var(--warn-bg);color:var(--warn)}
++
++/* Centro */
++.ed-pane{flex:1;min-height:0;min-width:0;display:flex;flex-direction:column;background:var(--bg);overflow:hidden}
++.ed-head{height:34px;flex-shrink:0;padding:0 10px 0 12px;border-bottom:1px solid var(--bd);background:var(--panel);display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
++.crumbs{display:flex;align-items:center;gap:6px;min-width:0;font-size:12px;overflow:hidden}
++.crumb-title{font-weight:700;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
++.crumb-sub{font-family:var(--mono);font-size:11.5px;color:var(--fg2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
++.seg{display:inline-flex;border:1px solid var(--bd2);border-radius:4px;overflow:hidden;background:var(--bg);flex-shrink:0}
++.seg-btn{height:24px;border:none;border-radius:0;padding:0 9px;font-size:12px;color:var(--fg2)}
++.seg-btn.active{background:var(--ac-bg);color:var(--ac-fg);font-weight:600}
++
++.detail-wrap{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:12px;display:flex;flex-direction:column;gap:10px}
++.code-wrap{flex:1;min-height:0;overflow:auto;padding:8px 0;font-family:var(--mono);font-size:12.5px;line-height:19px;background:var(--bg)}
++.cline{display:flex;min-width:max-content}
++.cline.hl{background:var(--ac-bg);box-shadow:inset 2px 0 0 var(--ac-ring)}
++.ln{width:42px;flex-shrink:0;text-align:right;padding-right:8px;color:var(--fg3);user-select:none;border-right:1px solid var(--bd)}
++.lc{padding:0 10px;white-space:pre;flex:1}
++.tok-kw{color:var(--ac-fg)}.tok-ann{color:var(--warn)}.tok-str{color:var(--ok)}
++
++.v-chip{height:22px;padding:0 7px;border-radius:4px;font-family:var(--mono);font-size:11px;font-weight:700;border:1px solid var(--bd2);display:inline-flex;align-items:center;gap:4px;background:var(--elev);color:var(--fg2);white-space:nowrap;flex-shrink:0}
++.v-chip.st-verde{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-bd)}
++.v-chip.st-warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd)}
++.v-chip.st-err{background:var(--err-bg);color:var(--err);border-color:var(--err-bd)}
++.tag{font-size:11px;padding:0 6px;border-radius:4px;background:var(--elev);color:var(--fg2);border:1px solid var(--bd2);white-space:nowrap;font-family:var(--mono)}
++
++.pr-card{border:1px solid var(--bd);border-radius:6px;background:var(--panel);padding:10px 12px;display:flex;flex-direction:column;gap:8px;min-width:0}
++.pr-card-h{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
++.pr-card-t{font-size:13px;font-weight:700;color:var(--fg)}
++.chk-list{display:flex;flex-direction:column;gap:5px}
++.chk-row{display:flex;align-items:flex-start;gap:8px;font-size:12px;line-height:18px;padding:4px 8px;border-radius:4px;background:var(--bg);border:1px solid var(--bd)}
++.chk-row.is-err{border-color:var(--err-bd);background:var(--err-bg)}
++.chk-row.is-warn{border-color:var(--warn-bd);background:var(--warn-bg)}
++.chk-st{font-family:var(--mono);font-size:10.5px;font-weight:700;padding:0 5px;border-radius:3px;flex-shrink:0;line-height:18px}
++.chk-st.ok{background:var(--ok-bg);color:var(--ok);border:1px solid var(--ok-bd)}
++.chk-st.err{background:var(--err-bg);color:var(--err);border:1px solid var(--err-bd)}
++.chk-st.warn{background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn-bd)}
++.chk-id{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--fg);flex-shrink:0}
++.chk-det{color:var(--fg2);min-width:0;word-break:break-word;flex:1}
++.ref{color:var(--ac-fg);font-family:var(--mono);font-size:12px;text-decoration:underline;border:none;border-radius:0;padding:0;height:auto;display:inline;line-height:inherit;background:transparent;white-space:normal;text-align:left}
++.ref:hover{background:var(--ac-bg)}
++
++.banner-box{padding:8px 10px;border-radius:6px;font-size:12px;line-height:18px;border:1px solid var(--bd);display:flex;flex-direction:column;gap:4px}
++.banner-box.warn{background:var(--warn-bg);border-color:var(--warn-bd);color:var(--warn)}
++.banner-box.err{background:var(--err-bg);border-color:var(--err-bd);color:var(--err)}
++.banner-box.info{background:var(--ac-bg);border-color:var(--ac-ring);color:var(--fg)}
++.confirm-card{border:2px solid var(--warn-dot);background:var(--panel);border-radius:6px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
++.confirm-meta{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:12px;font-family:var(--mono)}
++.commit-list{display:flex;flex-direction:column;gap:2px;font-family:var(--mono);font-size:12px;background:var(--bg);border:1px solid var(--bd);border-radius:4px;padding:6px 8px}
++.log-box{background:var(--bg);border:1px solid var(--bd);border-radius:4px;padding:8px 10px;display:flex;flex-direction:column;gap:6px}
++.log-pre{margin:0;font-family:var(--mono);font-size:11.5px;line-height:16px;color:var(--fg2);white-space:pre-wrap;word-break:break-word}
++.log-hl{background:var(--err-bg);color:var(--err);font-weight:600;padding:0 3px;border-radius:2px;display:inline-block}
++
++.sonar-table{width:100%;border-collapse:collapse;font-size:12px}
++.sonar-table th{text-align:left;font-size:11px;color:var(--fg2);border-bottom:1px solid var(--bd);padding:5px 6px;background:var(--panel)}
++.sonar-table td{padding:5px 6px;border-bottom:1px solid var(--bd);vertical-align:top;word-break:break-word}
++.sonar-table tr.row-bad td{background:var(--err-bg)}
++
++/* Panel inferior (Problemas / Salida) */
++.bottom-panel{flex-shrink:0;border-top:1px solid var(--bd);background:var(--panel);display:flex;flex-direction:column;height:152px;min-height:28px;min-width:0}
++.bp-bar{height:28px;flex-shrink:0;padding:0 8px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid var(--bd);background:var(--panel);min-width:0}
++.bp-tabs{display:flex;align-items:center;gap:4px;flex-shrink:0}
++.bp-tab{height:22px;padding:0 8px;border:none;border-radius:4px;font-size:12px;font-weight:600;color:var(--fg2);gap:6px}
++.bp-tab.active{color:var(--fg);background:var(--bg);box-shadow:inset 0 -2px 0 var(--ac-ring)}
++.bp-badge{font-family:var(--mono);font-size:11px;padding:0 5px;border-radius:4px;background:var(--ok-bg);color:var(--ok)}
++.bp-r{display:flex;align-items:center;gap:8px;min-width:0}
++.bp-sum{font-family:var(--mono);font-size:11px;color:var(--fg2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
++.bp-body{flex:1;min-height:0;overflow-y:auto;background:var(--bg);padding:8px 12px}
++.prob-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid var(--bd)}
++.prob-msg{font-weight:600;font-size:12px;color:var(--ok)}
++.out-pre{margin:0;font-family:var(--mono);font-size:11px;line-height:16px;color:var(--fg2);white-space:pre-wrap;word-break:break-word}
++
++/* Chat derecho */
++.chat-head{flex-shrink:0;padding:4px 8px;border-bottom:1px solid var(--bd);background:var(--panel);display:flex;flex-direction:column;gap:4px;min-width:0}
++.chat-head-row{display:flex;align-items:center;justify-content:space-between;gap:4px;min-width:0}
++.chat-head-sels{gap:6px}
++.chat-head-sels .head-sel{flex:1 1 0;min-width:0;max-width:none}
++.chips{display:flex;align-items:center;gap:4px;flex-wrap:wrap;flex:1;min-width:0}
++.ichip{height:22px;padding:0 5px;font-family:var(--sans);font-size:11px;color:var(--fg2);background:var(--bg);border:1px solid var(--bd2);border-radius:4px;flex-shrink:0;gap:4px}
++.ichip.active{color:var(--fg);font-weight:600;box-shadow:inset 0 -2px 0 var(--ac-ring)}
++.chat{flex:1;min-height:0;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:10px}
++.msg{font-size:13px;line-height:19px}
++.msg.user{background:var(--elev);border-radius:4px;padding:8px 10px}
++.msg-role{font-size:12px;font-weight:600;color:var(--fg2);margin-bottom:3px;display:flex;align-items:center;gap:6px}
++.msg-body{margin:0;white-space:pre-wrap;word-break:break-word}
++.turn-metrics{margin-top:4px;font-family:var(--mono);font-size:11px;color:var(--fg2)}
++.chat-in{padding:4px 10px 8px;border-top:1px solid var(--bd);background:var(--panel);display:flex;flex-direction:column;gap:4px;flex-shrink:0}
++.chat-opts{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:24px;flex-wrap:wrap}
++.chat-opts-l,.chat-opts-r{display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap}
++.chat-in-box{width:100%;display:flex;align-items:flex-end;gap:6px}
++.chat-ta{flex:1;min-width:0;min-height:36px;max-height:96px;padding:7px 9px;background:var(--bg);border:1px solid var(--bd-in);border-radius:4px;font-size:13px;line-height:20px;resize:none}
++.send-btn{height:36px;padding:0 10px;flex-shrink:0}
++
++/* Barra de estado */
++.status{height:24px;flex-shrink:0;background:var(--elev);padding:0 12px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;color:var(--fg2);overflow:hidden}
++.st-grp{display:flex;align-items:center;gap:10px;white-space:nowrap;min-width:0;overflow:hidden}
++.st-btn{height:20px;padding:0 6px;border:1px solid transparent;border-radius:4px;font-size:11px;font-family:var(--mono);font-weight:600}
++.st-btn.st-verde{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-bd)}
++.st-btn.st-warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd)}
++.st-btn.st-err{background:var(--err-bg);color:var(--err);border-color:var(--err-bd)}
++</style>
++</head>
++<body>
++<div class="shell">
++  <header class="topbar">
++    <nav class="tabs" aria-label="Repositorios">
++      <button class="tab active" type="button"><span class="tab-name">billing-api</span><span class="jdk">JDK 21</span><span class="dot" title="Cambios sin push"></span></button>
++      <button class="tab" type="button"><span class="tab-name">invoice-events</span><span class="jdk">JDK 21</span></button>
++    </nav>
++    <div class="top-r">
++      <select class="head-sel" id="estadoSelect" aria-label="Estado de maqueta">
++        <option value="todo-bien">Estado: todo-bien</option>
++        <option value="prepush-mal">Estado: prepush-mal</option>
++        <option value="confirmar-push">Estado: confirmar-push</option>
++        <option value="check-rojo">Estado: check-rojo</option>
++        <option value="falta-check">Estado: falta-check</option>
++        <option value="checks-pendientes">Estado: checks-pendientes</option>
++        <option value="sonar-fresco">Estado: sonar-fresco</option>
++        <option value="sonar-viejo">Estado: sonar-viejo</option>
++      </select>
++      <button class="btn-sm" id="themeBtn" type="button">Tema oscuro</button>
++      <button class="btn-sm" id="chatToggleBtn" type="button">Chat</button>
++      <button class="pal-trigger" type="button"><span>Ir a…</span><kbd class="kbd">Ctrl+K</kbd></button>
++    </div>
++  </header>
++
++  <div class="main">
++    <nav class="act-rail" aria-label="Vistas laterales">
++      <button class="act-btn" id="viewFilesBtn" type="button" title="Ficheros"><span class="act-ico">📁</span><span>Fich.</span></button>
++      <button class="act-btn active" id="viewPrBtn" type="button" title="Entrega PR"><span class="act-ico">⎇</span><span>Entrega</span></button>
++    </nav>
++
++    <aside class="pane-l" aria-label="Panel lateral Entrega">
++      <div id="sideEntrega" style="display:flex;flex-direction:column;height:100%;min-height:0">
++        <div class="sec-h">
++          <span class="sec-title">Entrega · billing-api</span>
++          <span class="tag">PR #42</span>
++        </div>
++        <div class="steps-list" id="stepsList"></div>
++        <div class="side-actions">
++          <div class="side-actions-lbl">Acciones (PR1b)</div>
++          <div class="side-meta">feat/retry-invoice-timeout → development</div>
++          <div class="side-btn-grid">
++            <button class="btn-sm" id="btnCommit" type="button">Commit</button>
++            <button class="btn-sm btn-p" id="btnPush" type="button">Push</button>
++            <button class="btn-sm" id="btnDraftPr" type="button">PR en borrador</button>
++          </div>
++        </div>
++      </div>
++
++      <div id="sideFiles" class="hidden" style="display:flex;flex-direction:column;height:100%;min-height:0">
++        <div class="sec-h"><span class="sec-title">Ficheros</span></div>
++        <div class="tree">
++          <button class="titem active" type="button"><span>InvoiceRetryService.java</span><span class="git-badge">M</span></button>
++          <button class="titem" type="button"><span>InvoiceRetryTest.java</span><span class="git-badge">M</span></button>
++          <button class="titem" type="button"><span>ci/deploy.yml</span><span class="git-badge">M</span></button>
++          <button class="titem" type="button"><span>pom.xml</span></button>
++        </div>
++      </div>
++    </aside>
++
++    <div class="center-col">
++      <section class="ed-pane" aria-label="Detalle de entrega y código">
++        <div class="ed-head">
++          <div class="crumbs">
++            <span class="crumb-title" id="centerTitle">2. Antes del push</span>
++            <span class="crumb-sub" id="centerSub">feat/retry-invoice-timeout · a3f91c2</span>
++          </div>
++          <div class="seg" role="tablist" aria-label="Modo central">
++            <button class="seg-btn active" id="modeDetailBtn" type="button" role="tab">Detalle entrega</button>
++            <button class="seg-btn" id="modeCodeBtn" type="button" role="tab">Código/Diff</button>
++          </div>
++        </div>
++
++        <div class="detail-wrap" id="centerDetail"></div>
++
++        <div class="code-wrap hidden" id="centerCode" tabindex="0">
++          <div class="cline"><span class="ln">38</span><span class="lc"><span class="tok-ann">@Service</span></span></div>
++          <div class="cline"><span class="ln">39</span><span class="lc"><span class="tok-kw">public class</span> InvoiceRetryService {</span></div>
++          <div class="cline"><span class="ln">40</span><span class="lc">  <span class="tok-kw">private static final int</span> MAX_ATTEMPTS = 3;</span></div>
++          <div class="cline"><span class="ln">41</span><span class="lc"></span></div>
++          <div class="cline hl"><span class="ln">42</span><span class="lc">  <span class="tok-kw">public</span> RetryResult retryWithBackoff(InvoiceId id, Duration timeout) {</span></div>
++          <div class="cline"><span class="ln">43</span><span class="lc">    <span class="tok-kw">if</span> (id == <span class="tok-kw">null</span>) <span class="tok-kw">throw new</span> IllegalArgumentException(<span class="tok-str">"id required"</span>);</span></div>
++          <div class="cline"><span class="ln">44</span><span class="lc">    <span class="tok-kw">return</span> gatewayClient.sendWithRetry(id, MAX_ATTEMPTS, timeout);</span></div>
++          <div class="cline"><span class="ln">45</span><span class="lc">  }</span></div>
++          <div class="cline"><span class="ln">46</span><span class="lc">}</span></div>
++        </div>
++      </section>
++
++      <section class="bottom-panel" aria-label="Panel inferior">
++        <div class="bp-bar">
++          <div class="bp-tabs" role="tablist">
++            <button class="bp-tab active" data-tab="problemas" type="button" role="tab">Problemas <span class="bp-badge">0</span></button>
++            <button class="bp-tab" data-tab="salida" type="button" role="tab">Salida</button>
++          </div>
++          <div class="bp-r">
++            <span class="bp-sum">185 tests · 0 fallos</span>
++            <button class="btn-sm" type="button">Verificar</button>
++          </div>
++        </div>
++        <div class="bp-body">
++          <div id="panelProblemas">
++            <div class="prob-head">
++              <span class="v-chip st-verde">VERDE</span>
++              <span class="prob-msg">Última verificación: 185 tests superados (0 fallos, 0 saltados)</span>
++            </div>
++          </div>
++          <div id="panelSalida" class="hidden">
++            <pre class="out-pre">[INFO] Tests run: 185, Failures: 0, Errors: 0, Skipped: 0
++[INFO] JaCoCo coverage: lines 74.2% (min 65%), branches 68.5% (min 65%)</pre>
++          </div>
++        </div>
++      </section>
++    </div>
++
++    <aside class="pane-chat" id="chatPane" aria-label="Agente">
++      <div class="chat-head">
++        <div class="chat-head-row">
++          <div class="chips">
++            <button class="ichip active" type="button">Agente #1</button>
++            <button class="ichip" type="button">+ Nuevo</button>
++          </div>
++          <button class="btn-icon btn-ghost" id="chatCloseBtn" type="button" title="Plegar chat">×</button>
++        </div>
++        <div class="chat-head-row chat-head-sels">
++          <select class="head-sel" aria-label="Modelo"><option>claude-sonnet-4</option></select>
++          <select class="head-sel" aria-label="Esfuerzo"><option>Esfuerzo: medio</option></select>
++        </div>
++      </div>
++      <div class="chat">
++        <div class="msg user">
++          <div class="msg-role">Tú</div>
++          <p class="msg-body">Añade reintentos con backoff exponencial en el timeout de facturación.</p>
++        </div>
++        <div class="msg agent">
++          <div class="msg-role">Agente</div>
++          <p class="msg-body">Implementado en <button class="ref" type="button">InvoiceRetryService.java:42</button> y cubierto en <button class="ref" type="button">InvoiceRetryTest.java:28</button>. Usa la vista Entrega a la izquierda para revisar PR1, hacer push o consultar Sonar.</p>
++          <div class="turn-metrics">Solo lectura/edición · git push bloqueado al agente</div>
++        </div>
++      </div>
++      <div class="chat-in">
++        <div class="chat-opts">
++          <div class="chat-opts-l">
++            <label class="chk-lbl"><input type="checkbox" checked><span>Escritura</span></label>
++            <select class="head-sel" aria-label="Skill"><option>Sin skill</option></select>
++          </div>
++          <div class="chat-opts-r">
++            <button class="btn-ghost btn-sm" type="button">Nuevo chat</button>
++          </div>
++        </div>
++        <div class="chat-in-box">
++          <textarea class="chat-ta" rows="1" placeholder="Instrucción para el agente…"></textarea>
++          <button class="send-btn" type="button">Enviar</button>
++        </div>
++      </div>
++    </aside>
++  </div>
++
++  <footer class="status">
++    <div class="st-grp">
++      <span class="mono">rama: <strong>feat/retry-invoice-timeout</strong></span>
++      <span>base: <span class="mono">development</span></span>
++      <button class="st-btn st-verde" id="statusVerdictBtn" type="button">PR1: 8/8 BIEN</button>
++    </div>
++    <div class="st-grp">
++      <span id="statusPrInfo">PR #42 (borrador) · 3/3 verdes</span>
++      <span class="mono">a3f91c2</span>
++    </div>
++  </footer>
++</div>
++
++<script>
++const ESTADOS = {
++  'todo-bien': {
++    defaultStep: 2,
++    statusBtn: { text: 'PR1: 8/8 BIEN', cls: 'st-verde' },
++    statusPr: 'PR #42 (borrador) · 3/3 verdes',
++    steps: [
++      { id: 1, title: '1. Verificar', sub: '185 tests · 0 fallos', badge: 'VERDE', cls: 'ok' },
++      { id: 2, title: '2. Antes del push', sub: '8 comprobaciones', badge: '8/8', cls: 'ok' },
++      { id: 3, title: '3. PR y checks', sub: 'PR #42 · borrador', badge: '3/3', cls: 'ok' },
++      { id: 4, title: '4. Sonar', sub: 'sonar-billing-api.xlsx', badge: '0/14', cls: 'ok' }
++    ],
++    pr1: [
++      { id: 'veredicto', st: 'ok', lbl: 'BIEN', det: 'VERDE · 185 tests (0 fallos)' },
++      { id: 'rama', st: 'ok', lbl: 'BIEN', det: 'feat/retry-invoice-timeout (árbol limpio)' },
++      { id: 'tests', st: 'ok', lbl: 'BIEN', det: '185 tests en surefire (última verificación)' },
++      { id: 'cobertura', st: 'ok', lbl: 'BIEN', det: 'Líneas 74,2 % · Ramas 68,5 % (mín. 65 %)' },
++      { id: 'puertas', st: 'ok', lbl: 'BIEN', det: '0 @Disabled añadidos · +4 assert' },
++      { id: 'marcadores', st: 'ok', lbl: 'BIEN', det: 'Sin marcadores prohibidos en ci, cd' },
++      { id: 'parent', st: 'ok', lbl: 'BIEN', det: 'spring-boot-starter-parent 4.0.2 (mín. 4.0.0)' },
++      { id: 'titulo', st: 'ok', lbl: 'BIEN', det: '[sec-scan] feat: retry timeout on billing gateway' }
++    ],
++    pr2: {
++      chip: { text: 'PR #42 · BORRADOR · 3/3 VERDE', cls: 'st-verde' },
++      notice: { cls: 'info', text: 'PR #42 en borrador contra development. Todos los checks han pasado.' },
++      checks: [
++        { name: 'ci-build', st: 'ok', lbl: 'BIEN', det: 'maven-verify · 2m 14s' },
++        { name: 'quality-gate', st: 'ok', lbl: 'BIEN', det: 'sonar-gate · passed (0 bloqueantes)' },
++        { name: 'security-scan', st: 'ok', lbl: 'BIEN', det: 'sec-scan · 0 vulnerabilidades' }
++      ]
++    }
++  },
++  'prepush-mal': {
++    defaultStep: 2,
++    statusBtn: { text: 'PR1: 2 MAL', cls: 'st-err' },
++    statusPr: 'Sin push reciente · 2 avisos en PR1',
++    steps: [
++      { id: 1, title: '1. Verificar', sub: '185 tests · 0 fallos', badge: 'VERDE', cls: 'ok' },
++      { id: 2, title: '2. Antes del push', sub: '6 BIEN · 2 MAL', badge: '2 MAL', cls: 'err' },
++      { id: 3, title: '3. PR y checks', sub: 'PR #42 · borrador', badge: '3/3', cls: 'ok' },
++      { id: 4, title: '4. Sonar', sub: 'sonar-billing-api.xlsx', badge: '0/14', cls: 'ok' }
++    ],
++    pr1: [
++      { id: 'veredicto', st: 'ok', lbl: 'BIEN', det: 'VERDE · 185 tests' },
++      { id: 'rama', st: 'ok', lbl: 'BIEN', det: 'feat/retry-invoice-timeout (árbol limpio)' },
++      { id: 'tests', st: 'ok', lbl: 'BIEN', det: '185 tests en surefire' },
++      { id: 'cobertura', st: 'ok', lbl: 'BIEN', det: 'Líneas 72,1 % · Ramas 66,0 %' },
++      { id: 'puertas', st: 'err', lbl: 'MAL', det: 'Se añadió @Disabled en ', ref: 'InvoiceRetryTest.java:42' },
++      { id: 'marcadores', st: 'err', lbl: 'MAL', det: 'Marcador TODO_ENV_PLACEHOLDER en ', ref: 'ci/deploy.yml:18' },
++      { id: 'parent', st: 'ok', lbl: 'BIEN', det: 'spring-boot-starter-parent 4.0.2' },
++      { id: 'titulo', st: 'ok', lbl: 'BIEN', det: 'Lleva marca [sec-scan]' }
++    ],
++    pr2: {
++      chip: { text: 'PR #42 · BORRADOR', cls: 'st-warn' },
++      notice: { cls: 'warn', text: 'Corrige los 2 fallos de PR1 o confirma explícitamente antes de hacer push.' },
++      checks: [
++        { name: 'ci-build', st: 'ok', lbl: 'BIEN', det: 'Último push (7c1e409)' },
++        { name: 'quality-gate', st: 'ok', lbl: 'BIEN', det: 'Último push (7c1e409)' },
++        { name: 'security-scan', st: 'ok', lbl: 'BIEN', det: 'Último push (7c1e409)' }
++      ]
++    }
++  },
++  'confirmar-push': {
++    defaultStep: 2,
++    statusBtn: { text: 'Push pendiente', cls: 'st-warn' },
++    statusPr: 'Confirmando push a origin',
++    steps: [
++      { id: 1, title: '1. Verificar', sub: '185 tests · 0 fallos', badge: 'VERDE', cls: 'ok' },
++      { id: 2, title: '2. Antes del push', sub: 'Confirmando push…', badge: '2 MAL', cls: 'warn' },
++      { id: 3, title: '3. PR y checks', sub: 'PR #42 · borrador', badge: '3/3', cls: 'ok' },
++      { id: 4, title: '4. Sonar', sub: 'sonar-billing-api.xlsx', badge: '0/14', cls: 'ok' }
++    ],
++    confirmPush: {
++      remoto: 'origin',
++      rama: 'feat/retry-invoice-timeout -> development',
++      head: 'a3f91c2',
++      commits: [
++        'a3f91c2 feat: retry timeout on billing gateway',
++        '7c1e409 test: add backoff boundary cases'
++      ],
++      malPr1: [
++        'puertas (MAL): @Disabled en InvoiceRetryTest.java:42',
++        'marcadores (MAL): TODO_ENV_PLACEHOLDER en ci/deploy.yml:18'
++      ]
++    },
++    pr1: [
++      { id: 'veredicto', st: 'ok', lbl: 'BIEN', det: 'VERDE · 185 tests' },
++      { id: 'rama', st: 'ok', lbl: 'BIEN', det: 'feat/retry-invoice-timeout (HEAD a3f91c2)' },
++      { id: 'puertas', st: 'err', lbl: 'MAL', det: '@Disabled en ', ref: 'InvoiceRetryTest.java:42' },
++      { id: 'marcadores', st: 'err', lbl: 'MAL', det: 'TODO_ENV_PLACEHOLDER en ', ref: 'ci/deploy.yml:18' }
++    ]
++  },
++  'check-rojo': {
++    defaultStep: 3,
++    statusBtn: { text: 'PR #42: ROJO', cls: 'st-err' },
++    statusPr: 'PR #42 (borrador) · ci-build en ROJO',
++    steps: [
++      { id: 1, title: '1. Verificar', sub: '185 tests · 0 fallos', badge: 'VERDE', cls: 'ok' },
++      { id: 2, title: '2. Antes del push', sub: '8 comprobaciones', badge: '8/8', cls: 'ok' },
++      { id: 3, title: '3. PR y checks', sub: 'ci-build fallido', badge: '1 ROJO', cls: 'err' },
++      { id: 4, title: '4. Sonar', sub: 'sonar-billing-api.xlsx', badge: '0/14', cls: 'ok' }
++    ],
++    pr2: {
++      chip: { text: 'PR #42 · ci-build ROJO', cls: 'st-err' },
++      notice: { cls: 'err', text: 'Check ci-build fallido en remoto. Últimas 20 líneas de 2.387 (gh run view --log-failed).' },
++      checks: [
++        { name: 'ci-build', st: 'err', lbl: 'ROJO', det: 'Falló en test · run #9184' },
++        { name: 'quality-gate', st: 'ok', lbl: 'BIEN', det: 'passed' },
++        { name: 'security-scan', st: 'ok', lbl: 'BIEN', det: 'passed' }
++      ],
++      logHeader: 'Últimas 20 líneas de 2.387 (líneas clave resaltadas):',
++      logLines: [
++        { t: '[INFO] --- surefire:3.2.5:test (default-test) @ billing-api ---', hl: false },
++        { t: '[INFO] Running com.acme.billing.InvoiceRetryTest', hl: false },
++        { t: '[ERROR] Tests run: 185, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 14.18 s -- in com.acme.billing.InvoiceRetryTest', hl: true },
++        { t: '[ERROR] com.acme.billing.InvoiceRetryTest.shouldRetryOnGatewayTimeout -- Time elapsed: 0.41 s <<< FAILURE!', hl: true },
++        { t: 'org.opentest4j.AssertionFailedError: expected: <3> but was: <2>', hl: true },
++        { t: '  at com.acme.billing.InvoiceRetryTest.shouldRetryOnGatewayTimeout(InvoiceRetryTest.java:68)', hl: false },
++        { t: '[INFO] Results:', hl: false },
++        { t: '[ERROR] Failures:', hl: true },
++        { t: '[ERROR]   InvoiceRetryTest.shouldRetryOnGatewayTimeout:68 expected: <3> but was: <2>', hl: true },
++        { t: '[ERROR] Tests run: 185, Failures: 1, Errors: 0, Skipped: 0', hl: true },
++        { t: '[INFO] ------------------------------------------------------------------------', hl: false },
++        { t: '[INFO] BUILD FAILURE', hl: false },
++        { t: '[INFO] Total time: 38.412 s', hl: false },
++        { t: '[INFO] Finished at: 2026-12-03T15:42:11Z', hl: false },
++        { t: '[ERROR] Failed to execute goal org.apache.maven.plugins:maven-surefire-plugin:3.2.5:test (default-test) on project billing-api: There are test failures.', hl: true },
++        { t: '[ERROR] -> [Help 1]', hl: false },
++        { t: '[ERROR] Re-run Maven using the -X switch to enable Full Debug Log.', hl: false }
++      ]
++    }
++  },
++  'falta-check': {
++    defaultStep: 3,
++    statusBtn: { text: 'PR #42: falta check', cls: 'st-warn' },
++    statusPr: 'PR #42 (borrador) · falta security-scan',
++    steps: [
++      { id: 1, title: '1. Verificar', sub: '185 tests · 0 fallos', badge: 'VERDE', cls: 'ok' },
++      { id: 2, title: '2. Antes del push', sub: 'titulo sin marca', badge: '1 MAL', cls: 'warn' },
++      { id: 3, title: '3. PR y checks', sub: 'falta security-scan', badge: 'FALTA', cls: 'warn' },
++      { id: 4, title: '4. Sonar', sub: 'sonar-billing-api.xlsx', badge: '0/14', cls: 'ok' }
++    ],
++    pr2: {
++      chip: { text: 'PR #42 · FALTA CHECK', cls: 'st-warn' },
++      notice: { cls: 'warn', text: 'Falta check esperado: security-scan — pista: el título de la PR no lleva la marca [sec-scan] de .idefalso/pr.properties.' },
++      checks: [
++        { name: 'ci-build', st: 'ok', lbl: 'BIEN', det: 'passed · 2m 11s' },
++        { name: 'quality-gate', st: 'ok', lbl: 'BIEN', det: 'passed · 1m 05s' },
++        { name: 'security-scan', st: 'warn', lbl: 'FALTA', det: 'No reportado (el título de la PR no lleva la marca [sec-scan] de .idefalso/pr.properties)' }
++      ]
++    }
++  },
++  'checks-pendientes': {
++    defaultStep: 3,
++    statusBtn: { text: 'Checks: código 8', cls: 'st-warn' },
++    statusPr: 'PR #42 (borrador) · 2 pendientes',
++    steps: [
++      { id: 1, title: '1. Verificar', sub: '185 tests · 0 fallos', badge: 'VERDE', cls: 'ok' },
++      { id: 2, title: '2. Antes del push', sub: '8 comprobaciones', badge: '8/8', cls: 'ok' },
++      { id: 3, title: '3. PR y checks', sub: 'Pendiente · código 8', badge: 'PEND', cls: 'warn' },
++      { id: 4, title: '4. Sonar', sub: 'sonar-billing-api.xlsx', badge: '0/14', cls: 'ok' }
++    ],
++    pr2: {
++      chip: { text: 'PR #42 · BORRADOR · PENDIENTE (código 8)', cls: 'st-warn' },
++      notice: { cls: 'warn', text: 'PR #42 en borrador: no se puede juntar hasta marcarla como lista. gh pr checks devolvió Pendiente · código 8.' },
++      checks: [
++        { name: 'ci-build', st: 'ok', lbl: 'BIEN', det: 'passed · 2m 08s' },
++        { name: 'quality-gate', st: 'warn', lbl: 'EN CURSO', det: 'Pendiente · código 8 (analizando)' },
++        { name: 'security-scan', st: 'warn', lbl: 'EN COLA', det: 'Pendiente · código 8 (esperando runner)' }
++      ]
++    }
++  },
++  'sonar-fresco': {
++    defaultStep: 4,
++    statusBtn: { text: 'Sonar: fresco', cls: 'st-verde' },
++    statusPr: 'sonar-billing-api.xlsx · 0/14 no cuadran',
++    steps: [
++      { id: 1, title: '1. Verificar', sub: '185 tests · 0 fallos', badge: 'VERDE', cls: 'ok' },
++      { id: 2, title: '2. Antes del push', sub: '8 comprobaciones', badge: '8/8', cls: 'ok' },
++      { id: 3, title: '3. PR y checks', sub: 'PR #42 · borrador', badge: '3/3', cls: 'ok' },
++      { id: 4, title: '4. Sonar', sub: 'sonar-billing-api.xlsx', badge: '0/14', cls: 'ok' }
++    ],
++    sonar: {
++      file: 'sonar-billing-api.xlsx',
++      fresh: true,
++      summary: '0/14 filas no cuadran · 0,0 % (umbral 10 %)',
++      filter: 'Filtro: Bug, Vulnerability · Blocker, Critical, Major (sin Minor ni Info)',
++      rows: [
++        { fam: 'NullPointer / Optional', sev: 'Critical', type: 'Bug', ref: 'InvoiceRetryService.java:43', msg: 'Evitar retorno nulo en gatewayClient cuando timeout == 0', st: 'Cuadra', ok: true },
++        { fam: 'Manejo de excepciones', sev: 'Major', type: 'Bug', ref: 'GatewayClient.java:112', msg: 'Cerrar respuesta HTTP en bloque try-with-resources', st: 'Cuadra', ok: true },
++        { fam: 'Validación de entrada', sev: 'Blocker', type: 'Vulnerability', ref: 'BillingController.java:79', msg: 'Sanitizar cabecera X-Retry-Token antes de loguear', st: 'Cuadra', ok: true }
++      ]
++    }
++  },
++  'sonar-viejo': {
++    defaultStep: 4,
++    statusBtn: { text: 'Sonar: viejo (37,5 %)', cls: 'st-err' },
++    statusPr: 'sonar-billing-api.xlsx · 9/24 no cuadran',
++    steps: [
++      { id: 1, title: '1. Verificar', sub: '185 tests · 0 fallos', badge: 'VERDE', cls: 'ok' },
++      { id: 2, title: '2. Antes del push', sub: '8 comprobaciones', badge: '8/8', cls: 'ok' },
++      { id: 3, title: '3. PR y checks', sub: 'PR #42 · borrador', badge: '3/3', cls: 'ok' },
++      { id: 4, title: '4. Sonar', sub: '9/24 no cuadran', badge: '37,5 %', cls: 'err' }
++    ],
++    sonar: {
++      file: 'sonar-billing-api.xlsx',
++      fresh: false,
++      banner: '9 de 24 filas no cuadran (37,5 %, umbral 10 %): el informe parece viejo; haz push, espera el análisis y exporta otro',
++      filter: 'Filtro: Bug, Vulnerability · Blocker, Critical, Major',
++      rows: [
++        { fam: 'NullPointer / Optional', sev: 'Critical', type: 'Bug', ref: 'InvoiceRetryService.java:19', msg: "El método 'retryPolicy' puede devolver null", st: 'No cuadra', reason: "El mensaje nombra 'retryPolicy' y la línea no lo tiene", ok: false },
++        { fam: 'Manejo de excepciones', sev: 'Major', type: 'Bug', ref: 'InvoiceRetryService.java:41', msg: 'Capturar TimeoutException de forma explícita', st: 'No cuadra', reason: 'La línea está en blanco', ok: false },
++        { fam: 'Complejidad / Recursos', sev: 'Major', type: 'Bug', ref: 'GatewayClient.java:148', msg: 'Cerrar stream de respuesta', st: 'No cuadra', reason: 'La línea no existe (el fichero tiene 126 líneas)', ok: false },
++        { fam: 'Validación de entrada', sev: 'Blocker', type: 'Vulnerability', ref: 'BillingController.java:79', msg: 'Sanitizar cabecera X-Retry-Token', st: 'Cuadra', reason: 'Coincide con el código actual', ok: true }
++      ]
++    }
++  }
++};
++
++function esc(s) {
++  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
++}
++
++let currentEstado = 'todo-bien';
++let currentStep = 2;
++
++function renderSteps(data) {
++  const host = document.getElementById('stepsList');
++  host.innerHTML = data.steps.map(s => `
++    <button class="step-item ${s.id === currentStep ? 'active' : ''}" data-step="${s.id}" type="button">
++      <div class="step-l">
++        <span class="step-name">${esc(s.title)}</span>
++        <span class="step-sub">${esc(s.sub)}</span>
++      </div>
++      <span class="step-badge ${s.cls}">${esc(s.badge)}</span>
++    </button>`).join('');
++
++  host.querySelectorAll('.step-item').forEach(btn => {
++    btn.addEventListener('click', () => {
++      currentStep = Number(btn.dataset.step);
++      renderSteps(ESTADOS[currentEstado]);
++      renderCenterDetail(ESTADOS[currentEstado]);
++    });
++  });
++}
++
++function renderCenterDetail(data) {
++  const host = document.getElementById('centerDetail');
++  const stepObj = data.steps.find(s => s.id === currentStep) || data.steps[1];
++  document.getElementById('centerTitle').textContent = stepObj.title;
++
++  if (currentStep === 1) {
++    host.innerHTML = `
++      <div class="pr-card">
++        <div class="pr-card-h">
++          <span class="pr-card-t">1. Verificar delta del agente</span>
++          <span class="v-chip st-verde">VERDE</span>
++        </div>
++        <div class="banner-box info">185 tests ejecutados en 14,2 s · 0 fallos · 0 saltados · Cobertura JaCoCo: líneas 74,2 %, ramas 68,5 %.</div>
++      </div>`;
++    return;
++  }
++
++  if (currentStep === 2) {
++    let confirmHtml = '';
++    if (data.confirmPush) {
++      const cp = data.confirmPush;
++      confirmHtml = `
++        <div class="confirm-card">
++          <div class="pr-card-h">
++            <span class="pr-card-t">Confirmar Push a remoto (PR1b)</span>
++            <span class="v-chip st-warn">2 comprobaciones MAL en PR1</span>
++          </div>
++          <div class="confirm-meta">
++            <span><strong>Remoto:</strong> ${esc(cp.remoto)}</span>
++            <span><strong>Rama:</strong> ${esc(cp.rama)}</span>
++            <span><strong>HEAD:</strong> ${esc(cp.head)}</span>
++          </div>
++          <div class="commit-list">
++            ${cp.commits.map(c => `<div>${esc(c)}</div>`).join('')}
++          </div>
++          <div class="banner-box err">
++            <strong>Lo que está mal en PR1:</strong>
++            ${cp.malPr1.map(m => `<div>• ${esc(m)}</div>`).join('')}
++          </div>
++          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
++            <label class="chk-lbl"><input type="checkbox" checked><span>Segunda confirmación explícita: quiero hacer push igualmente con estos 2 fallos</span></label>
++            <div style="display:flex;gap:6px">
++              <button class="btn-sm" type="button">Cancelar</button>
++              <button class="btn-sm btn-danger" type="button">Confirmar push a ${esc(cp.remoto)}</button>
++            </div>
++          </div>
++        </div>`;
++    }
++    const pr1List = (data.pr1 || ESTADOS['todo-bien'].pr1).map(r => `
++      <div class="chk-row ${r.st === 'err' ? 'is-err' : r.st === 'warn' ? 'is-warn' : ''}">
++        <span class="chk-st ${r.st}">${esc(r.lbl)}</span>
++        <span class="chk-id">${esc(r.id)}</span>
++        <span class="chk-det">${esc(r.det)}${r.ref ? `<button class="ref" type="button">${esc(r.ref)}</button>` : ''}</span>
++      </div>`).join('');
++    host.innerHTML = `${confirmHtml}
++      <div class="pr-card">
++        <div class="pr-card-h">
++          <span class="pr-card-t">2. Antes del push (PR1)</span>
++          <span class="v-chip ${data.statusBtn.cls}">${esc(data.statusBtn.text)}</span>
++        </div>
++        <div class="chk-list">${pr1List}</div>
++      </div>`;
++    return;
++  }
++
++  if (currentStep === 3) {
++    const pr2 = data.pr2 || ESTADOS['todo-bien'].pr2;
++    const pr2Rows = pr2.checks.map(c => `
++      <div class="chk-row ${c.st === 'err' ? 'is-err' : c.st === 'warn' ? 'is-warn' : ''}">
++        <span class="chk-st ${c.st}">${esc(c.lbl)}</span>
++        <span class="chk-id">${esc(c.name)}</span>
++        <span class="chk-det">${esc(c.det)}</span>
++      </div>`).join('');
++    let logHtml = '';
++    if (pr2.logLines) {
++      logHtml = `
++        <div class="log-box">
++          <div style="font-size:12px;font-weight:600;color:var(--err)">${esc(pr2.logHeader)}</div>
++          <pre class="log-pre">${pr2.logLines.map(l => l.hl ? `<span class="log-hl">${esc(l.t)}</span>` : esc(l.t)).join('\n')}</pre>
++        </div>`;
++    }
++    host.innerHTML = `
++      <div class="pr-card">
++        <div class="pr-card-h">
++          <span class="pr-card-t">3. PR y checks (PR2)</span>
++          <span class="v-chip ${pr2.chip.cls}">${esc(pr2.chip.text)}</span>
++        </div>
++        <div class="banner-box ${pr2.notice.cls}">${esc(pr2.notice.text)}</div>
++        <div class="chk-list">${pr2Rows}</div>
++        ${logHtml}
++      </div>`;
++    return;
++  }
++
++  if (currentStep === 4) {
++    const s = data.sonar || ESTADOS['sonar-fresco'].sonar;
++    const banner = s.fresh
++      ? `<div class="banner-box info"><strong>Informe fresco:</strong> ${esc(s.file)} · ${esc(s.summary)}</div>`
++      : `<div class="banner-box err"><strong>Informe viejo:</strong> ${esc(s.banner)}</div>`;
++    const rows = s.rows.map(r => `
++      <tr class="${r.ok ? '' : 'row-bad'}">
++        <td><span class="chk-st ${r.ok ? 'ok' : 'err'}">${esc(r.st)}</span></td>
++        <td class="mono">${esc(r.sev)} · ${esc(r.type)}</td>
++        <td>${esc(r.fam)}</td>
++        <td><button class="ref" type="button">${esc(r.ref)}</button></td>
++        <td>${esc(r.msg)}${r.reason && !r.ok ? ` <strong style="color:var(--err)">(${esc(r.reason)})</strong>` : ''}</td>
++      </tr>`).join('');
++    host.innerHTML = `
++      <div class="pr-card">
++        <div class="pr-card-h">
++          <span class="pr-card-t">4. Sonar · ${esc(s.file)}</span>
++          <button class="btn-sm" type="button">Cargar .xlsx…</button>
++        </div>
++        <div style="font-size:12px;color:var(--fg2)">${esc(s.filter)}</div>
++        ${banner}
++        <table class="sonar-table">
++          <thead><tr><th>Estado</th><th>Gravedad / Tipo</th><th>Familia</th><th>Ubicación</th><th>Mensaje / Motivo</th></tr></thead>
++          <tbody>${rows}</tbody>
++        </table>
++      </div>`;
++  }
++}
++
++function applyState(estadoKey) {
++  currentEstado = ESTADOS[estadoKey] ? estadoKey : 'todo-bien';
++  const data = ESTADOS[currentEstado];
++  currentStep = data.defaultStep;
++  document.getElementById('estadoSelect').value = currentEstado;
++
++  const stBtn = document.getElementById('statusVerdictBtn');
++  stBtn.textContent = data.statusBtn.text;
++  stBtn.className = 'st-btn ' + data.statusBtn.cls;
++  document.getElementById('statusPrInfo').textContent = data.statusPr;
++
++  renderSteps(data);
++  renderCenterDetail(data);
++}
++
++function applyTheme(dark) {
++  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
++  document.getElementById('themeBtn').textContent = dark ? 'Tema claro' : 'Tema oscuro';
++}
++
++const params = new URLSearchParams(location.search);
++applyTheme(params.get('theme') === 'dark');
++applyState(params.get('estado') || 'todo-bien');
++
++document.getElementById('estadoSelect').addEventListener('change', (e) => {
++  const next = e.target.value;
++  const u = new URL(location.href);
++  u.searchParams.set('estado', next);
++  history.replaceState(null, '', u);
++  applyState(next);
++});
++
++document.getElementById('themeBtn').addEventListener('click', () => {
++  const dark = document.documentElement.getAttribute('data-theme') !== 'dark';
++  applyTheme(dark);
++});
++
++document.getElementById('modeDetailBtn').addEventListener('click', () => {
++  document.getElementById('modeDetailBtn').classList.add('active');
++  document.getElementById('modeCodeBtn').classList.remove('active');
++  document.getElementById('centerDetail').classList.remove('hidden');
++  document.getElementById('centerCode').classList.add('hidden');
++});
++document.getElementById('modeCodeBtn').addEventListener('click', () => {
++  document.getElementById('modeCodeBtn').classList.add('active');
++  document.getElementById('modeDetailBtn').classList.remove('active');
++  document.getElementById('centerCode').classList.remove('hidden');
++  document.getElementById('centerDetail').classList.add('hidden');
++});
++
++document.getElementById('viewFilesBtn').addEventListener('click', () => {
++  document.getElementById('viewFilesBtn').classList.add('active');
++  document.getElementById('viewPrBtn').classList.remove('active');
++  document.getElementById('sideFiles').classList.remove('hidden');
++  document.getElementById('sideEntrega').classList.add('hidden');
++});
++document.getElementById('viewPrBtn').addEventListener('click', () => {
++  document.getElementById('viewPrBtn').classList.add('active');
++  document.getElementById('viewFilesBtn').classList.remove('active');
++  document.getElementById('sideEntrega').classList.remove('hidden');
++  document.getElementById('sideFiles').classList.add('hidden');
++});
++
++document.querySelectorAll('.bp-tab').forEach(btn => {
++  btn.addEventListener('click', () => {
++    document.querySelectorAll('.bp-tab').forEach(b => b.classList.toggle('active', b === btn));
++    document.getElementById('panelProblemas').classList.toggle('hidden', btn.dataset.tab !== 'problemas');
++    document.getElementById('panelSalida').classList.toggle('hidden', btn.dataset.tab !== 'salida');
++  });
++});
++
++const chatPane = document.getElementById('chatPane');
++document.getElementById('chatToggleBtn').addEventListener('click', () => chatPane.classList.toggle('collapsed'));
++document.getElementById('chatCloseBtn').addEventListener('click', () => chatPane.classList.add('collapsed'));
++</script>
++</body>
++</html>

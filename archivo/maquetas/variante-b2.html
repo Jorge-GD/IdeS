@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IdeFalso — orders-api</title>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#ffffff;--panel:#f8fafc;--elev:#f1f5f9;--hover:#e2e8f0;
+  --bd:#d8e0ea;--bd2:#b8c4d4;--bd-in:#707d8f;--fg:#0f172a;--fg2:#475569;--fg3:#4f5d6e;
+  --ac:#2563eb;--ac-hover:#1d4ed8;--ac-fg:#1d4ed8;--ac-ring:#2563eb;--ac-bg:#eff6ff;
+  --ok:#166534;--ok-bg:#f0fdf4;--warn:#92400e;--warn-bg:#fef3c7;--warn-dot:#b45309;--err:#be123c;--err-bg:#fff1f2;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  --mono:"Cascadia Mono",Consolas,ui-monospace,monospace;
+}
+html[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0d1117;--panel:#161b22;--elev:#1f242c;--hover:#29303b;
+  --bd:#30363d;--bd2:#48505a;--bd-in:#768390;--fg:#e6edf3;--fg2:#adbac7;--fg3:#9ba5b1;
+  --ac:#2563eb;--ac-hover:#1d4ed8;--ac-fg:#79b8ff;--ac-ring:#60a5fa;--ac-bg:rgba(59,130,246,0.16);
+  --ok:#4ade80;--ok-bg:rgba(63,185,80,0.14);--warn:#fbbf24;--warn-bg:rgba(210,153,34,0.16);--warn-dot:#fbbf24;--err:#fb7185;--err-bg:rgba(248,81,73,0.16);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:13px;line-height:20px}
+code,pre,kbd,.mono{font-family:var(--mono)}
+button,input,textarea{font-family:inherit;font-size:13px;color:inherit}
+::placeholder{color:var(--fg3);opacity:1}
+:where(button,input,textarea,[tabindex]):focus-visible{outline:2px solid var(--ac-ring);outline-offset:-2px}
+.ref:focus-visible{outline-offset:1px}
+button{cursor:pointer;background:transparent;border:1px solid var(--bd2);border-radius:4px;padding:0 8px;height:28px;display:inline-flex;align-items:center;justify-content:center;gap:4px;line-height:20px;white-space:nowrap}
+button:hover{background:var(--hover)}
+.btn-sm{height:24px;font-size:12px;padding:0 8px}
+.btn-icon{width:24px;height:24px;padding:0;font-size:13px}
+.btn-ghost{border-color:transparent;color:var(--fg2)}
+.btn-ghost:hover,.tab:hover,.pal-trigger:hover,.rail-btn:hover,.sec-tog:hover,.titem:hover,.ichip:hover,.crumb-sym:hover,.st-warn:hover,.st-btn:hover{background:var(--hover);color:var(--fg)}
+.btn-p{background:var(--ac);color:#ffffff;border-color:var(--ac);font-weight:600}
+.btn-p:hover{background:var(--ac-hover);border-color:var(--ac-hover);color:#ffffff}
+.hidden{display:none!important}
+.shell{display:flex;flex-direction:column;height:100vh;width:100vw;overflow:hidden;position:relative}
+.topbar{height:40px;flex-shrink:0;background:var(--panel);border-bottom:1px solid var(--bd);display:flex;align-items:center;justify-content:space-between;padding:0 12px;gap:8px}
+.tabs{display:flex;align-items:center;gap:4px;min-width:0;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{height:28px;max-width:180px;padding:0 8px;gap:8px;border:none;border-radius:4px;color:var(--fg2);flex-shrink:0;font-size:13px}
+.tab.active{color:var(--fg);font-weight:600;box-shadow:inset 0 -2px 0 var(--ac-ring);border-radius:4px 4px 0 0}
+.tab-name,.model-lbl,.crumb-dir,.pal-l,.sec-tog span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.jdk,.kbd,.titem-ext{font-size:12px;color:var(--fg3);flex-shrink:0}
+.jdk{font-family:var(--mono)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--warn-dot);flex-shrink:0;display:inline-block}
+.pal-trigger{height:28px;padding:0 8px;gap:8px;border:1px solid var(--bd-in);background:var(--bg);color:var(--fg2);font-size:12px;flex-shrink:0}
+.main{flex:1;min-height:0;display:flex;position:relative;overflow:hidden;border-bottom:1px solid var(--bd)}
+.rail{width:24px;flex-shrink:0;background:var(--panel);border-right:1px solid var(--bd);display:flex;flex-direction:column;align-items:center;padding-top:4px}
+.rail-btn{width:24px;height:32px;border:none;border-radius:0;padding:0;color:var(--fg2)}
+.scrim{position:absolute;inset:0;background:rgba(15,23,42,0.28);z-index:14}
+.pane-l{width:240px;flex-shrink:0;background:var(--panel);border-right:1px solid var(--bd);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.pane-l.drawer{position:absolute;top:0;bottom:0;left:0;z-index:15;border-right:1px solid var(--bd2)}
+.sec{display:flex;flex-direction:column;border-bottom:1px solid var(--bd);flex-shrink:0}
+.sec.grow{flex:1;min-height:0}
+.sec-h{height:32px;display:flex;align-items:center;justify-content:space-between;padding:0 8px;gap:4px;flex-shrink:0}
+.sec-tog{flex:1;min-width:0;height:24px;justify-content:flex-start;border:none;padding:0 4px;font-size:12px;font-weight:600;color:var(--fg2)}
+.sec-b{padding:0 12px 8px;display:flex;flex-direction:column;gap:8px;min-height:0}
+.sec.grow .sec-b{flex:1;padding:0 0 8px;gap:4px}
+.search-wrap{padding:0 12px 4px}
+.in-txt{width:100%;height:28px;padding:0 8px;background:var(--bg);border:1px solid var(--bd-in);border-radius:4px;font-size:12px}
+.tree{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column}
+.titem{width:100%;height:28px;padding:0 12px;border:none;border-radius:0;justify-content:space-between;font-size:12px;color:var(--fg2);flex-shrink:0}
+.titem.active,.op-item.active,.pal-item.sel{background:var(--elev);color:var(--fg);font-weight:600;box-shadow:inset 2px 0 0 var(--ac-ring)}
+.titem-name,.crumb-file{white-space:nowrap;flex-shrink:0}
+.task-row{display:flex;gap:8px;flex-wrap:wrap}
+.task-row button{flex:1;min-width:56px;height:28px;font-size:12px;background:var(--bg)}
+.task-msg{font-size:12px;color:var(--fg2);margin:0}
+.g-list{display:flex;flex-direction:column;gap:4px;font-size:12px}
+.g-row{min-height:24px;line-height:20px;color:var(--fg2);padding:0 4px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.g-row.warn{background:var(--warn-bg);color:var(--warn);border-radius:4px;padding:4px 8px}
+.g-row.warn button,.disk-bar button{background:var(--bg);color:var(--fg);border-color:var(--bd-in)}
+.g-row.warn button:hover,.disk-bar button:hover{background:var(--hover)}
+.st-ok{color:var(--ok);font-weight:600}
+.pane-c{flex:0 0 456px;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--bg)}
+.pane-c.full{flex:1}
+.center-head,.ed-head{height:32px;flex-shrink:0;padding:0 8px;border-bottom:1px solid var(--bd);background:var(--panel);display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.ed-head{padding:0 8px 0 12px}
+.chips,.head-r,.ed-acts{display:flex;align-items:center;gap:4px;min-width:0;flex-shrink:0}
+.head-r{flex-shrink:1}
+.ichip{height:24px;padding:0 4px;font-family:var(--mono);font-size:12px;color:var(--fg2);background:var(--bg);border:1px solid var(--bd2);border-radius:4px;gap:4px}
+.ichip.active{color:var(--fg);font-weight:600;box-shadow:inset 0 -2px 0 var(--ac-ring)}
+.model-lbl{font-family:var(--mono);font-size:12px;color:var(--fg2)}
+.chat{flex:1;min-height:0;overflow-y:auto;padding:12px;display:flex;flex-direction:column;align-items:center}
+.chat-inner{width:100%;max-width:720px;display:flex;flex-direction:column;gap:12px}
+.msg{font-size:13px;line-height:20px}
+.msg.user{background:var(--elev);border-radius:4px;padding:8px 12px}
+.msg.agent{padding:4px 0}
+.msg-role{font-size:12px;font-weight:600;color:var(--fg2);margin-bottom:4px}
+.msg-body{margin:0}
+.ref{color:var(--ac-fg);font-family:var(--mono);font-size:12px;text-decoration:underline;border:none;border-radius:0;padding:0;height:auto;display:inline;line-height:inherit;background:transparent}
+.ref:hover{background:var(--ac-bg)}
+.hcard{margin-top:8px;border:1px solid var(--bd2);border-radius:4px;background:var(--panel);padding:8px}
+.hcard.done{padding:4px 8px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-color:var(--bd)}
+.hcard-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font-size:12px}
+.hcard-t,.crumb-file{font-weight:600;color:var(--fg)}
+.tag{font-size:12px;padding:0 8px;border-radius:4px;background:var(--elev);color:var(--fg2);border:1px solid var(--bd2);white-space:nowrap}
+.tag-warn{background:var(--warn-bg);color:var(--warn);border-color:transparent;font-weight:600}
+.diff-box{margin:0 0 8px;background:var(--bg);border:1px solid var(--bd);border-radius:4px;font-family:var(--mono);font-size:12px;line-height:20px;overflow-x:auto}
+.dline{display:flex;padding:0 4px;white-space:pre;min-width:max-content}
+.dline.del{background:var(--err-bg);color:var(--err)}
+.dline.add{background:var(--ok-bg);color:var(--ok)}
+.dline.ctx{color:var(--fg2)}
+.dln{width:24px;flex-shrink:0;text-align:right;padding-right:4px;color:var(--fg3);user-select:none}
+.dsg{width:12px;flex-shrink:0;user-select:none}
+.hcard-f{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.hcard-acts{display:flex;align-items:center;gap:8px}
+.sticky-h{height:32px;flex-shrink:0;padding:0 12px;border-top:1px solid var(--bd);background:var(--panel);display:flex;align-items:center;justify-content:center}
+.sticky-h-in{width:100%;max-width:720px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--fg2)}
+.chat-in{padding:8px 12px;border-top:1px solid var(--bd);background:var(--panel);display:flex;justify-content:center;flex-shrink:0}
+.chat-in-box{width:100%;max-width:720px;display:flex;align-items:flex-end;gap:8px}
+.chat-ta{flex:1;min-width:0;min-height:40px;max-height:132px;padding:8px 12px;background:var(--bg);border:1px solid var(--bd-in);border-radius:4px;font-size:13px;line-height:20px;resize:none;overflow-y:auto}
+.send-btn{height:40px;padding:0 12px;flex-shrink:0}
+.pane-r{flex:1;min-width:0;min-height:0;background:var(--bg);border-left:1px solid var(--bd);display:flex;flex-direction:column;position:relative}
+.crumbs{display:flex;align-items:center;gap:4px;min-width:0;font-family:var(--mono);font-size:12px}
+.crumb-dir,.crumb-sep{color:var(--fg3)}
+.crumb-sep{flex-shrink:0}
+.crumb-sym{height:24px;padding:0 4px;border:none;font-family:var(--mono);font-size:12px;color:var(--fg2);flex-shrink:0}
+.disk-bar{height:32px;flex-shrink:0;padding:0 12px;background:var(--warn-bg);color:var(--warn);border-bottom:1px solid var(--bd);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px}
+.outline-pop{position:absolute;top:32px;left:12px;z-index:12;width:280px;max-height:280px;overflow-y:auto;background:var(--bg);border:1px solid var(--bd2);border-radius:4px;padding:4px 0}
+.op-item{width:100%;height:28px;padding:0 12px;border:none;border-radius:0;justify-content:space-between;font-size:12px;color:var(--fg)}
+.op-item:hover,.pal-item:hover{background:var(--elev)}
+.code-wrap{flex:1;min-height:0;overflow:auto;padding:8px 0;font-family:var(--mono);font-size:13px;line-height:20px;background:var(--bg)}
+.cline{display:flex;min-width:max-content}
+.cline.hl{background:var(--ac-bg);box-shadow:inset 2px 0 0 var(--ac-ring)}
+.ln{width:40px;flex-shrink:0;text-align:right;padding-right:8px;color:var(--fg3);user-select:none;border-right:1px solid var(--bd)}
+.lc{padding:0 8px;white-space:pre;flex:1}
+.code-wrap.wrap .cline{min-width:0}
+.code-wrap.wrap .lc{white-space:pre-wrap;word-break:break-word}
+.tok-kw{color:var(--ac-fg)}.tok-ann{color:var(--warn)}.tok-str{color:var(--ok)}.tok-cm{color:var(--fg3)}
+.code-edit{flex:1;width:100%;min-height:0;border:none;padding:8px 12px;background:var(--bg);color:var(--fg);font-family:var(--mono);font-size:13px;line-height:20px;resize:none}
+.status{height:24px;flex-shrink:0;background:var(--elev);padding:0 12px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;color:var(--fg2);overflow:hidden}
+.st-grp{display:flex;align-items:center;gap:12px;white-space:nowrap;min-width:0}
+.st-warn,.st-btn{height:24px;padding:0 8px;border:none;border-radius:0;font-size:12px}
+.st-warn{background:var(--warn-bg);color:var(--warn);font-weight:600}
+.st-btn{color:var(--fg2)}
+.overlay{position:absolute;inset:0;background:rgba(15,23,42,0.36);display:flex;justify-content:center;align-items:flex-start;padding-top:64px;z-index:25}
+.palette{width:600px;max-width:92vw;background:var(--bg);border:1px solid var(--bd-in);border-radius:4px;overflow:hidden}
+.pal-in{width:100%;height:40px;padding:0 12px;border:none;border-bottom:1px solid var(--bd);background:var(--bg);font-size:13px}
+.pal-list{max-height:320px;overflow-y:auto;padding:4px 0}
+.pal-item{width:100%;height:32px;padding:0 12px;border:none;border-radius:0;justify-content:space-between;gap:12px;font-size:12px;color:var(--fg)}
+.pal-r{font-family:var(--mono);font-size:12px;color:var(--fg2);white-space:nowrap;flex-shrink:0}
+.pal-empty{padding:12px;font-size:12px;color:var(--fg2)}
+@media(min-width:1500px){.pane-l{width:256px}.pane-c{flex:0 0 640px}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="topbar">
+    <nav class="tabs" id="repoTabs" aria-label="Repositorios"></nav>
+    <button class="pal-trigger" id="palBtn" title="Abrir paleta de comandos (Ctrl+K)"><span>Ir a…</span><kbd class="kbd">Ctrl+K</kbd></button>
+  </header>
+  <div class="main">
+    <div class="rail hidden" id="leftRail"><button class="rail-btn" id="railOpenBtn" title="Abrir panel lateral (Ctrl+B)" aria-label="Abrir panel lateral">»</button></div>
+    <div class="scrim hidden" id="leftScrim"></div>
+    <aside class="pane-l" id="paneLeft" aria-label="Panel lateral">
+      <div class="sec grow" id="secFiles">
+        <div class="sec-h">
+          <button class="sec-tog" data-sec="files" aria-expanded="true"><span id="togFilesLbl">▾ Ficheros</span></button>
+          <button class="btn-ghost btn-icon" id="collapseLeftBtn" title="Plegar lateral (Ctrl+B)" aria-label="Plegar lateral">«</button>
+        </div>
+        <div class="sec-b" id="bodyFiles">
+          <div class="search-wrap"><input class="in-txt" id="treeSearch" type="text" placeholder="Buscar fichero…" aria-label="Buscar fichero"></div>
+          <div class="tree" id="treeList"></div>
+        </div>
+      </div>
+      <div class="sec" id="secTasks">
+        <div class="sec-h"><button class="sec-tog" data-sec="tasks" aria-expanded="true"><span id="togTasksLbl">▾ Tareas · orders-api</span></button></div>
+        <div class="sec-b" id="bodyTasks">
+          <div class="task-row" id="taskBtns"><button data-task="build" title="Compilar repo (Ctrl+Shift+B)">build</button><button data-task="test" title="Ejecutar tests">test</button><button data-task="run" title="Arrancar servicio">run</button></div>
+          <input class="in-txt" id="runArgs" type="text" placeholder="Argumentos de run" aria-label="Argumentos de run">
+          <button class="btn-sm hidden" id="stopTaskBtn" title="Detener tarea en marcha"></button>
+          <p class="task-msg" id="taskFeedback">En cola (puesto 1)</p>
+        </div>
+      </div>
+      <div class="sec" id="secGuard" style="border-bottom:none">
+        <div class="sec-h"><button class="sec-tog" data-sec="guard" aria-expanded="true"><span id="togGuardLbl">▾ Guardián de JVM</span></button></div>
+        <div class="sec-b" id="bodyGuard"><div class="g-list" id="guardianList"></div></div>
+      </div>
+    </aside>
+    <section class="pane-c" id="paneCenter" aria-label="Agente">
+      <div class="center-head">
+        <div class="chips" id="instChips"></div>
+        <div class="head-r"><span class="model-lbl" id="agentModel"></span><button class="btn-sm hidden" id="reopenCodeBtn" title="Abrir visor de código">Código</button></div>
+      </div>
+      <div class="chat" id="chatList"></div>
+      <div class="sticky-h hidden" id="stickyHandoff"><div class="sticky-h-in"><span>Propuesta de handoff pendiente</span><button class="btn-ghost btn-sm" id="jumpHandoffBtn">Ver</button></div></div>
+      <div class="chat-in"><div class="chat-in-box"><textarea class="chat-ta" id="chatInput" rows="1" placeholder="Pregunta al agente o pega un error…" aria-label="Instrucción para el agente"></textarea><button class="send-btn" id="sendBtn" title="Enviar mensaje (Intro)">Enviar</button></div></div>
+    </section>
+    <aside class="pane-r" id="paneCode" aria-label="Visor de código">
+      <div class="ed-head">
+        <div class="crumbs" id="edCrumbs"></div>
+        <div class="ed-acts">
+          <span class="tag tag-warn hidden" id="dirtyPill">Sin guardar</span>
+          <button class="btn-sm" id="editBtn" title="Alternar edición">Editar</button>
+          <button class="btn-sm" id="saveBtn" title="Guardar (Ctrl+S)">Guardar</button>
+          <button class="btn-icon" id="closeCodeBtn" title="Cerrar visor" aria-label="Cerrar visor">×</button>
+        </div>
+      </div>
+      <div class="disk-bar hidden" id="diskBar"><span>El fichero cambió en disco.</span><div class="ed-acts"><button class="btn-sm" id="reloadBtn">Recargar</button><button class="btn-sm" id="ignoreBtn">Ignorar</button></div></div>
+      <div class="outline-pop hidden" id="outlinePop" role="menu"></div>
+      <div class="code-wrap" id="codeWrap" tabindex="0" aria-label="Código fuente"></div>
+      <textarea class="code-edit hidden" id="codeEdit" spellcheck="false" aria-label="Editor de código"></textarea>
+    </aside>
+  </div>
+  <footer class="status">
+    <div class="st-grp" id="statusLeft"></div>
+    <div class="st-grp"><span>RAM 2,4/8,0 GB</span><span title="1 build, 1 servicio, 1 ajena (PID 2104)">JVM 3</span><span class="mono" id="cursorStatus">Ln 22, Col 1</span></div>
+  </footer>
+  <div class="overlay hidden" id="palOverlay" role="dialog" aria-modal="true" aria-label="Paleta de comandos">
+    <div class="palette"><input class="pal-in" id="palInput" type="text" placeholder="Ir a fichero, símbolo (@), línea (:) o comando (>)…" aria-label="Buscar en paleta"><div class="pal-list" id="palList"></div></div>
+  </div>
+</div>
+<script>
+const GLOBAL_DOC = { date:"24-11", lines:["1. Responder en español y confirmar supuestos antes de editar.","2. No tocar pom.xml ni dependencias sin pedirlo.","3. Tests con JUnit 5 y el mínimo código necesario."] };
+const REPOS = {
+  "orders-api": {
+    jdk:"JDK 21", branch:"feat/discount-cap", model:"claude-sonnet-4", instDate:"22-11", handoffDate:"23-11",
+    repoInst:["Spring Boot 3.3 sobre JDK 21.","Descuento máximo B2B: 30%.","Transacciones readOnly en consultas."],
+    handoff:["## Qué es","API REST de pedidos Spring Boot 3.3 (JDK 21).","## Estado actual","[23-11] Revisar tope de descuento en OrderService.","## Siguiente paso","Añadir test unitario de cancelOrder."],
+    diffSection:"Estado actual",
+    diffLines:[{ln:12,type:"ctx",text:"## Estado actual"},{ln:13,type:"del",text:"[23-11] Revisar tope de descuento"},{ln:13,type:"add",text:"[23-11] Tope 30% verificado en OrderService.java:22"},{ln:14,type:"ctx",text:"## Siguiente paso"}],
+    openFiles:["src/main/java/com/acme/orders/OrderService.java","src/main/java/com/acme/orders/OrderController.java"],
+    files: {
+      "src/main/java/com/acme/orders/OrderService.java": {
+        diskChanged:true,
+        outline:[{name:"OrderService",kind:"Clase",line:10},{name:"createOrder",kind:"Método",line:16},{name:"applyDiscount",kind:"Método",line:22},{name:"cancelOrder",kind:"Método",line:31},{name:"findPending",kind:"Método",line:38}],
+        lines:`package com.acme.orders;\n\nimport org.springframework.stereotype.Service;\nimport org.springframework.transaction.annotation.Transactional;\nimport java.math.BigDecimal;\nimport java.util.List;\n\n@Service\n@Transactional\npublic class OrderService {\n  private static final int MAX_DISCOUNT_PCT = 30;\n  private final OrderRepository repo;\n\n  public OrderService(OrderRepository repo) { this.repo = repo; }\n\n  public Order createOrder(OrderCmd cmd) {\n    if (cmd.items().isEmpty()) throw new IllegalArgumentException("empty");\n    Order order = Order.pending(cmd.customerId(), cmd.total());\n    return repo.save(order);\n  }\n\n  public Order applyDiscount(Long id, int percent) {\n    if (percent < 0 || percent > MAX_DISCOUNT_PCT) {\n      throw new IllegalArgumentException("max 30%");\n    }\n    Order order = repo.findById(id).orElseThrow();\n    order.setDiscountPercent(percent);\n    return repo.save(order);\n  }\n\n  public void cancelOrder(Long id) {\n    Order order = repo.findById(id).orElseThrow();\n    if (order.isShipped()) throw new IllegalStateException("shipped");\n    order.markCancelled();\n  }\n\n  @Transactional(readOnly = true)\n  public List<Order> findPending() {\n    return repo.findByStatus("PENDING");\n  }\n}`.split("\n")
+      },
+      "src/main/java/com/acme/orders/OrderController.java": {
+        diskChanged:false, outline:[{name:"OrderController",kind:"Clase",line:7},{name:"create",kind:"Método",line:10},{name:"discount",kind:"Método",line:11}],
+        lines:`package com.acme.orders;\n\nimport org.springframework.web.bind.annotation.*;\n\n@RestController\n@RequestMapping("/api/orders")\npublic class OrderController {\n  private final OrderService service;\n  public OrderController(OrderService s) { this.service = s; }\n  @PostMapping public Order create(@RequestBody OrderCmd c) { return service.createOrder(c); }\n  @PostMapping("/{id}/discount") public Order discount(@PathVariable Long id, @RequestParam int pct) { return service.applyDiscount(id, pct); }\n}`.split("\n")
+      },
+      "pom.xml": { diskChanged:false, outline:[{name:"orders-api",kind:"Fichero",line:2}], lines:["<project>","  <artifactId>orders-api</artifactId>","  <properties><java.version>21</java.version></properties>","</project>"] }
+    },
+    chat:[
+      {role:"Usuario", text:"Comprueba el límite de descuento en OrderService y dime qué falta."},
+      {role:"Agente", handoff:true, html:'El tope del 30% está en <button class="ref" data-file="src/main/java/com/acme/orders/OrderService.java" data-line="22">OrderService.java:22</button>. Valida <code>MAX_DISCOUNT_PCT</code> y guarda en <button class="ref" data-file="src/main/java/com/acme/orders/OrderService.java" data-line="28">OrderService.java:28</button>. Falta cubrir <button class="ref" data-file="src/main/java/com/acme/orders/OrderService.java" data-line="31">OrderService.java:31</button>.'}
+    ]
+  },
+  "billing-core": {
+    jdk:"JDK 11", branch:"main", model:"claude-haiku-4", instDate:"20-11", handoffDate:"23-11",
+    repoInst:["Librería Java 11 sin records.","Redondeo bancario HALF_UP a 2 decimales."],
+    handoff:["## Estado actual","Build verde. Servicio en :8080.","## Siguiente paso","Revisar redondeo de IVA."],
+    diffSection:"Estado actual",
+    diffLines:[{ln:1,type:"ctx",text:"## Estado actual"},{ln:2,type:"del",text:"[23-11] Revisar redondeo de IVA"},{ln:2,type:"add",text:"[23-11] Verificado calculateTax en InvoiceService.java:5"},{ln:3,type:"ctx",text:"## Siguiente paso"}],
+    openFiles:["src/main/java/com/acme/billing/InvoiceService.java"],
+    files:{"src/main/java/com/acme/billing/InvoiceService.java":{diskChanged:false,outline:[{name:"InvoiceService",kind:"Clase",line:4},{name:"calculateTax",kind:"Método",line:5}],lines:["package com.acme.billing;","import java.math.BigDecimal;","import java.math.RoundingMode;","public class InvoiceService {","  public BigDecimal calculateTax(BigDecimal b) {","    return b.multiply(new BigDecimal(\"0.21\")).setScale(2, RoundingMode.HALF_UP);","  }","}"]}},
+    chat:[{role:"Usuario",text:"¿Dónde se redondea el IVA?"},{role:"Agente",handoff:true,html:'En <button class="ref" data-file="src/main/java/com/acme/billing/InvoiceService.java" data-line="5">InvoiceService.java:5</button>.'}]
+  },
+  "legacy-batch": {
+    jdk:"JDK 8", branch:"fix/reconcile", model:"claude-haiku-4", instDate:"18-11", handoffDate:"23-11",
+    repoInst:["Batch Java 8.","Cerrar siempre streams CSV."],
+    handoff:["## Estado actual","Lector CSV corregido.","## Siguiente paso","Lanzar lote nocturno."],
+    diffSection:"Estado actual",
+    diffLines:[{ln:1,type:"ctx",text:"## Estado actual"},{ln:2,type:"del",text:"[23-11] Fuga de descriptor CSV"},{ln:2,type:"add",text:"[23-11] Cierre seguro en NightlyReconciler.java:3"},{ln:3,type:"ctx",text:"## Siguiente paso"}],
+    openFiles:["src/main/java/com/acme/batch/NightlyReconciler.java"],
+    files:{"src/main/java/com/acme/batch/NightlyReconciler.java":{diskChanged:false,outline:[{name:"NightlyReconciler",kind:"Clase",line:2},{name:"run",kind:"Método",line:3}],lines:["package com.acme.batch;","public class NightlyReconciler {","  public int run() { return 42; }","}"]}},
+    chat:[{role:"Usuario",text:"¿Qué hace el lote nocturno?"},{role:"Agente",handoff:true,html:'Entrada en <button class="ref" data-file="src/main/java/com/acme/batch/NightlyReconciler.java" data-line="3">NightlyReconciler.java:3</button>.'}]
+  }
+};
+const SHORTCUTS = [["Paleta de comandos","Ctrl+K / Ctrl+P"],["Ir a símbolo en fichero (@)","Ctrl+Shift+O"],["Ir a línea (:)","Ctrl+G"],["Ir a definición","F12 / Ctrl+clic"],["Buscar usos","Mayús+F12"],["Guardar fichero","Ctrl+S"],["Ajuste de línea","Alt+Z"],["Alternar panel lateral","Ctrl+B"],["Ejecutar build del repo activo","Ctrl+Shift+B"],["Enfocar entrada del agente","Ctrl+J"]];
+const qs = new URLSearchParams(location.search);
+const sysDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)");
+document.documentElement.dataset.theme = (qs.get("theme") || (sysDark && sysDark.matches ? "dark" : "light")) === "dark" ? "dark" : "light";
+let state = {
+  repo:"orders-api", file:"src/main/java/com/acme/orders/OrderService.java", docView:null, hlLine:22, col:1,
+  codeOpen:qs.get("code")!=="0", editMode:false, wrap:false, dirty:false, leftDockedOpen:true, leftOverlayOpen:false,
+  secOpen:{files:true,tasks:true,guard:true}, outlineOpen:false, port:8080, runningTask:null, taskNote:"En cola (puesto 1)",
+  diffStatus:{"orders-api":"pending","billing-core":"pending","legacy-batch":"pending"}, diffExpanded:false,
+  palette:qs.get("palette")==="1", palMode:"normal", palUsages:[], palIdx:0
+};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const isOverlayMode = () => window.innerWidth < 1500 && state.codeOpen;
+const trimLeftPath = p => { const a = p.split("/"); return a.length > 2 ? "…/" + a.slice(-2).join("/") : p; };
+const highlightJava = line => esc(line).replace(
+  /(\/\/.*)|(&quot;.*?&quot;)|(@[A-Za-z_]\w*)|\b(package|import|public|private|protected|class|interface|enum|record|static|final|void|return|if|else|throw|new|int|boolean|true|false)\b/g,
+  (m, cm, str, ann, kw) => cm ? `<span class="tok-cm">${cm}</span>` : str ? `<span class="tok-str">${str}</span>` : ann ? `<span class="tok-ann">${ann}</span>` : `<span class="tok-kw">${kw}</span>`
+);
+function getActiveDoc() {
+  const r = REPOS[state.repo];
+  if (state.docView === "global") return { title:"global.md · instrucciones globales", lines:GLOBAL_DOC.lines, outline:[], diskChanged:false };
+  if (state.docView === "repo") return { title:`instrucciones.md · reglas de ${state.repo}`, lines:r.repoInst, outline:[], diskChanged:false };
+  if (state.docView === "handoff") return { title:`handoff.md · memoria de ${state.repo}`, lines:r.handoff, outline:[], diskChanged:false };
+  return r.files[state.file];
+}
+function openFile(path, line) {
+  const r = REPOS[state.repo]; if (!r.files[path]) return;
+  Object.assign(state, {docView:null, file:path, hlLine:line||r.files[path].outline[0]?.line||1, col:1, codeOpen:true, editMode:false, dirty:false, outlineOpen:false});
+  const i = r.openFiles.indexOf(path); if (i >= 0) r.openFiles.splice(i, 1); r.openFiles.unshift(path);
+  renderAll();
+}
+function openDoc(kind) { Object.assign(state, {docView:kind, hlLine:1, col:1, codeOpen:true, editMode:false, dirty:false, outlineOpen:false}); renderAll(); }
+function switchRepo(id) {
+  if (!REPOS[id]) return;
+  const f = REPOS[id].openFiles[0] || Object.keys(REPOS[id].files)[0];
+  Object.assign(state, {repo:id, docView:null, file:f, hlLine:REPOS[id].files[f].outline[0]?.line||1, col:1, dirty:false, editMode:false, outlineOpen:false, diffExpanded:false});
+  renderAll();
+}
+function activeSymbolName(doc, line) {
+  if (!doc?.outline?.length) return "";
+  let cur = doc.outline[0]; for (const s of doc.outline) if (s.line <= line) cur = s; return cur.name;
+}
+function findSymbolAtLine(txt) {
+  for (const [f, info] of Object.entries(REPOS[state.repo].files))
+    for (const s of info.outline) if (new RegExp(`\\b${s.name}\\b`).test(txt)) return {name:s.name, file:f, line:s.line};
+  const m = txt.match(/\b([A-Za-z_][A-Za-z0-9_]{2,})\b/);
+  return m ? {name:m[1], file:state.file, line:state.hlLine} : null;
+}
+function goToDefinition(word) {
+  const r = REPOS[state.repo], target = word || findSymbolAtLine(getActiveDoc().lines[state.hlLine - 1] || "")?.name;
+  if (!target) return;
+  for (const [f, info] of Object.entries(r.files)) { const hit = info.outline.find(s => s.name === target); if (hit) { openFile(f, hit.line); return; } }
+  for (const [f, info] of Object.entries(r.files)) { const idx = info.lines.findIndex(l => l.includes(target)); if (idx >= 0) { openFile(f, idx + 1); return; } }
+}
+function showUsages(word) {
+  const r = REPOS[state.repo], doc = getActiveDoc();
+  const target = word || findSymbolAtLine(doc.lines[state.hlLine - 1] || "")?.name || activeSymbolName(doc, state.hlLine);
+  if (!target) return;
+  const re = new RegExp(`\\b${target}\\b`), list = [];
+  for (const [f, info] of Object.entries(r.files))
+    info.lines.forEach((txt, i) => { if (re.test(txt)) list.push({label:txt.trim(), hint:`${trimLeftPath(f)}:${i+1}`, title:`${f}:${i+1} — ${txt.trim()}`, act:()=>openFile(f, i+1)}); });
+  Object.assign(state, {palMode:"usages", palUsages:list, palette:true, palIdx:0}); $("palInput").value = ""; renderPalette();
+}
+function runTask(name) {
+  const args = $("runArgs").value.trim();
+  if (name === "run") { state.runningTask = `run :${state.port}` + (args ? ` ${args}` : ""); state.taskNote = `Ejecutando ${state.runningTask}`; }
+  else if (name === "build") { state.runningTask = "build"; state.taskNote = "En cola (puesto 1)"; }
+  else { state.runningTask = "test"; state.taskNote = "test iniciado"; }
+  renderLeft(); renderStatus();
+}
+function toggleLeft() { if (isOverlayMode()) state.leftOverlayOpen = !state.leftOverlayOpen; else state.leftDockedOpen = !state.leftDockedOpen; renderLayout(); }
+function openGuardianSection() {
+  state.secOpen.guard = true; if (isOverlayMode()) state.leftOverlayOpen = true; else state.leftDockedOpen = true;
+  renderLayout(); renderLeft(); const btn = $("usePortBtn"); if (btn) btn.focus();
+}
+function toggleTheme() { document.documentElement.dataset.theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; }
+function saveActive() {
+  if (state.editMode) {
+    const nl = $("codeEdit").value.split("\n");
+    if (state.docView === "global") GLOBAL_DOC.lines = nl;
+    else if (state.docView === "repo") REPOS[state.repo].repoInst = nl;
+    else if (state.docView === "handoff") REPOS[state.repo].handoff = nl;
+    else REPOS[state.repo].files[state.file].lines = nl;
+  }
+  state.dirty = false; renderCode();
+}
+function renderTop() {
+  document.title = `IdeFalso — ${state.repo}`;
+  $("repoTabs").innerHTML = Object.entries(REPOS).map(([id, r]) =>
+    `<button class="tab ${id===state.repo?"active":""}" data-repo="${id}" title="${esc(id+" · "+r.jdk+" · "+r.branch)}"><span class="tab-name">${esc(id)}</span><span class="jdk">${esc(r.jdk)}</span>${state.diffStatus[id]==="pending"?'<span class="dot" aria-label="Propuesta pendiente"></span>':""}</button>`
+  ).join("");
+}
+function renderLayout() {
+  const ov = isOverlayMode(), showLeft = ov ? state.leftOverlayOpen : state.leftDockedOpen;
+  $("paneLeft").classList.toggle("hidden", !showLeft); $("paneLeft").classList.toggle("drawer", ov && showLeft);
+  $("leftRail").classList.toggle("hidden", !ov && showLeft); $("leftScrim").classList.toggle("hidden", !(ov && showLeft));
+  $("paneCode").classList.toggle("hidden", !state.codeOpen); $("paneCenter").classList.toggle("full", !state.codeOpen);
+  $("reopenCodeBtn").classList.toggle("hidden", state.codeOpen);
+}
+function renderLeft() {
+  const r = REPOS[state.repo], q = $("treeSearch").value.trim().toLowerCase(), busy = state.port === 8080;
+  $("togFilesLbl").textContent = `${state.secOpen.files?"▾":"▸"} Ficheros`;
+  $("togTasksLbl").textContent = `${state.secOpen.tasks?"▾":"▸"} Tareas · ${state.repo}`;
+  $("togGuardLbl").textContent = `${state.secOpen.guard?"▾":"▸"} Guardián de JVM`;
+  $("bodyFiles").classList.toggle("hidden", !state.secOpen.files); $("secFiles").classList.toggle("grow", state.secOpen.files);
+  $("bodyTasks").classList.toggle("hidden", !state.secOpen.tasks); $("bodyGuard").classList.toggle("hidden", !state.secOpen.guard);
+  const files = Object.keys(r.files).filter(f => f.toLowerCase().includes(q));
+  $("treeList").innerHTML = files.map(f => {
+    const name = f.split("/").pop(), ext = name.includes(".") ? name.split(".").pop() : "";
+    return `<button class="titem ${!state.docView&&f===state.file?"active":""}" data-file="${esc(f)}" title="${esc(f)}"><span class="titem-name">${esc(name)}</span><span class="titem-ext mono">${esc(ext)}</span></button>`;
+  }).join("") || `<div class="pal-empty">Sin coincidencias</div>`;
+  $("stopTaskBtn").classList.toggle("hidden", !state.runningTask);
+  if (state.runningTask) $("stopTaskBtn").textContent = `Parar ${state.runningTask}`;
+  $("taskFeedback").textContent = state.taskNote;
+  $("guardianList").innerHTML = `
+    <div class="g-row"><span>Build en curso · billing-core · PID 4812</span></div>
+    <div class="g-row"><span>En cola · ${esc(state.repo)} build · puesto 1</span></div>
+    <div class="g-row"><span>Servicio · billing-core · :8080 · PID 3920 · <span class="st-ok">Activo</span></span></div>
+    <div class="g-row ${busy?"warn":""}"><span>${busy?":8080 ocupado. Propuesto :8081":`Puerto :${state.port} libre`}</span>${busy?'<button class="btn-sm" id="usePortBtn">Usar :8081</button>':'<span class="st-ok">Activo</span>'}</div>`;
+}
+function renderHandoffCard(r) {
+  const st = state.diffStatus[state.repo];
+  if (st !== "pending" && !state.diffExpanded)
+    return `<div class="hcard done" id="handoffCard"><span style="color:var(--fg2);font-size:12px">${st==="applied"?"handoff.md actualizado":"Propuesta descartada"}</span><button class="btn-ghost btn-sm" id="toggleDiffDetail">Ver</button></div>`;
+  const all = r.diffLines, shown = all.slice(0, state.diffExpanded ? all.length : 8), extra = all.length - shown.length;
+  const rows = shown.map(d => `<div class="dline ${d.type}"><span class="dln">${d.ln}</span><span class="dsg">${d.type==="add"?"+":d.type==="del"?"-":" "}</span><span>${esc(d.text)}</span></div>`).join("");
+  const badge = st === "applied" ? "Aplicado" : st === "discarded" ? "Descartado" : "Pendiente";
+  const ap = st === "pending" && !$("chatInput").value.trim();
+  return `<div class="hcard" id="handoffCard"><div class="hcard-h"><span class="hcard-t">Cambio propuesto en handoff.md · sección «${esc(r.diffSection)}»</span><span class="tag">${badge}</span></div><div class="diff-box">${rows}</div>${extra>0?`<button class="btn-ghost btn-sm" id="moreDiffBtn">ver ${extra} más</button>`:""}<div class="hcard-f"><div class="hcard-acts">${st==="pending"?`<button class="${ap?"btn-p":""}" id="applyDiff">Aplicar</button><button id="discardDiff">Descartar</button>`:`<button class="btn-sm" id="toggleDiffDetail">Ocultar</button>`}</div><button class="btn-ghost btn-sm" id="viewHandoffBtn">Ver handoff completo</button></div></div>`;
+}
+function syncPrimaryButtons() {
+  const pend = state.diffStatus[state.repo] === "pending", hasIn = $("chatInput").value.trim().length > 0;
+  $("sendBtn").classList.toggle("btn-p", !pend || hasIn);
+  const ap = $("applyDiff"); if (ap) ap.classList.toggle("btn-p", pend && !hasIn);
+}
+function checkStickyHandoff() {
+  const card = $("handoffCard");
+  if (state.diffStatus[state.repo] !== "pending" || !card) { $("stickyHandoff").classList.add("hidden"); return; }
+  const cr = card.getBoundingClientRect(), lr = $("chatList").getBoundingClientRect();
+  $("stickyHandoff").classList.toggle("hidden", !(cr.bottom < lr.top + 8 || cr.top > lr.bottom - 8));
+}
+function renderCenter() {
+  const r = REPOS[state.repo], pend = state.diffStatus[state.repo] === "pending";
+  $("instChips").innerHTML = `
+    <button class="ichip ${state.docView==="global"?"active":""}" data-doc="global" title="${esc(GLOBAL_DOC.date+"\n"+GLOBAL_DOC.lines.slice(0,3).join("\n"))}">global.md</button>
+    <button class="ichip ${state.docView==="repo"?"active":""}" data-doc="repo" title="${esc(r.instDate+"\n"+r.repoInst.slice(0,3).join("\n"))}">instrucciones.md</button>
+    <button class="ichip ${state.docView==="handoff"?"active":""}" data-doc="handoff" title="${esc(r.handoffDate+"\n"+r.handoff.slice(0,3).join("\n"))}">handoff.md${pend?'<span class="dot" aria-label="Propuesta pendiente"></span>':""}</button>`;
+  $("agentModel").textContent = r.model; $("agentModel").title = r.model;
+  $("chatList").innerHTML = `<div class="chat-inner">${r.chat.map(m => `<div class="msg ${m.role==="Usuario"?"user":"agent"}"><div class="msg-role">${esc(m.role)}</div><p class="msg-body">${m.html||esc(m.text)}</p>${m.handoff?renderHandoffCard(r):""}</div>`).join("")}</div>`;
+  syncPrimaryButtons(); checkStickyHandoff();
+}
+function renderCode() {
+  const doc = getActiveDoc(); if (!doc) return;
+  if (state.docView) $("edCrumbs").innerHTML = `<span class="crumb-file" title="${esc(doc.title)}">${esc(doc.title)}</span>`;
+  else {
+    const parts = state.file.split("/"), name = parts.pop(), dir = parts.length > 1 ? `…/${parts[parts.length-1]}/` : (parts.length ? `${parts[0]}/` : ""), sym = activeSymbolName(doc, state.hlLine);
+    $("edCrumbs").innerHTML = `${dir?`<span class="crumb-dir" title="${esc(state.file)}">${esc(dir)}</span>`:""}<span class="crumb-file" title="${esc(state.file)}">${esc(name)}</span>${sym?`<span class="crumb-sep">›</span><button class="crumb-sym" id="outlineBtn" title="Esquema del fichero (Ctrl+Shift+O)">${esc(sym)} ▾</button>`:""}`;
+  }
+  $("dirtyPill").classList.toggle("hidden", !state.dirty); $("diskBar").classList.toggle("hidden", !doc.diskChanged);
+  $("editBtn").textContent = state.editMode ? "Lectura" : "Editar";
+  $("outlinePop").classList.toggle("hidden", !state.outlineOpen || !doc.outline.length);
+  if (state.outlineOpen && doc.outline.length)
+    $("outlinePop").innerHTML = doc.outline.map(s => `<button class="op-item ${s.line===state.hlLine?"active":""}" data-line="${s.line}" role="menuitem"><span class="mono">${esc(s.name)}</span><span class="pal-r">${esc(s.kind)} :${s.line}</span></button>`).join("");
+  $("codeWrap").classList.toggle("hidden", state.editMode); $("codeWrap").classList.toggle("wrap", state.wrap); $("codeEdit").classList.toggle("hidden", !state.editMode);
+  if (state.editMode) $("codeEdit").value = doc.lines.join("\n");
+  else {
+    const isJava = !state.docView && state.file.endsWith(".java");
+    $("codeWrap").innerHTML = doc.lines.map((txt, i) => `<div class="cline ${i+1===state.hlLine?"hl":""}" data-line="${i+1}"><span class="ln">${i+1}</span><span class="lc">${(isJava?highlightJava(txt):esc(txt))||" "}</span></div>`).join("");
+  }
+  renderStatus();
+}
+function renderStatus() {
+  const r = REPOS[state.repo], busy = state.port === 8080;
+  $("statusLeft").innerHTML = `<span class="mono">${esc(r.branch)}</span><span>Build billing-core PID 4812</span><span>Cola 1</span>${busy?`<button class="st-warn" id="statusWarnBtn" title="Abrir Guardián de JVM">:8080 ocupado → :8081</button>`:`<button class="st-btn" id="statusWarnBtn" title="Abrir Guardián de JVM">Puerto :${state.port}</button>`}`;
+  $("cursorStatus").textContent = `Ln ${state.hlLine}, Col ${state.col}`;
+}
+function getCommands() {
+  return [
+    {label:"Guardar fichero",hint:"Comando · Ctrl+S",act:saveActive},
+    {label:"Alternar ajuste de línea",hint:"Comando · Alt+Z",act:()=>{state.wrap=!state.wrap;renderCode();}},
+    {label:"Alternar panel lateral",hint:"Comando · Ctrl+B",act:toggleLeft},
+    {label:"Ir a símbolo en fichero (@)",hint:"Comando · Ctrl+Shift+O",keep:true,act:()=>openPalette("@")},
+    {label:"Ir a línea (:)",hint:"Comando · Ctrl+G",keep:true,act:()=>openPalette(":")},
+    {label:"Ir a definición",hint:"Comando · F12",act:()=>goToDefinition()},
+    {label:"Buscar usos del símbolo",hint:"Comando · Mayús+F12",keep:true,act:()=>showUsages()},
+    {label:`Ejecutar build (${state.repo})`,hint:"Comando · Ctrl+Shift+B",act:()=>runTask("build")},
+    {label:`Ejecutar test (${state.repo})`,hint:"Comando",act:()=>runTask("test")},
+    {label:`Ejecutar run (${state.repo})`,hint:"Comando",act:()=>runTask("run")},
+    {label:"Enfocar entrada del agente",hint:"Comando · Ctrl+J",act:()=>$("chatInput").focus()},
+    {label:"Alternar visor de código",hint:"Comando",act:()=>{state.codeOpen=!state.codeOpen;renderLayout();}},
+    {label:"Alternar edición del fichero",hint:"Comando",act:()=>{state.codeOpen=true;state.editMode=!state.editMode;renderLayout();renderCode();}},
+    {label:"Cambiar tema claro/oscuro",hint:"Comando",act:toggleTheme},
+    {label:"Abrir sección Guardián de JVM",hint:"Comando",act:openGuardianSection},
+    {label:"Atajos de teclado",hint:"Comando",keep:true,act:()=>{state.palMode="shortcuts";state.palIdx=0;$("palInput").value="";renderPalette();}}
+  ];
+}
+function buildPaletteItems(raw) {
+  const r = REPOS[state.repo], doc = getActiveDoc(), q0 = raw.trim().toLowerCase();
+  if (state.palMode === "shortcuts") return SHORTCUTS.filter(([l,k])=>!q0||l.toLowerCase().includes(q0)||k.toLowerCase().includes(q0)).map(([l,k])=>({label:l,hint:k,act:()=>{}}));
+  if (state.palMode === "usages") return state.palUsages.filter(it=>!q0||it.label.toLowerCase().includes(q0)||it.hint.toLowerCase().includes(q0));
+  if (raw.startsWith(">")) { const q = raw.slice(1).trim().toLowerCase(); return getCommands().filter(c=>!q||c.label.toLowerCase().includes(q)||c.hint.toLowerCase().includes(q)); }
+  if (raw.startsWith("@")) { const q = raw.slice(1).trim().toLowerCase(); return (doc?.outline||[]).filter(s=>!q||s.name.toLowerCase().includes(q)).map(s=>({label:s.name,hint:`${s.kind} · :${s.line}`,act:()=>{state.hlLine=s.line;state.codeOpen=true;renderLayout();renderCode();}})); }
+  if (raw.startsWith(":")) { const n = parseInt(raw.slice(1).trim(),10), max = doc?doc.lines.length:1; return n>=1&&n<=max ? [{label:`Ir a la línea ${n}`,hint:`1–${max}`,act:()=>{state.hlLine=n;state.codeOpen=true;renderLayout();renderCode();}}] : [{label:`Escribe un número de línea (1–${max})`,hint:`Actual :${state.hlLine}`,act:()=>{}}]; }
+  const items = [], seen = new Set();
+  r.openFiles.forEach((f, i) => { seen.add(f); items.push({label:f.split("/").pop(),hint:`${i===0?"Abierto":"Reciente"} · ${trimLeftPath(f)}`,title:f,act:()=>openFile(f)}); });
+  Object.keys(r.files).forEach(f => { if (!seen.has(f)) items.push({label:f.split("/").pop(),hint:`Fichero · ${trimLeftPath(f)}`,title:f,act:()=>openFile(f)}); });
+  (doc?.outline||[]).forEach(s => items.push({label:s.name,hint:`${s.kind} · :${s.line}`,act:()=>{state.hlLine=s.line;state.codeOpen=true;renderLayout();renderCode();}}));
+  Object.entries(REPOS).forEach(([id, info]) => items.push({label:id,hint:`Repo · ${info.jdk}`,repo:id,act:()=>switchRepo(id)}));
+  getCommands().forEach(c => items.push(c));
+  return q0 ? items.filter(i=>i.label.toLowerCase().includes(q0)||i.hint.toLowerCase().includes(q0)) : items;
+}
+function openPalette(prefix) { Object.assign(state, {palMode:"normal", palette:true, palIdx:0}); $("palInput").value = prefix || ""; renderPalette(); }
+function renderPalette() {
+  $("palOverlay").classList.toggle("hidden", !state.palette);
+  if (!state.palette) return;
+  const list = buildPaletteItems($("palInput").value);
+  if (state.palIdx >= list.length) state.palIdx = 0;
+  $("palList").innerHTML = list.length ? list.map((it, i) => `<button class="pal-item ${i===state.palIdx?"sel":""}" data-idx="${i}"${it.repo?` data-repo="${esc(it.repo)}"`:""}${it.title?` title="${esc(it.title)}"`:""}><span class="pal-l">${esc(it.label)}</span><span class="pal-r">${esc(it.hint)}</span></button>`).join("") : `<div class="pal-empty">Sin resultados</div>`;
+  $("palList")._items = list; $("palInput").focus();
+}
+function renderAll() { renderTop(); renderLayout(); renderLeft(); renderCenter(); renderCode(); renderPalette(); }
+function sendChat() {
+  const v = $("chatInput").value.trim(); if (!v) return;
+  REPOS[state.repo].chat.push({role:"Usuario",text:v},{role:"Agente",html:`Revisando <button class="ref" data-file="${esc(state.file)}" data-line="${state.hlLine}">${esc(state.file.split("/").pop())}:${state.hlLine}</button> según tu consulta.`});
+  $("chatInput").value = ""; $("chatInput").style.height = "auto"; renderCenter(); $("chatList").scrollTop = $("chatList").scrollHeight; checkStickyHandoff();
+}
+$("repoTabs").onclick = e => { const b = e.target.closest("[data-repo]"); if (b) switchRepo(b.dataset.repo); };
+$("palBtn").onclick = () => openPalette("");
+$("railOpenBtn").onclick = $("collapseLeftBtn").onclick = toggleLeft;
+$("leftScrim").onclick = () => { state.leftOverlayOpen = false; renderLayout(); };
+$("paneLeft").onclick = e => {
+  const tog = e.target.closest("[data-sec]"); if (tog) { state.secOpen[tog.dataset.sec] = !state.secOpen[tog.dataset.sec]; renderLeft(); return; }
+  const f = e.target.closest("[data-file]"); if (f) { openFile(f.dataset.file); if (isOverlayMode()) { state.leftOverlayOpen = false; renderLayout(); } return; }
+  const t = e.target.closest("[data-task]"); if (t) { runTask(t.dataset.task); return; }
+  if (e.target.id === "stopTaskBtn") { state.taskNote = `${state.runningTask} detenido`; state.runningTask = null; renderLeft(); return; }
+  if (e.target.id === "usePortBtn") { state.port = 8081; state.taskNote = "Puerto :8081 asignado"; renderLeft(); renderStatus(); }
+};
+$("treeSearch").oninput = renderLeft;
+$("instChips").onclick = e => { const b = e.target.closest("[data-doc]"); if (b) openDoc(b.dataset.doc); };
+$("reopenCodeBtn").onclick = () => { state.codeOpen = true; renderLayout(); renderCode(); };
+$("chatList").onscroll = checkStickyHandoff;
+$("chatList").onclick = e => {
+  const ref = e.target.closest(".ref"); if (ref) { openFile(ref.dataset.file, Number(ref.dataset.line)); return; }
+  if (e.target.id === "applyDiff") { const r = REPOS[state.repo], add = r.diffLines.find(d=>d.type==="add"); if (add) r.handoff.push(add.text); state.diffStatus[state.repo] = "applied"; state.diffExpanded = false; renderTop(); renderCenter(); if (state.docView==="handoff") renderCode(); return; }
+  if (e.target.id === "discardDiff") { state.diffStatus[state.repo] = "discarded"; state.diffExpanded = false; renderTop(); renderCenter(); return; }
+  if (e.target.id === "viewHandoffBtn") { openDoc("handoff"); return; }
+  if (e.target.id === "toggleDiffDetail") { state.diffExpanded = !state.diffExpanded; renderCenter(); return; }
+  if (e.target.id === "moreDiffBtn") { state.diffExpanded = true; renderCenter(); }
+};
+$("jumpHandoffBtn").onclick = () => { const c = $("handoffCard"); if (c) c.scrollIntoView({behavior:"smooth",block:"nearest"}); };
+$("chatInput").oninput = () => { const ta = $("chatInput"); ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight, 132) + "px"; syncPrimaryButtons(); };
+$("chatInput").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendChat(); } };
+$("sendBtn").onclick = sendChat;
+$("edCrumbs").onclick = e => { if (e.target.id === "outlineBtn") { state.outlineOpen = !state.outlineOpen; renderCode(); } };
+$("outlinePop").onclick = e => { const b = e.target.closest("[data-line]"); if (!b) return; state.hlLine = Number(b.dataset.line); state.outlineOpen = false; renderCode(); };
+$("editBtn").onclick = () => { state.editMode = !state.editMode; renderCode(); if (state.editMode) $("codeEdit").focus(); };
+$("saveBtn").onclick = saveActive;
+$("closeCodeBtn").onclick = () => { state.codeOpen = false; state.outlineOpen = false; renderLayout(); };
+$("reloadBtn").onclick = () => { REPOS[state.repo].files[state.file].diskChanged = false; state.dirty = false; state.editMode = false; renderCode(); };
+$("ignoreBtn").onclick = () => { REPOS[state.repo].files[state.file].diskChanged = false; renderCode(); };
+$("codeWrap").onclick = e => { const row = e.target.closest(".cline"); if (!row) return; state.hlLine = Number(row.dataset.line); state.outlineOpen = false; if (e.ctrlKey) { goToDefinition(); return; } renderCode(); };
+$("codeWrap").ondblclick = () => { state.editMode = true; renderCode(); $("codeEdit").focus(); };
+$("codeEdit").oninput = () => { state.dirty = true; $("dirtyPill").classList.remove("hidden"); };
+$("statusLeft").onclick = e => { if (e.target.id === "statusWarnBtn") openGuardianSection(); };
+$("palOverlay").onclick = e => { if (e.target.id === "palOverlay") { state.palette = false; renderPalette(); } };
+$("palInput").oninput = () => { state.palIdx = 0; renderPalette(); };
+$("palList").onclick = e => { const b = e.target.closest("[data-idx]"); if (!b) return; const it = $("palList")._items[Number(b.dataset.idx)]; if (!it) return; if (!it.keep) state.palette = false; it.act(); renderPalette(); };
+document.addEventListener("keydown", e => {
+  const k = e.key.toLowerCase();
+  if (e.ctrlKey && !e.altKey && !e.shiftKey && (k === "k" || k === "p")) { e.preventDefault(); state.palette ? (state.palette = false, renderPalette()) : openPalette(""); }
+  else if (e.ctrlKey && e.shiftKey && !e.altKey && k === "o") { e.preventDefault(); openPalette("@"); }
+  else if (e.ctrlKey && !e.shiftKey && !e.altKey && k === "g") { e.preventDefault(); openPalette(":"); }
+  else if (e.key === "F12" && !e.shiftKey) { e.preventDefault(); goToDefinition(); }
+  else if (e.key === "F12" && e.shiftKey) { e.preventDefault(); showUsages(); }
+  else if (e.ctrlKey && !e.shiftKey && !e.altKey && k === "s") { e.preventDefault(); saveActive(); }
+  else if (e.altKey && !e.ctrlKey && k === "z") { e.preventDefault(); state.wrap = !state.wrap; renderCode(); }
+  else if (e.ctrlKey && !e.shiftKey && !e.altKey && k === "b") { e.preventDefault(); toggleLeft(); }
+  else if (e.ctrlKey && e.shiftKey && !e.altKey && k === "b") { e.preventDefault(); runTask("build"); }
+  else if (e.ctrlKey && !e.shiftKey && !e.altKey && k === "j") { e.preventDefault(); $("chatInput").focus(); }
+  else if (e.key === "Escape") {
+    if (state.palette) { state.palette = false; renderPalette(); }
+    else if (state.outlineOpen) { state.outlineOpen = false; renderCode(); }
+    else if (state.leftOverlayOpen) { state.leftOverlayOpen = false; renderLayout(); }
+    else if (state.editMode) { state.editMode = false; renderCode(); }
+  } else if (state.palette && e.key === "ArrowDown") { e.preventDefault(); const n = ($("palList")._items||[]).length; if (n) { state.palIdx = (state.palIdx + 1) % n; renderPalette(); } }
+  else if (state.palette && e.key === "ArrowUp") { e.preventDefault(); const n = ($("palList")._items||[]).length; if (n) { state.palIdx = (state.palIdx - 1 + n) % n; renderPalette(); } }
+  else if (state.palette && e.key === "Enter") { e.preventDefault(); const it = ($("palList")._items||[])[state.palIdx]; if (it) { if (!it.keep) state.palette = false; it.act(); renderPalette(); } }
+});
+window.addEventListener("resize", renderLayout);
+renderAll();
+</script>
+</body>
+</html>

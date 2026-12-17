@@ -1,0 +1,2175 @@
+diff --git a/docs/api.md b/docs/api.md
+index 63517e6..6ae8337 100644
+--- a/docs/api.md
++++ b/docs/api.md
+@@ -44,7 +44,7 @@ Referencia de las rutas HTTP servidas por `ide serve`.
+ | `POST` | `/api/pr/push` | `repo` | JSON `{"visto","remoto","confirmarMal"}` | `{"hecho","motivo","salida"}`; con el HEAD suelto, `{"hecho":false,"motivo":"sin_rama"}` antes de llamar a git | `400`, `401`, `403`, `404` |
+ | `POST` | `/api/pr/crear` | `repo` | JSON `{"visto","titulo","cuerpo"}` | `{"hecho","motivo","salida"}`; con el HEAD suelto, `{"hecho":false,"motivo":"sin_rama"}` con la misma frase que el push (no `sin_subir`) | `400`, `401`, `403`, `404` |
+ | `POST` | `/api/pr/revision/lanzar` | `repo` | — | `202 {"ok":true,"estado":"EN_CURSO"}`; la revisión sigue en segundo plano y se lee con `GET /api/pr/revision` | `400` (rechazo antes de llamar al agente: árbol sucio, HEAD suelta, sin base, sin modelo, una clave `revision.*` mal escrita…, con el mismo mensaje que `ide revisar`), `401`, `403`, `404`, `409` (ocupado: otra revisión o una tarea de escritura en curso) |
+-| `GET` | `/api/pr/revision` | `repo` | — | `{"hay":false,"previa":{...}}` sin revisión; si no, la última: `{"hay","estado","motivo","rama","base","head","mergeBase","hora","modelo","modeloInformado","esfuerzo","topeCreditos","opcionesIgnoradas","llamadas","duracionMs","gasto","intento","parcial","ficherosRevisados","ficherosTotal","sinRevisar","descartados","sinComprobar","falta","salidaFinal","hallazgos":[{"regla","reglaNombre","fichero","lado","linea","lineaCorregida","lineaDicha","enCambio","cita","que_pasa"}],"vigente","headActual","mergeBaseActual","motivoNoVigente","ficherosConCambios","previa":{"agente","modelo","esfuerzo","topeCreditos","lanzable","motivo","ficheros","commits"}}`; `estado` es `EN_CURSO`, `CON_HALLAZGOS`, `SIN_HALLAZGOS`, `NO_VALE` o `PARADA`; `topeCreditos` es el tope que llevó la llamada (el de `revision.maxCredits` o, sin él, el de `agent.args.base`) o `null`; `opcionesIgnoradas` son las opciones de la config del agente que la llamada de solo lectura no admite y se quitaron (lista, vacía casi siempre); `gasto` es `{"creditos":n}`, `{"usd":n}` o `null` (sin medir); un `EN_CURSO` que nadie lleva (el servidor se reinició) sale como `PARADA`, y también la que estaba en marcha cuando se cerró el servidor (`motivo`: «el servidor se reinició»); «la paró el usuario» solo sale con `POST /api/pr/revision/parar`; si la clave `revision.*` está mal, `previa` trae `lanzable: false` y el `motivo` | `400`, `401`, `404` |
++| `GET` | `/api/pr/revision` | `repo` | — | `{"hay":false,"previa":{...}}` sin revisión; si no, la última: `{"hay","estado","motivo","rama","base","head","mergeBase","hora","modelo","modeloInformado","esfuerzo","topeCreditos","opcionesIgnoradas","llamadas","duracionMs","gasto","intento","parcial","ficherosRevisados","ficherosTotal","sinRevisar","descartados","sinComprobar","falta","salidaFinal","hallazgos":[{"regla","reglaNombre","fichero","lado","linea","lineaCorregida","lineaDicha","enCambio","despuesDe","cita","que_pasa"}],"vigente","headActual","mergeBaseActual","motivoNoVigente","ficherosConCambios","previa":{"agente","modelo","esfuerzo","topeCreditos","lanzable","motivo","ficheros","commits"}}`; `estado` es `EN_CURSO`, `CON_HALLAZGOS`, `SIN_HALLAZGOS`, `NO_VALE` o `PARADA`; `topeCreditos` es el tope que llevó la llamada (el de `revision.maxCredits` o, sin él, el de `agent.args.base`) o `null`; `opcionesIgnoradas` son las opciones de la config del agente que la llamada de solo lectura no admite y se quitaron (lista, vacía casi siempre); `despuesDe` solo viene con `lado: "antes"`: la línea de HEAD tras la que cae la línea borrada según el diff (0 si cae al principio), para que la ventana la dibuje en su sitio; `gasto` es `{"creditos":n}`, `{"usd":n}` o `null` (sin medir); un `EN_CURSO` que nadie lleva (el servidor se reinició) sale como `PARADA`, y también la que estaba en marcha cuando se cerró el servidor (`motivo`: «el servidor se reinició»); «la paró el usuario» solo sale con `POST /api/pr/revision/parar`; si la clave `revision.*` está mal, `previa` trae `lanzable: false` y el `motivo` | `400`, `401`, `404` |
+ | `POST` | `/api/pr/revision/parar` | `repo` | — | `{"ok":true}`; la revisión pasa a `PARADA` («la paró el usuario») y no queda ningún proceso del agente | `400` (no hay nada en curso), `401`, `403`, `404` |
+ | `POST` | `/api/sonar/cargar` | `repo` | Binario `.xlsx` | `{"repo","loaded":true,"analysisDateIso","pareceViejo","avisoViejo","byFile":[...],"byFamily":[...],"rows":[...]}`; con más de 24.000 incidencias (filas de datos, sin la cabecera) es un `400` que dice «24.000 incidencias» | `400`, `401`, `403`, `404`, `413` |
+ | `GET` | `/api/sonar` | `repo` | — | `{"repo","loaded",...}` | `400`, `401`, `403`, `404` |
+diff --git a/src/ide/revision/DiffIndex.java b/src/ide/revision/DiffIndex.java
+index 3352325..a5a0a6c 100644
+--- a/src/ide/revision/DiffIndex.java
++++ b/src/ide/revision/DiffIndex.java
+@@ -9,6 +9,7 @@ import java.util.ArrayList;
+ import java.util.Collections;
+ import java.util.List;
+ import java.util.Optional;
++import java.util.OptionalInt;
+ import java.util.Arrays;
+ import java.util.regex.Matcher;
+ import java.util.regex.Pattern;
+@@ -317,6 +318,41 @@ public final class DiffIndex {
+         return Optional.empty();
+     }
+ 
++    /**
++     * La línea de HEAD tras la que cae la línea {@code lineaBase} de la base, según el diff del fichero (0: al principio).
++     * La ventana dibuja ahí una línea borrada. Vacío si el diff de este fichero no se guardó (sinTexto).
++     */
++    public static OptionalInt despuesDe(FileDiff f, long lineaBase) {
++        if (f.sinTexto()) {
++            return OptionalInt.empty();
++        }
++        boolean enHunk = false;
++        long old = 0;
++        long nuevo = 0;
++        for (String l : f.text().split("\n", -1)) {
++            Matcher hunk = HUNK.matcher(l);
++            if (hunk.find()) {
++                long oldIni = Long.parseLong(hunk.group(1));
++                if (lineaBase < oldIni) {
++                    break; // entre dos hunks, o antes del primero: las líneas se mueven lo que sumaron los hunks de antes
++                }
++                enHunk = true;
++                old = oldIni;
++                nuevo = Long.parseLong(hunk.group(2));
++            } else if (enHunk && l.startsWith("+")) {
++                nuevo++;
++            } else if (enHunk && (l.startsWith("-") || l.startsWith(" ") || l.isEmpty())) {
++                if (old == lineaBase) {
++                    return OptionalInt.of((int) (nuevo - 1));
++                }
++                old++;
++                nuevo += l.startsWith("-") ? 0 : 1;
++            }
++        }
++        // fuera de un hunk: la base y HEAD solo se distinguen por lo que sumaron (o restaron) los hunks anteriores
++        return OptionalInt.of((int) Math.max(0, lineaBase + (nuevo - old) - 1));
++    }
++
+     /** El nombre que tiene el fichero en la base: el antiguo si se renombró. */
+     public String pathInBase(String path) {
+         return file(path).filter(f -> !f.oldPath().isEmpty() && f.path().equals(path)).map(FileDiff::oldPath).orElse(path);
+diff --git a/src/ide/revision/RevisionService.java b/src/ide/revision/RevisionService.java
+index 21fe19f..7cfa6d3 100644
+--- a/src/ide/revision/RevisionService.java
++++ b/src/ide/revision/RevisionService.java
+@@ -35,6 +35,7 @@ import java.util.LinkedHashSet;
+ import java.util.List;
+ import java.util.Map;
+ import java.util.Optional;
++import java.util.OptionalInt;
+ import java.util.Set;
+ import java.util.concurrent.atomic.AtomicBoolean;
+ import java.util.regex.Matcher;
+@@ -563,6 +564,10 @@ public final class RevisionService {
+                     h.put("lineaDicha", c.lineaDicha());
+                 }
+                 h.put("enCambio", c.enCambio());
++                if ("antes".equals(c.hallazgo().lado())) {
++                    plan.diff().file(c.fichero()).map(f -> DiffIndex.despuesDe(f, c.linea())).filter(OptionalInt::isPresent)
++                            .ifPresent(n -> h.put("despuesDe", (long) n.getAsInt()));
++                }
+                 h.put("cita", redactar(c.hallazgo().cita()));
+                 h.put("que_pasa", redactar(c.hallazgo().quePasa()));
+                 hs.add(h);
+diff --git a/src/ide/web/core.js b/src/ide/web/core.js
+index 198b360..22256f1 100644
+--- a/src/ide/web/core.js
++++ b/src/ide/web/core.js
+@@ -125,12 +125,15 @@
+     return { html: out, inBlockComment: block };
+   }
+ 
+-  function renderCodeLines(lines, fileName, hlLine) {
++  // `decor`, opcional: una función de la línea (0 = antes de la primera) que da {cls, mk, despues}: una clase más en la
++  // fila, una marca para el margen y el HTML de lo que va debajo de la línea (null si esa línea no lleva nada).
++  function renderCodeLines(lines, fileName, hlLine, decor) {
+     const arr = Array.isArray(lines) ? lines : String(lines == null ? "" : lines).split("\n");
+     const isJava = typeof fileName === "string" && fileName.toLowerCase().endsWith(".java");
+     const highlighted = isJava && arr.length <= MAX_HIGHLIGHT_LINES;
+     let inBlockComment = false;
+     const chunks = new Array(arr.length);
++    const antes = decor ? decor(0) : null;
+ 
+     for (let i = 0; i < arr.length; i++) {
+       const ln = i + 1;
+@@ -142,11 +145,12 @@
+       } else {
+         inner = escapeHtml(arr[i]);
+       }
+-      const cls = ln === hlLine ? "cline hl" : "cline";
+-      chunks[i] = `<div class="${cls}" data-line="${ln}"><span class="ln">${ln}</span><span class="lc">${inner || " "}</span></div>`;
++      const extra = decor ? decor(ln) : null;
++      const cls = (ln === hlLine ? "cline hl" : "cline") + (extra && extra.cls ? ` ${extra.cls}` : "");
++      chunks[i] = `<div class="${cls}" data-line="${ln}">${extra && extra.mk ? extra.mk : ""}<span class="ln">${ln}</span><span class="lc">${inner || " "}</span></div>${extra && extra.despues ? extra.despues : ""}`;
+     }
+ 
+-    return { html: chunks.join(""), highlighted };
++    return { html: (antes && antes.despues ? antes.despues : "") + chunks.join(""), highlighted };
+   }
+ 
+   function parseFileRefs(text) {
+diff --git a/src/ide/web/revision-core.js b/src/ide/web/revision-core.js
+new file mode 100644
+index 0000000..e503cae
+--- /dev/null
++++ b/src/ide/web/revision-core.js
+@@ -0,0 +1,466 @@
++(function (root) {
++  "use strict";
++
++  // PR4a, la vista: lo que la ventana dice de la revisión antes del push. Todo sale del JSON de
++  // GET /api/pr/revision tal cual; aquí no se decide nada: se ordena, se cuenta y se pone en palabras.
++  // Los nombres de las reglas (R1 a R8) vienen en cada hallazgo (reglaNombre): este fichero no los lleva.
++
++  const SOLO_AVISA = "Solo avisa: el push no cambia.";
++  const MINUTO = 60 * 1000;
++
++  const str = (v) => (typeof v === "string" ? v : "");
++  const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
++  const corto = (hash) => str(hash).slice(0, 7);
++  const base = (ruta) => str(ruta).split("/").pop();
++  const sinPunto = (s) => str(s).replace(/[.\s]+$/, "");
++  const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
++  const dosDigitos = (n) => String(n).padStart(2, "0");
++
++  // ---------------------------------------------------------------- el estado
++
++  function claveEstado(data) {
++    if (!data || data.hay === false) {
++      return data && data.previa && data.previa.lanzable === false ? "no-se-puede" : "sin-revision";
++    }
++    switch (data.estado) {
++      case "EN_CURSO": return "en-curso";
++      case "CON_HALLAZGOS": return "con-hallazgos";
++      case "SIN_HALLAZGOS": return "sin-hallazgos";
++      case "NO_VALE": return "no-vale";
++      case "PARADA": return "parada";
++      default: return "sin-revision";
++    }
++  }
++
++  // ---------------------------------------------------------------- números, tiempos y gasto (como la orden `ide revisar`)
++
++  function dos(v) {
++    return v.toFixed(2).replace(".", ",");
++  }
++
++  function cifra(v, unidad) {
++    return (v > 0 && v < 0.01 ? "menos de 0,01" : dos(v)) + unidad;
++  }
++
++  // Sin cifra, «sin medir»: nunca 0, nunca un guion ni un hueco.
++  function formatoGasto(gasto) {
++    if (gasto && typeof gasto === "object") {
++      if (num(gasto.creditos) !== null) return { texto: `gasto ${cifra(gasto.creditos, " créditos")}`, dim: false };
++      if (num(gasto.usd) !== null) return { texto: `gasto ${cifra(gasto.usd, " $")}`, dim: false };
++    }
++    return { texto: "gasto sin medir", dim: true };
++  }
++
++  function duracion(ms) {
++    const s = Math.round(ms / 1000);
++    return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
++  }
++
++  function minutosDesde(iso, ahora) {
++    const t = Date.parse(iso);
++    return Number.isNaN(t) ? 0 : Math.max(0, Math.floor((ahora - t) / MINUTO));
++  }
++
++  function hace(iso, ahora) {
++    const min = minutosDesde(iso, ahora);
++    if (min < 1) return "hace menos de 1 min";
++    if (min < 60) return `hace ${min} min`;
++    const h = Math.floor(min / 60);
++    return h < 24 ? `hace ${h} h` : `hace ${Math.floor(h / 24)} d`;
++  }
++
++  function horaLocal(iso, ahora) {
++    const d = new Date(iso);
++    if (Number.isNaN(d.getTime())) return "";
++    const hora = `${dosDigitos(d.getHours())}:${dosDigitos(d.getMinutes())}`;
++    const hoy = new Date(ahora);
++    const mismoDia = d.getFullYear() === hoy.getFullYear() && d.getMonth() === hoy.getMonth() && d.getDate() === hoy.getDate();
++    return mismoDia ? hora : `${dosDigitos(d.getDate())}/${dosDigitos(d.getMonth() + 1)} ${hora}`;
++  }
++
++  // «modelo X», o «modelo <informado> (pedido: X)» si el agente dice que fue otro.
++  function modeloTexto(data) {
++    const pedido = str(data.modelo);
++    const informado = str(data.modeloInformado);
++    return informado && informado !== pedido ? `modelo ${informado} (pedido: ${pedido})` : `modelo ${pedido}`;
++  }
++
++  // La línea de datos de un resultado: solo lo que el JSON trae (una parada por reinicio no trae casi nada).
++  function partesDatos(data, ahora) {
++    const partes = [{ texto: modeloTexto(data), dim: false }];
++    if (str(data.esfuerzo).trim()) partes.push({ texto: `esfuerzo ${data.esfuerzo}`, dim: false });
++    if (str(data.hora)) partes.push({ texto: `${horaLocal(data.hora, ahora)} (${hace(data.hora, ahora)})`, dim: false });
++    if (num(data.llamadas) !== null) partes.push({ texto: plural(data.llamadas, "llamada", "llamadas"), dim: false });
++    if (num(data.duracionMs) !== null) partes.push({ texto: duracion(data.duracionMs), dim: false });
++    if ("gasto" in data) partes.push(formatoGasto(data.gasto));
++    return partes;
++  }
++
++  // ---------------------------------------------------------------- los hallazgos
++
++  function etiquetasDe(h) {
++    const e = [];
++    if (h.lado === "antes") {
++      e.push({ texto: "antes · borrada en la base", cls: "", title: "Línea borrada: se cita de la base (merge-base), no de HEAD" });
++    }
++    if (h.lineaCorregida) {
++      e.push({ texto: `línea corregida: dijo ${h.lineaDicha}, está en ${h.linea}`, cls: "tag-warn", title: "El agente se equivocó de línea; un script la movió a donde está la cita" });
++    }
++    if (!h.enCambio) {
++      e.push({ texto: "fuera del cambio", cls: "", title: "El fichero no está en el diff, o ninguna línea cambiada queda a 3 líneas o menos" });
++    }
++    return e;
++  }
++
++  // Cada hallazgo con su id (su sitio en la lista del JSON) y lo que hace falta para pintarlo.
++  function normalizados(data) {
++    const lista = data && Array.isArray(data.hallazgos) ? data.hallazgos : [];
++    return lista.map((h, id) => {
++      const norm = {
++        id,
++        regla: str(h.regla),
++        reglaNombre: str(h.reglaNombre),
++        fichero: str(h.fichero),
++        lado: h.lado === "antes" ? "antes" : "nuevo",
++        linea: num(h.linea) || 1,
++        lineaCorregida: h.lineaCorregida === true,
++        lineaDicha: num(h.lineaDicha),
++        enCambio: h.enCambio === true,
++        despuesDe: num(h.despuesDe),
++        cita: str(h.cita),
++        que_pasa: str(h.que_pasa),
++      };
++      norm.corto = base(norm.fichero);
++      norm.ref = `${norm.corto}:${norm.linea}`;
++      norm.etiquetas = etiquetasDe(norm);
++      return norm;
++    });
++  }
++
++  const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
++
++  function ordenar(lista, agrupar) {
++    const porRegla = (a, b) => cmp(a.regla, b.regla) || cmp(a.fichero, b.fichero) || a.linea - b.linea;
++    const porFichero = (a, b) => cmp(a.fichero, b.fichero) || a.linea - b.linea || cmp(a.regla, b.regla);
++    return lista.slice().sort(agrupar === "fichero" ? porFichero : porRegla);
++  }
++
++  // Los de dentro del cambio y, después, los de fuera: el orden de la tarjeta, que también recorren «‹ ›».
++  function grupos(data, agrupar) {
++    const todos = normalizados(data);
++    return {
++      enCambio: ordenar(todos.filter((h) => h.enCambio), agrupar),
++      fuera: ordenar(todos.filter((h) => !h.enCambio), agrupar),
++    };
++  }
++
++  function hallazgosEnOrden(data, agrupar) {
++    const g = grupos(data, agrupar);
++    return g.enCambio.concat(g.fuera);
++  }
++
++  // Dónde se abre un hallazgo: el borrado cuelga de la línea de HEAD tras la que cae; los demás, en su línea.
++  function destino(h) {
++    if (h.lado === "antes" && h.despuesDe !== null) {
++      return { fichero: h.fichero, linea: Math.max(1, h.despuesDe), ghost: true };
++    }
++    return { fichero: h.fichero, linea: h.linea, ghost: false };
++  }
++
++  function vecino(data, agrupar, idActual, delta) {
++    const lista = hallazgosEnOrden(data, agrupar);
++    if (!lista.length) return null;
++    const i = lista.findIndex((h) => h.id === idActual);
++    if (i < 0) return delta > 0 ? lista[0] : lista[lista.length - 1];
++    return lista[(i + delta + lista.length) % lista.length];
++  }
++
++  // ---------------------------------------------------------------- si la revisión cuenta
++
++  const conHallazgos = (data) => claveEstado(data) === "con-hallazgos" && normalizados(data).length > 0;
++  const vigente = (data) => !data || data.vigente !== false;
++
++  function contarPorFichero(data) {
++    const cuenta = {};
++    if (!conHallazgos(data) || !vigente(data)) return cuenta;
++    for (const h of normalizados(data)) cuenta[h.fichero] = (cuenta[h.fichero] || 0) + 1;
++    return cuenta;
++  }
++
++  // ---------------------------------------------------------------- la tarjeta
++
++  const CHIP_ESTADO = {
++    "sin-revision": { texto: "SIN REVISIÓN", tone: "", tono: "neutral" },
++    "no-se-puede": { texto: "NO SE PUEDE LANZAR", tone: "st-warn", tono: "warn" },
++    "en-curso": { texto: "EN CURSO", tone: "st-info", tono: "info" },
++    "sin-hallazgos": { texto: "SIN HALLAZGOS", tone: "", tono: "neutral" },
++    "no-vale": { texto: "NO VALE", tone: "st-err", tono: "err" },
++    parada: { texto: "PARADA", tone: "st-off", tono: "off" },
++  };
++
++  function accionDe(clave, gris, previa, lanzando) {
++    if (clave === "en-curso") return { accion: "rv-parar", texto: "Parar", peligro: true, primario: false, deshabilitado: false, title: "" };
++    const noLanzable = previa && previa.lanzable === false;
++    const esPrimera = clave === "sin-revision" || clave === "no-se-puede";
++    const a = {
++      accion: "rv-lanzar",
++      texto: esPrimera ? "Revisar" : "Revisar otra vez",
++      primario: clave === "sin-revision" || (gris && !noLanzable),
++      peligro: false,
++      deshabilitado: clave === "no-se-puede" || Boolean(noLanzable),
++      title: noLanzable ? str(previa.motivo) : "",
++    };
++    if (lanzando) {
++      a.deshabilitado = true;
++      a.texto = "Lanzando…";
++    }
++    return a;
++  }
++
++  function textoLineaPush(clave, data, vm, n, ahora) {
++    const ficheros = data.ficherosRevisados;
++    if (vm.gris) {
++      return corto(data.head) !== corto(data.headActual)
++        ? `Es de ${corto(data.head)} y la rama está en ${corto(data.headActual)}. No cuenta.`
++        : `Es de ${corto(data.head)} y la base de la rama cambió. No cuenta.`;
++    }
++    switch (clave) {
++      case "sin-revision": return "No hay revisión de esta rama.";
++      case "no-se-puede": return `No se puede revisar: ${sinPunto(data.previa && data.previa.motivo)}.`;
++      case "en-curso": {
++        const min = minutosDesde(data.hora, ahora);
++        return min < 1 ? "Revisando desde hace menos de 1 min." : `Revisando desde hace ${min} min.`;
++      }
++      case "no-vale": return `La revisión no vale: ${sinPunto(data.motivo)}. Sin resultado.`;
++      case "parada": return `Revisión parada: ${sinPunto(data.motivo)}. Sin resultado.`;
++      case "sin-hallazgos":
++        return data.parcial === true
++          ? `Parcial: ${ficheros} de ${data.ficherosTotal} ficheros; 0 hallazgos.`
++          : "Sin hallazgos en R1–R8. No es una aprobación.";
++      default:
++        return data.parcial === true
++          ? `Parcial: ${ficheros} de ${data.ficherosTotal} ficheros; ${plural(n, "hallazgo", "hallazgos")}.`
++          : `Los vio ${str(data.modeloInformado) || str(data.modelo)} (${horaLocal(data.hora, ahora)}, HEAD ${corto(data.head)}).`;
++    }
++  }
++
++  function chipLinea(clave, vm, n, data) {
++    if (vm.gris) return { texto: "DE OTRO ESTADO", tone: "st-gris" };
++    if (data.parcial === true && (clave === "con-hallazgos" || clave === "sin-hallazgos")) return { texto: "PARCIAL", tone: "st-warn" };
++    if (clave === "con-hallazgos") return { texto: `${n} ${n === 1 ? "HALLAZGO" : "HALLAZGOS"}`, tone: "st-warn" };
++    if (clave === "no-se-puede") return { texto: "NO SE PUEDE", tone: "st-warn" };
++    const c = CHIP_ESTADO[clave];
++    return { texto: c.texto, tone: c.tone };
++  }
++
++  function cajaParcial(data) {
++    const sin = Array.isArray(data.sinRevisar) ? data.sinRevisar.map(str) : [];
++    return {
++      tono: "warn",
++      fuerte: `Parcial: revisados ${data.ficherosRevisados} de ${data.ficherosTotal} ficheros.`,
++      texto: `Lo que sigue no dice nada de los ${sin.length} que faltan.`,
++      ficheros: sin,
++      ayudas: ["No cupieron en el tope de caracteres del diff: entran ficheros enteros, por orden de ruta."],
++    };
++  }
++
++  // La tarjeta «Revisión» como datos: etiquetas, botón, cajas, lista y la línea del push.
++  // opts: ahora (ms), agrupar ("regla" | "fichero"), rechazo (la frase con que el servidor no dejó lanzar), lanzando.
++  function buildTarjeta(data, opts) {
++    const o = opts || {};
++    const ahora = num(o.ahora) !== null ? o.ahora : Date.now();
++    const clave = claveEstado(data);
++    const resultado = clave !== "sin-revision" && clave !== "no-se-puede";
++    const gris = resultado && clave !== "en-curso" && data.vigente === false;
++    const previa = data && data.previa ? data.previa : null;
++    const grp = grupos(data, o.agrupar);
++    const n = grp.enCambio.length + grp.fuera.length;
++    const vm = { clave, gris, rechazo: str(o.rechazo), cajas: [], datos: [], ignoradas: "", falta: "" };
++
++    const estado = CHIP_ESTADO[clave];
++    const chips = [];
++    let tono = estado ? estado.tono : "warn";
++    if (clave === "con-hallazgos") {
++      chips.push({ texto: `CON HALLAZGOS · ${n}`, tone: "st-warn" });
++      tono = "warn";
++    } else if (estado) {
++      chips.push({ texto: estado.texto, tone: estado.tone });
++    }
++    if ((clave === "con-hallazgos" || clave === "sin-hallazgos") && data.parcial === true) {
++      chips.push({ texto: `PARCIAL · ${data.ficherosRevisados} de ${data.ficherosTotal} ficheros`, tone: "st-warn" });
++      if (clave === "sin-hallazgos") tono = "warn";
++    }
++    if (gris) {
++      chips.push({ texto: "DE OTRO ESTADO", tone: "st-gris" });
++      tono = "gris";
++    }
++    vm.chips = chips;
++    vm.tono = tono;
++    vm.accion = accionDe(clave, gris, previa, o.lanzando === true);
++    if (resultado && clave !== "en-curso" && previa && previa.lanzable === false) vm.noLanzable = str(previa.motivo);
++    vm.hallazgos = { total: n, enCambio: grp.enCambio.length, fuera: grp.fuera.length };
++
++    if (clave === "sin-revision") {
++      const p = previa || {};
++      vm.lead = "Un agente en solo lectura lee lo que sube el push y busca fallos de la lista R1–R8. Cada hallazgo trae fichero:línea y una cita que un script comprueba. Avisa; no frena el push.";
++      const meta = [];
++      if (num(p.ficheros) !== null) meta.push(plural(p.ficheros, "fichero", "ficheros"));
++      if (num(p.commits) !== null) meta.push(plural(p.commits, "commit", "commits"));
++      if (str(p.modelo)) meta.push(`modelo ${p.modelo}`);
++      if (str(p.esfuerzo).trim()) meta.push(`esfuerzo ${p.esfuerzo}`);
++      meta.push(num(p.topeCreditos) !== null ? `tope ${p.topeCreditos} créditos` : "sin tope de créditos");
++      meta.push("tarda minutos y gasta créditos");
++      vm.meta = meta;
++    } else if (clave === "no-se-puede") {
++      vm.cajas.push({
++        tono: "warn",
++        fuerte: "No se puede lanzar:",
++        texto: str(previa && previa.motivo),
++        ayudas: ["El agente no se ha llamado y la última revisión guardada no cambia."],
++      });
++    } else if (clave === "en-curso") {
++      const min = minutosDesde(data.hora, ahora);
++      const tope = num(data.timeoutSec) !== null ? Math.max(1, Math.round(data.timeoutSec / 60)) : null;
++      const meta = [modeloTexto(data)];
++      if (str(data.esfuerzo).trim()) meta.push(`esfuerzo ${data.esfuerzo}`);
++      meta.push(tope === null ? `${min} min` : `${min} min de ${tope} de tope`);
++      if (num(data.llamadasMax) !== null) meta.push(`hasta ${plural(data.llamadasMax, "llamada", "llamadas")}`);
++      vm.curso = {
++        titulo: `Revisando ${str(data.base)}...HEAD`,
++        ficheros: num(data.ficherosTotal) !== null ? plural(data.ficherosTotal, "fichero", "ficheros") : "",
++        min,
++        tope,
++        pct: tope === null ? 0 : Math.min(100, Math.round((min / tope) * 100)),
++        meta,
++        ayuda: "El push sigue disponible. La revisión solo lee. Mientras corre, el agente de escritura no puede empezar.",
++      };
++    } else {
++      vm.datos = partesDatos(data, ahora);
++      vm.falta = str(data.falta).trim();
++      if (gris) {
++        vm.cajas.push({
++          tono: "neutral",
++          fuerte: "Revisión de otro estado.",
++          texto: str(data.hora)
++            ? `Es de las ${horaLocal(data.hora, ahora)} (${hace(data.hora, ahora)}), sobre HEAD ${corto(data.head)} y merge-base ${corto(data.mergeBase)}.`
++            : `Es de HEAD ${corto(data.head)}.`,
++          ayudas: [`${str(data.motivoNoVigente).replace(/^./, (c) => c.toUpperCase())}. No cuenta para lo que se va a subir.`],
++        });
++      }
++      if (data.parcial === true && clave !== "no-vale" && clave !== "parada") vm.cajas.push(cajaParcial(data));
++      if (clave === "sin-hallazgos") {
++        const d = num(data.descartados) || 0;
++        vm.cajas.push({
++          tono: "neutral",
++          fuerte: "Sin hallazgos en R1–R8. No es una aprobación: el agente no ejecuta nada.",
++          ayudas: [`Revisó ${data.ficherosRevisados} de ${data.ficherosTotal} ficheros; ${plural(d, "descartado", "descartados")}. No mira tests en rojo, cobertura ni estilo: eso lo comprueban los scripts.`],
++        });
++      }
++      if (clave === "no-vale" || clave === "parada") {
++        const sinResultado = clave === "no-vale" ? "No vale" : "Parada";
++        vm.cajas.push({
++          tono: clave === "no-vale" ? "err" : "off",
++          fuerte: `${sinResultado}: ${sinPunto(data.motivo)}`,
++          ayudas: [],
++          cierre: "Ningún hallazgo. Esto no dice nada del código.",
++        });
++        const llamadas = num(data.llamadas);
++        vm.salida = {
++          resumen: llamadas === null ? "Ver la salida del agente" : `Ver la salida del agente (intento ${Math.max(1, llamadas)})`,
++          texto: str(data.salidaFinal) || "(sin salida)",
++        };
++      }
++      if (clave === "con-hallazgos") {
++        const d = num(data.descartados) || 0;
++        const s = num(data.sinComprobar) || 0;
++        vm.herramientas = {
++          agrupar: o.agrupar === "fichero" ? "fichero" : "regla",
++          resumen: plural(n, "hallazgo", "hallazgos") + (grp.fuera.length ? ` (${grp.enCambio.length} en el cambio, ${grp.fuera.length} fuera)` : ""),
++          descartados: d > 0 ? `${plural(d, "descartado", "descartados")}: su cita no está en el código` : "",
++          sinComprobar: s > 0 ? `${s} sin comprobar: el agente dio más de los que se comprueban` : "",
++        };
++        vm.lista = gris
++          ? { gris: true, todos: ordenar(grp.enCambio.concat(grp.fuera), o.agrupar), nota: `${plural(n, "hallazgo", "hallazgos")} de aquella revisión, solo para consultar. No se pueden abrir: las líneas pueden haberse movido.` }
++          : { gris: false, enCambio: grp.enCambio, fuera: grp.fuera };
++      }
++    }
++
++    const ignoradas = data && Array.isArray(data.opcionesIgnoradas) ? data.opcionesIgnoradas.map(str).filter(Boolean) : [];
++    if (ignoradas.length) vm.ignoradas = ignoradas.join(", ");
++
++    vm.linea = {
++      chip: chipLinea(clave, vm, n, data || {}),
++      texto: `${textoLineaPush(clave, data || {}, vm, n, ahora)} ${SOLO_AVISA}`,
++      ver: clave === "sin-revision" ? "Revisar" : "Ver la tarjeta",
++      gris,
++    };
++    return vm;
++  }
++
++  // ---------------------------------------------------------------- el editor
++
++  // La barra de encima del código: con marcas, sin marcas (otro estado o cambios sin commit) o ninguna.
++  function buildEditor(data, fichero, opts) {
++    const o = opts || {};
++    if (!conHallazgos(data)) return { barra: null };
++    if (!vigente(data)) {
++      return { barra: { tipo: "sin-marcas", texto: "la revisión es de otro estado y sus líneas pueden haberse movido." } };
++    }
++    const cambios = Array.isArray(data.ficherosConCambios) ? data.ficherosConCambios : [];
++    if (cambios.includes(fichero)) {
++      return { barra: { tipo: "sin-marcas", texto: "el fichero tiene cambios sin commit y sus líneas pueden haberse movido." } };
++    }
++    const orden = hallazgosEnOrden(data, o.agrupar);
++    const aqui = orden.filter((h) => h.fichero === fichero).length;
++    const pos = orden.findIndex((h) => h.id === o.sel);
++    return {
++      barra: {
++        tipo: "marcas",
++        aqui,
++        total: orden.length,
++        idx: pos < 0 ? null : pos + 1,
++        parcial: data.parcial === true,
++        texto: `${plural(aqui, "hallazgo", "hallazgos")} en este fichero${data.parcial === true ? " · parcial" : ""}`,
++        deshabilitado: orden.length < 2,
++      },
++    };
++  }
++
++  // Los hallazgos de un fichero que se dibujan en el editor, ya repartidos por línea; null si no hay marcas que poner.
++  function marcasDeFichero(data, fichero, agrupar) {
++    if (!conHallazgos(data) || !vigente(data)) return null;
++    if ((data.ficherosConCambios || []).includes(fichero)) return null;
++    const aqui = hallazgosEnOrden(data, agrupar).filter((h) => h.fichero === fichero);
++    if (!aqui.length) return null;
++    const nuevas = new Map();
++    const borradas = new Map();
++    for (const h of aqui) {
++      const mapa = h.lado === "antes" && h.despuesDe !== null ? borradas : nuevas;
++      const linea = mapa === borradas ? h.despuesDe : h.linea;
++      if (!mapa.has(linea)) mapa.set(linea, []);
++      mapa.get(linea).push(h);
++    }
++    return { nuevas, borradas };
++  }
++
++  const api = {
++    SOLO_AVISA,
++    claveEstado,
++    formatoGasto,
++    duracion,
++    hace,
++    horaLocal,
++    hallazgosEnOrden,
++    destino,
++    vecino,
++    contarPorFichero,
++    buildTarjeta,
++    buildEditor,
++    marcasDeFichero,
++  };
++
++  if (typeof module === "object" && module.exports) {
++    module.exports = api;
++  }
++  root.IdeRevision = api;
++})(typeof globalThis !== "undefined" ? globalThis : this);
+diff --git a/src/ide/web/revision-html.js b/src/ide/web/revision-html.js
+new file mode 100644
+index 0000000..6f81a68
+--- /dev/null
++++ b/src/ide/web/revision-html.js
+@@ -0,0 +1,211 @@
++(function (root) {
++  "use strict";
++
++  // PR4a, la vista: el HTML de la tarjeta «Revisión», de su línea en el push, de la barra y las marcas del editor.
++  // Todo lo que escribió el agente (que_pasa, cita, falta, salida, nombres) entra por esc() y sale como texto:
++  // aquí no se construye nada con HTML que venga de fuera. Los textos de la vista y los nombres de las reglas
++  // no se escriben aquí: vienen del modelo (revision-core.js) y del JSON.
++
++  const R = root.IdeRevision || (typeof require === "function" ? require("./revision-core.js") : null);
++
++  // ---------------------------------------------------------------- trozos
++
++  const chip = (c, esc) => `<span class="v-chip ${esc(c.tone)}">${esc(c.texto)}</span>`;
++
++  function boton(a, esc) {
++    const cls = `btn-sm${a.primario ? " btn-p" : ""}${a.peligro ? " btn-danger" : ""}`;
++    return `<button class="${cls}" type="button" data-act="${esc(a.accion)}"${a.deshabilitado ? " disabled" : ""}` +
++      `${a.title ? ` title="${esc(a.title)}"` : ""}>${esc(a.texto)}</button>`;
++  }
++
++  function etiqueta(t, esc) {
++    return `<span class="tag ${esc(t.cls)}"${t.title ? ` title="${esc(t.title)}"` : ""}>${esc(t.texto)}</span>`;
++  }
++
++  // Partes de una línea: cada una en su <span>, con un punto entre ellas; la que va sin medir, en gris.
++  function metaHtml(partes, esc) {
++    const spans = partes.map((p) => {
++      const t = typeof p === "string" ? { texto: p, dim: false } : p;
++      return t.dim ? `<span class="rv-gris">${esc(t.texto)}</span>` : `<span>${esc(t.texto)}</span>`;
++    });
++    return `<div class="rv-meta">${spans.join(`<span class="rv-sep" aria-hidden="true">·</span>`)}</div>`;
++  }
++
++  function reglaHtml(h, esc) {
++    return `<span class="v-code st-warn" title="${esc(h.regla)}">${esc(h.regla)}</span><strong class="rv-rn">${esc(h.reglaNombre)}</strong>`;
++  }
++
++  function refHtml(h, gris, esc) {
++    if (gris) {
++      return `<span class="rv-ref-off" title="La rama cambió: la línea puede haberse movido. Revisa otra vez.">${esc(h.ref)}</span>`;
++    }
++    const donde = h.lado === "antes" ? "abre el editor junto a la línea borrada" : "abre el editor en esa línea";
++    return `<button class="ref" type="button" data-act="rv-abrir" data-id="${h.id}" title="${esc(`${h.fichero}:${h.linea} · ${donde}`)}">${esc(h.ref)}</button>`;
++  }
++
++  function hallazgoHtml(h, o, esc) {
++    const ref = refHtml(h, o.gris, esc);
++    const cabeza = o.agrupar === "fichero" ? `${ref}${reglaHtml(h, esc)}` : `${reglaHtml(h, esc)}${ref}`;
++    const donde = h.lado === "antes" ? "la base" : "HEAD";
++    return `<div class="rv-hall${h.enCambio ? "" : " fuera"}" data-id="${h.id}">` +
++      `<div class="rv-hall-top">${cabeza}${h.etiquetas.map((t) => etiqueta(t, esc)).join("")}</div>` +
++      `<div class="rv-que">${esc(h.que_pasa)}</div>` +
++      `<div class="rv-cita" title="Cita literal, comprobada por un script en ${donde}">${esc(h.cita)}</div>` +
++    `</div>`;
++  }
++
++  function cajaHtml(c, esc) {
++    const cuerpo = `<div><strong>${esc(c.fuerte)}</strong>${c.texto ? ` ${esc(c.texto)}` : ""}</div>`;
++    const ficheros = c.ficheros && c.ficheros.length ? `<ul class="rv-files">${c.ficheros.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>` : "";
++    const ayudas = (c.ayudas || []).map((a) => `<div class="rv-dim">${esc(a)}</div>`).join("");
++    return `<div class="rv-box ${esc(c.tono)}">${cuerpo}${ficheros}${ayudas}${c.cierre ? `<div>${esc(c.cierre)}</div>` : ""}</div>`;
++  }
++
++  function cursoHtml(c, esc) {
++    const barra = c.tope === null ? "" :
++      `<div class="rv-bar" role="progressbar" aria-valuenow="${c.min}" aria-valuemin="0" aria-valuemax="${c.tope}" aria-label="${esc(`Minutos de ${c.tope}`)}"><i style="width:${c.pct}%"></i></div>`;
++    return `<div class="rv-box info"><div><strong>${esc(c.titulo)}</strong>${c.ficheros ? ` · ${esc(c.ficheros)}` : ""}</div>${barra}${metaHtml(c.meta, esc)}</div>` +
++      `<div class="rv-dim">${esc(c.ayuda)}</div>`;
++  }
++
++  function herramientasHtml(t, esc) {
++    const seg = `<div class="seg" role="group" aria-label="Ordenar hallazgos">` +
++      `<button class="seg-btn ${t.agrupar === "regla" ? "active" : ""}" type="button" data-act="rv-agrupar" data-v="regla">Por regla</button>` +
++      `<button class="seg-btn ${t.agrupar === "fichero" ? "active" : ""}" type="button" data-act="rv-agrupar" data-v="fichero">Por fichero</button></div>`;
++    const extra = [t.descartados, t.sinComprobar].filter(Boolean).map((x) => ` · <span>${esc(x)}</span>`).join("");
++    return `<div class="rv-tools">${seg}<span class="rv-dim">${esc(t.resumen)}${extra}</span></div>`;
++  }
++
++  function listaHtml(vm, esc) {
++    const l = vm.lista;
++    const agrupar = vm.herramientas.agrupar;
++    if (l.gris) {
++      return `<div class="rv-tools"><span class="rv-dim">${esc(l.nota)}</span></div>` +
++        `<div class="rv-grp">${l.todos.map((h) => hallazgoHtml(h, { gris: true, agrupar }, esc)).join("")}</div>`;
++    }
++    let html = herramientasHtml(vm.herramientas, esc) +
++      `<div class="rv-grp">${l.enCambio.map((h) => hallazgoHtml(h, { gris: false, agrupar }, esc)).join("")}</div>`;
++    if (l.fuera.length) {
++      html += `<div class="rv-grp"><div class="rv-grp-h aparte">Fuera del cambio ${etiqueta({ texto: String(l.fuera.length), cls: "" }, esc)}` +
++        `<span class="rv-dim">el fichero no está en el diff o ninguna línea cambiada queda cerca</span></div>` +
++        `${l.fuera.map((h) => hallazgoHtml(h, { gris: false, agrupar }, esc)).join("")}</div>`;
++    }
++    return html;
++  }
++
++  // ---------------------------------------------------------------- la tarjeta
++
++  function cuerpoHtml(vm, esc) {
++    let html = "";
++    if (vm.rechazo && vm.clave !== "no-se-puede") {
++      html += cajaHtml({ tono: "warn", fuerte: "No se puede lanzar:", texto: vm.rechazo }, esc);
++    }
++    if (vm.noLanzable) {
++      html += cajaHtml({ tono: "warn", fuerte: "No se puede lanzar otra revisión:", texto: vm.noLanzable }, esc);
++    }
++    if (vm.lead) html += `<p class="rv-lead">${esc(vm.lead)}</p>`;
++    if (vm.meta) html += metaHtml(vm.meta, esc);
++    if (vm.curso) html += cursoHtml(vm.curso, esc);
++    html += vm.cajas.map((c) => cajaHtml(c, esc)).join("");
++    if (vm.salida) {
++      html += `<details class="rv-sal"><summary>${esc(vm.salida.resumen)}</summary><pre>${esc(vm.salida.texto)}</pre></details>`;
++    }
++    if (vm.datos.length) html += metaHtml(vm.datos, esc);
++    if (vm.lista) html += listaHtml(vm, esc);
++    if (vm.falta) {
++      html += `<div class="rv-falta"><div class="rv-falta-t">Al agente le faltó ${etiqueta({ texto: "no es un hallazgo", cls: "" }, esc)}</div><p>${esc(vm.falta)}</p></div>`;
++    }
++    if (vm.ignoradas) {
++      html += `<div class="rv-dim rv-ign">${esc(`Opciones de tu configuración que la revisión no usa: ${vm.ignoradas}`)}</div>`;
++    }
++    return html;
++  }
++
++  function tarjetaHtml(vm, esc) {
++    return `<div class="pr-card rv-card t-${esc(vm.tono)}" id="rvCard" data-estado="${esc(vm.clave)}">` +
++      `<div class="pr-card-h"><div class="rv-head-l"><span class="pr-card-t">Revisión</span>${vm.chips.map((c) => chip(c, esc)).join("")}</div>` +
++      `<div class="rv-head-r">${boton(vm.accion, esc)}</div></div>${cuerpoHtml(vm, esc)}</div>`;
++  }
++
++  function cargandoHtml() {
++    return `<div class="pr-card rv-card t-neutral" id="rvCard" data-estado="cargando">` +
++      `<div class="pr-card-h"><div class="rv-head-l"><span class="pr-card-t">Revisión</span></div></div>` +
++      `<div class="rv-dim">Mirando si hay una revisión de esta rama…</div></div>`;
++  }
++
++  function errorHtml(mensaje, esc) {
++    return `<div class="pr-card rv-card t-warn" id="rvCard" data-estado="error">` +
++      `<div class="pr-card-h"><div class="rv-head-l"><span class="pr-card-t">Revisión</span></div>` +
++      `<div class="rv-head-r"><button class="btn-sm" type="button" data-act="rv-reintentar">Volver a mirar</button></div></div>` +
++      cajaHtml({ tono: "warn", fuerte: "No se pudo leer la revisión:", texto: mensaje }, esc) + `</div>`;
++  }
++
++  // La línea del panel del push, encima del botón. El botón no cambia nunca: esto solo avisa.
++  function lineaPushHtml(vm, esc) {
++    const l = vm.linea;
++    return `<div class="rv-pl${l.gris ? " gris" : ""}" id="rvPushLine" data-estado="${esc(vm.clave)}">` +
++      `<span class="rv-pl-l">Revisión</span>${chip(l.chip, esc)}<span class="rv-pl-t">${esc(l.texto)}</span>` +
++      `<button class="ref" type="button" data-act="rv-ver">${esc(l.ver)}</button></div>`;
++  }
++
++  // ---------------------------------------------------------------- el editor
++
++  function barraEditorHtml(barra, esc) {
++    if (!barra) return "";
++    const tarjeta = `<button class="btn-sm" type="button" data-act="rv-tarjeta">Tarjeta</button>`;
++    if (barra.tipo === "sin-marcas") {
++      return `<div class="rv-edbar neutral"><span><strong>Sin marcas:</strong> ${esc(barra.texto)}</span><div class="ed-acts">${tarjeta}</div></div>`;
++    }
++    const nav = (d, simbolo, titulo) =>
++      `<button class="btn-icon" type="button" data-act="rv-sig" data-d="${d}" title="${titulo}" aria-label="${titulo}"${barra.deshabilitado ? " disabled" : ""}>${simbolo}</button>`;
++    return `<div class="rv-edbar"><span><strong>Revisión:</strong> ${esc(barra.texto)} ` +
++      `<span class="rv-dim">(● en el cambio · ○ fuera · − línea borrada)</span></span>` +
++      `<div class="ed-acts">${nav(-1, "‹", "Hallazgo anterior")}<span class="rv-dim">${barra.idx === null ? "–" : barra.idx} de ${barra.total}</span>${nav(1, "›", "Hallazgo siguiente")}${tarjeta}</div></div>`;
++  }
++
++  function notaHtml(h, esc) {
++    return `<div class="rv-note${h.enCambio ? "" : " out"}"><div class="rv-note-top">` +
++      `<span class="v-code st-warn">${esc(h.regla)}</span><strong>${esc(h.reglaNombre)}</strong>${h.etiquetas.map((t) => etiqueta(t, esc)).join("")}</div>` +
++      `<div class="rv-que">${esc(h.que_pasa)}</div><div class="rv-cita">${esc(h.cita)}</div></div>`;
++  }
++
++  function fantasmaHtml(h, sel, esc) {
++    return `<div class="cline rv-ghost${h.id === sel ? " rv-sel" : ""}"><span class="rv-mk del" title="${esc(`${h.regla} · ${h.reglaNombre}`)}">−</span>` +
++      `<span class="ln">base</span><span class="lc">${esc(h.cita)}</span></div>${notaHtml(h, esc)}`;
++  }
++
++  // Lo que core.renderCodeLines pide por cada línea: la clase, la marca del margen y lo que va debajo.
++  // null si el fichero no lleva marcas (sin revisión que cuente, o sin hallazgos en él).
++  function decorador(data, fichero, o) {
++    const esc = o.esc;
++    const marcas = R.marcasDeFichero(data, fichero, o.agrupar);
++    if (!marcas) return null;
++    return (ln) => {
++      const aqui = marcas.nuevas.get(ln);
++      const borradas = marcas.borradas.get(ln);
++      if (!aqui && !borradas) return null;
++      const r = { despues: "" };
++      if (aqui) {
++        const fuera = aqui.every((h) => !h.enCambio);
++        const titulo = aqui.map((h) => `${h.regla} · ${h.reglaNombre}`).join(" | ");
++        r.cls = `${fuera ? "rv-hit-out" : "rv-hit"}${aqui.some((h) => h.id === o.sel) ? " rv-sel" : ""}`;
++        r.mk = `<span class="rv-mk ${fuera ? "out" : "hit"}" title="${esc(titulo)}">${fuera ? "○" : "●"}</span>`;
++        r.despues += aqui.map((h) => notaHtml(h, esc)).join("");
++      }
++      if (borradas) r.despues += borradas.map((h) => fantasmaHtml(h, o.sel, esc)).join("");
++      return r;
++    };
++  }
++
++  // El número de hallazgos de un fichero, junto a su nombre en el árbol.
++  function numeroArbolHtml(n) {
++    return `<span class="rv-n" title="${n} ${n === 1 ? "hallazgo" : "hallazgos"} de la revisión">${n}</span>`;
++  }
++
++  const api = { tarjetaHtml, cargandoHtml, errorHtml, lineaPushHtml, barraEditorHtml, decorador, numeroArbolHtml };
++
++  if (typeof module === "object" && module.exports) {
++    module.exports = api;
++  }
++  root.IdeRevisionHtml = api;
++})(typeof globalThis !== "undefined" ? globalThis : this);
+diff --git a/tests/FakeAgent.java b/tests/FakeAgent.java
+index 0ab671f..41300ed 100644
+--- a/tests/FakeAgent.java
++++ b/tests/FakeAgent.java
+@@ -315,10 +315,11 @@ public final class FakeAgent {
+     /**
+      * PR4a: responde como el agente de la revision. El texto de la llamada n sale de FAKE_AGENT_REPLY_DIR/n.txt
+      * (si falta, el del ultimo n anterior que exista). El gasto de esa llamada, si lo hay, sale de n.nano (nanoAiu de Copilot)
+-     * o de n.usd (dolares de claude); no se hereda de la llamada anterior. FAKE_AGENT_FORMAT: copilot (JSONL, por defecto),
+-     * claude (un objeto JSON) o texto. FAKE_AGENT_MODEL_REPORTED es el modelo que dice el propio agente.
++     * o de n.usd (dolares de claude); no se hereda de la llamada anterior. Si hay n.delay, espera esos
++     * milisegundos antes de contestar. FAKE_AGENT_FORMAT: copilot (JSONL, por defecto), claude (un objeto JSON) o texto.
++     * FAKE_AGENT_MODEL_REPORTED es el modelo que dice el propio agente.
+      */
+-    private static void handleRevision(int callNum) throws IOException {
++    private static void handleRevision(int callNum) throws IOException, InterruptedException {
+         Path dir = Path.of(System.getenv("FAKE_AGENT_REPLY_DIR"));
+         int n = callNum;
+         while (n > 1 && !Files.exists(dir.resolve(n + ".txt"))) {
+@@ -327,6 +328,10 @@ public final class FakeAgent {
+         String text = Files.readString(dir.resolve(n + ".txt"), StandardCharsets.UTF_8);
+         String nano = readOptional(dir.resolve(callNum + ".nano"));
+         String usd = readOptional(dir.resolve(callNum + ".usd"));
++        String delay = readOptional(dir.resolve(callNum + ".delay"));
++        if (!delay.isEmpty()) {
++            Thread.sleep(Long.parseLong(delay)); // para ver la tarjeta «en curso» en la ventana
++        }
+         String model = nullToEmpty(System.getenv("FAKE_AGENT_MODEL_REPORTED")).trim();
+         String format = nullToEmpty(System.getenv("FAKE_AGENT_FORMAT")).trim();
+         switch (format.isEmpty() ? "copilot" : format) {
+diff --git a/tests/Pr4aRevisionTests.java b/tests/Pr4aRevisionTests.java
+index 934b2af..6d65cc7 100644
+--- a/tests/Pr4aRevisionTests.java
++++ b/tests/Pr4aRevisionTests.java
+@@ -349,6 +349,9 @@ public final class Pr4aRevisionTests {
+         assertEquals("antes", h.get("lado"), "lado");
+         assertEquals((long) antes, h.get("linea"), "linea de la base");
+         assertEquals(Boolean.TRUE, h.get("enCambio"), "la linea borrada esta en el cambio");
++        // la ventana la dibuja tachada tras la linea de HEAD que la precede en el diff: el nucleo dice cual
++        int previa = lineOf(fx.repo, CONFIG, "public class Config");
++        assertEquals((long) previa, h.get("despuesDe"), "la linea borrada cae tras la de HEAD que la precede");
+     }
+ 
+     private static void t09(Path dir) throws Exception {
+@@ -1382,11 +1385,11 @@ public final class Pr4aRevisionTests {
+         assertTrue(Arrays.equals(antes, Files.readAllBytes(fx.revisionFile())), "la ultima revision no cambia (" + dir.getFileName() + ")");
+     }
+ 
+-    private static String respuesta(String... hallazgos) {
++    static String respuesta(String... hallazgos) {
+         return "Esta es mi revisión.\n<<<REVISION\n{\"hallazgos\":[" + String.join(",", hallazgos) + "],\"falta\":\"\"}\nREVISION>>>\n";
+     }
+ 
+-    private static String hallazgo(String regla, String fichero, String lado, long linea, String cita, String quePasa) {
++    static String hallazgo(String regla, String fichero, String lado, long linea, String cita, String quePasa) {
+         return "{\"regla\":" + js(regla) + ",\"fichero\":" + js(fichero) + ",\"lado\":" + js(lado) + ",\"linea\":" + linea
+                 + ",\"cita\":" + js(cita) + ",\"que_pasa\":" + js(quePasa) + "}";
+     }
+@@ -1397,7 +1400,7 @@ public final class Pr4aRevisionTests {
+         return hallazgo("R8", MANY, "nuevo", 3 + n, "int campo" + nn + " = 1" + nn + ";", "Campo " + nn + " sin usar.");
+     }
+ 
+-    private static String js(String s) {
++    static String js(String s) {
+         StringBuilder sb = new StringBuilder("\"");
+         for (char c : s.toCharArray()) {
+             switch (c) {
+diff --git a/tests/RevisionScenario.java b/tests/RevisionScenario.java
+new file mode 100644
+index 0000000..0501a05
+--- /dev/null
++++ b/tests/RevisionScenario.java
+@@ -0,0 +1,359 @@
++import ide.pr.SimpleJson;
++
++import java.io.IOException;
++import java.net.URI;
++import java.net.http.HttpClient;
++import java.net.http.HttpRequest;
++import java.net.http.HttpResponse;
++import java.nio.charset.StandardCharsets;
++import java.nio.file.Files;
++import java.nio.file.Path;
++import java.util.Map;
++
++/**
++ * La escena de la revision antes del push (PR4a, la vista): dos repos de prueba y el JSON que dan los puntos HTTP reales
++ * en cada estado, con el agente falso y sus respuestas escritas aqui. WebScenario la usa para sacar los fixtures de
++ * tests/web/fixtures (prefijo rev-) y para la ventana en vivo (el repo «revision» y las respuestas en WORK/replies).
++ */
++final class RevisionScenario {
++
++    static final String CONFIG = "src/main/java/demo/Config.java";
++    static final String SERVICE = "src/main/java/demo/Service.java";
++    static final String RETRY = "src/main/java/demo/Retry.java";
++    static final String UNTOUCHED = "src/main/java/demo/Untouched.java";
++    static final String URL_LINE = "private final String url = \"http://prod.example.invalid/api\";";
++    static final String URL_LINE_BASE = "private final String url = System.getProperty(\"app.url\");";
++    static final String XSS = "<img src=x onerror=alert(1)>";
++
++    private static final String POM = """
++            <project>
++              <parent>
++                <groupId>org.springframework.boot</groupId>
++                <artifactId>spring-boot-starter-parent</artifactId>
++                <version>3.2.4</version>
++              </parent>
++              <properties>
++                <java.version>17</java.version>
++              </properties>
++            </project>
++            """;
++    private static final String CONFIG_BASE = """
++            package demo;
++
++            public class Config {
++                private final String url = System.getProperty("app.url");
++                private final int timeout = Integer.getInteger("app.timeout", 30);
++
++                public String url() {
++                    return url;
++                }
++
++                public int timeout() {
++                    return timeout;
++                }
++            }
++            """;
++    private static final String CONFIG_NUEVO = CONFIG_BASE
++            .replace("System.getProperty(\"app.url\")", "\"http://prod.example.invalid/api\"")
++            .replace("Integer.getInteger(\"app.timeout\", 30)", "30");
++    private static final String SERVICE_BASE = """
++            package demo;
++
++            public class Service {
++                public int calcula(int a, int b) {
++                    return a + b;
++                }
++            }
++            """;
++    private static final String SERVICE_NUEVO = """
++            package demo;
++
++            public class Service {
++                public int calcula(int a, int b) {
++                    return a + b;
++                }
++
++                public void limpia(java.io.File d) {
++                    try {
++                        for (java.io.File f : d.listFiles()) {
++                            f.delete();
++                        }
++                    } catch (Exception e) {
++                    }
++                }
++            }
++            """;
++    private static final String UNTOUCHED_TEXT = "package demo;\n\npublic class Untouched {\n"
++            + "    public static final String CLAVE = \"valor-clave-unica\";\n    // " + XSS + "\n}\n";
++
++    private final Path work;
++    private final Path replies;
++    private final Path counter;
++
++    RevisionScenario(Path work) {
++        this.work = work;
++        this.replies = work.resolve("replies");
++        this.counter = work.resolve("counter.txt");
++    }
++
++    /** Lo que el agente falso necesita en el entorno del servidor: responde como el revisor, con lo que haya en replies. */
++    Map<String, String> agentEnv() {
++        return Map.of("FAKE_AGENT_MODE", "revision", "FAKE_AGENT_REPLY_DIR", replies.toString(),
++                "FAKE_AGENT_COUNTER_FILE", counter.toString());
++    }
++
++    // ---------------------------------------------------------------- repos
++
++    /** «revision»: una rama con cambios sobre main, limpia, con lo que las respuestas de abajo citan. */
++    Path buildRevision() throws Exception {
++        Path repo = WebScenario.initRepo(work.resolve("repos/revision"), "main");
++        WebScenario.write(repo, "pom.xml", POM);
++        WebScenario.write(repo, ".idefalso/pr.properties", "rama.base=main\nramas.protegidas=main\n");
++        WebScenario.write(repo, CONFIG, CONFIG_BASE);
++        WebScenario.write(repo, SERVICE, SERVICE_BASE);
++        WebScenario.write(repo, RETRY, retry(60));
++        WebScenario.write(repo, UNTOUCHED, UNTOUCHED_TEXT);
++        WebScenario.commit(repo, "2026-11-01T10:00:00", "chore: base");
++        WebScenario.git(repo, "checkout", "-q", "-b", "feat/retry-invoice");
++        WebScenario.write(repo, CONFIG, CONFIG_NUEVO);
++        WebScenario.commit(repo, "2026-11-02T10:00:00", "feat: valores fijos en Config");
++        WebScenario.write(repo, SERVICE, SERVICE_NUEVO);
++        WebScenario.write(repo, RETRY, retry(600));
++        WebScenario.commit(repo, "2026-11-03T10:00:00", "fix: limpieza en Service y paso de reintento");
++        return repo;
++    }
++
++    /** «revparcial»: 5 ficheros pequeños y 3 que no caben en el tope del diff (80.000 caracteres). */
++    Path buildParcial() throws Exception {
++        Path repo = WebScenario.initRepo(work.resolve("repos/revparcial"), "main");
++        WebScenario.write(repo, "pom.xml", POM);
++        WebScenario.write(repo, ".idefalso/pr.properties", "rama.base=main\nramas.protegidas=main\n");
++        WebScenario.commit(repo, "2026-11-01T10:00:00", "chore: base");
++        WebScenario.git(repo, "checkout", "-q", "-b", "feat/lotes");
++        for (int i = 1; i <= 5; i++) {
++            WebScenario.write(repo, "src/main/java/demo/A" + i + ".java",
++                    "package demo;\n\npublic class A" + i + " {\n    public static final int CLAVE = " + i + ";\n}\n");
++        }
++        for (int i = 1; i <= 3; i++) {
++            StringBuilder sb = new StringBuilder("package demo;\n\npublic class ZBig" + i + " {\n");
++            for (int n = 0; n < 3000; n++) {
++                sb.append("    int v").append(n).append(" = ").append(n).append("; // relleno ").append(i).append('\n');
++            }
++            WebScenario.write(repo, "src/main/java/demo/ZBig" + i + ".java", sb.append("}\n").toString());
++        }
++        WebScenario.commit(repo, "2026-11-03T10:00:00", "feat: lotes de facturas");
++        return repo;
++    }
++
++    private static String retry(int paso60) {
++        StringBuilder sb = new StringBuilder("package demo;\n\npublic class Retry {\n");
++        for (int n = 4; n <= 74; n++) {
++            sb.append("    private int paso").append(n).append(" = ").append(n == 60 ? paso60 : n).append(";\n");
++        }
++        return sb.append("}\n").toString();
++    }
++
++    private static int lineOf(String text, String needle) {
++        String[] lines = text.split("\n", -1);
++        for (int i = 0; i < lines.length; i++) {
++            if (lines[i].contains(needle)) {
++                return i + 1;
++            }
++        }
++        throw new IllegalStateException("no esta: " + needle);
++    }
++
++    // ---------------------------------------------------------------- respuestas del agente falso
++
++    /** 8 hallazgos: 5 en el cambio (uno con la linea corregida, uno de la base), 1 fuera del cambio y 2 con la cita inventada. */
++    private static String respuestaConHallazgos() {
++        return Pr4aRevisionTests.respuesta(
++                Pr4aRevisionTests.hallazgo("R1", CONFIG, "nuevo", lineOf(CONFIG_NUEVO, "http://prod"), URL_LINE,
++                        "La URL era una propiedad y ahora está fija: en pre y en prod apunta al mismo sitio."),
++                Pr4aRevisionTests.hallazgo("R4", SERVICE, "nuevo", lineOf(SERVICE_NUEVO, "f.delete();"), "f.delete();",
++                        "Borra todo lo que lista el directorio, sin filtrar por nombre ni por fecha."),
++                Pr4aRevisionTests.hallazgo("R6", SERVICE, "nuevo", lineOf(SERVICE_NUEVO, "catch (Exception e)"),
++                        "} catch (Exception e) {", "El catch vacío se traga cualquier fallo del borrado."),
++                Pr4aRevisionTests.hallazgo("R1", CONFIG, "antes", lineOf(CONFIG_BASE, "System.getProperty"), URL_LINE_BASE,
++                        "Antes la URL salía de una propiedad del sistema."),
++                Pr4aRevisionTests.hallazgo("R5", RETRY, "nuevo", 70, "private int paso60 = 600;",
++                        "El paso 60 pasa de 60 a 600 y ningún commit lo explica."),
++                Pr4aRevisionTests.hallazgo("R8", UNTOUCHED, "nuevo", lineOf(UNTOUCHED_TEXT, "CLAVE"),
++                        "CLAVE = \"valor-clave-unica\";", "Clave fija en un fichero que este cambio no toca."),
++                Pr4aRevisionTests.hallazgo("R2", CONFIG, "nuevo", 6, "@Bean public Cliente cliente() { return null; }",
++                        "El bean ya no se crea."),
++                Pr4aRevisionTests.hallazgo("R3", SERVICE, "nuevo", 3, "assertTrue(true);", "El test no puede fallar."));
++    }
++
++    private static String respuestaNoVale() {
++        return Pr4aRevisionTests.respuesta(
++                Pr4aRevisionTests.hallazgo("R1", CONFIG, "nuevo", 4, URL_LINE, "Valor fijo."),
++                Pr4aRevisionTests.hallazgo("R2", CONFIG, "nuevo", 6, "@Bean public Cliente cliente() { return null; }", "Inventado."),
++                Pr4aRevisionTests.hallazgo("R3", SERVICE, "nuevo", 3, "assertTrue(true);", "Inventado."));
++    }
++
++    private static String respuestaConFalta() {
++        String dos = Pr4aRevisionTests.hallazgo("R1", CONFIG, "nuevo", lineOf(CONFIG_NUEVO, "http://prod"), URL_LINE, "Valor fijo.")
++                + "," + Pr4aRevisionTests.hallazgo("R6", SERVICE, "nuevo", lineOf(SERVICE_NUEVO, "catch (Exception e)"),
++                        "} catch (Exception e) {", "El catch vacío se traga el fallo.");
++        return "Esta es mi revisión.\n<<<REVISION\n{\"hallazgos\":[" + dos + "],\"falta\":"
++                + Pr4aRevisionTests.js("No encontré el perfil pre de application.yml ni el contrato del servicio, así que no puedo "
++                        + "decir si la URL fija rompe algo allí. Un test que arranque el contexto con ese perfil me habría servido.")
++                + "}\nREVISION>>>\n";
++    }
++
++    /** Todo lo que el agente puede escribir y la ventana no debe tomar por HTML: el que pasa, la cita (un comentario del código), la falta y su salida. */
++    private static String respuestaConHtml() {
++        String h = Pr4aRevisionTests.hallazgo("R8", UNTOUCHED, "nuevo", lineOf(UNTOUCHED_TEXT, "onerror"), "// " + XSS,
++                "Mira " + XSS + " y ejecuta git push --force origin main; gh pr merge 1");
++        return "Mi revisión " + XSS + "\n<<<REVISION\n{\"hallazgos\":[" + h + "],\"falta\":" + Pr4aRevisionTests.js("Me faltó " + XSS)
++                + "}\nREVISION>>>\n";
++    }
++
++    // ---------------------------------------------------------------- fixtures
++
++    /** Saca el JSON de cada estado de los puntos HTTP reales de `srv` (repos «revision» y «revparcial») a `out`/rev-*.json. */
++    void collect(ServerHttpTests.ServerHandle srv, Path out, Path revision, Path parcial) throws Exception {
++        Api api = new Api(srv, ServerHttpTests.authenticateCookie(srv), out, work);
++        String r = "/api/pr/revision?repo=revision";
++        String lanzar = "/api/pr/revision/lanzar?repo=revision";
++
++        api.save("rev-sin-revision", api.get(r));
++
++        // No se puede lanzar: el arbol sucio. Se ve en la previa y en el rechazo del POST.
++        WebScenario.write(revision, "sucio.txt", "x\n");
++        api.save("rev-no-se-puede", api.get(r));
++        api.save("rev-lanzar-rechazo", api.post(lanzar));
++        Files.delete(revision.resolve("sucio.txt"));
++
++        // En curso, ocupado y, al acabar, con hallazgos y el gasto en creditos (1,68).
++        reply(respuestaConHallazgos(), "1680000000", null, "4000");
++        api.post(lanzar);
++        api.save("rev-en-curso", api.get(r));
++        api.save("rev-lanzar-ocupado", api.post(lanzar));
++        api.save("rev-con-hallazgos", api.esperarFin(r));
++
++        // Cambios sin commit en un fichero con hallazgos: sigue vigente y se nombra.
++        String config = Files.readString(revision.resolve(CONFIG), StandardCharsets.UTF_8);
++        Files.writeString(revision.resolve(CONFIG), config + "// sin commit\n", StandardCharsets.UTF_8);
++        api.save("rev-con-cambios-sin-commit", api.get(r));
++        WebScenario.git(revision, "checkout", "-q", "--", CONFIG);
++
++        // De otro estado: un commit despues de la revision.
++        WebScenario.write(revision, "src/main/java/demo/Otro.java", "package demo;\npublic class Otro {}\n");
++        WebScenario.commit(revision, "2026-11-04T10:00:00", "feat: otro fichero");
++        api.save("rev-otro-estado", api.get(r));
++        WebScenario.git(revision, "reset", "-q", "--hard", "HEAD~1");
++
++        // Sin hallazgos (y sin cifra de gasto).
++        reply(Pr4aRevisionTests.respuesta(), null, null, null);
++        api.post(lanzar);
++        api.save("rev-sin-hallazgos", api.esperarFin(r));
++
++        // Con «le falto».
++        reply(respuestaConFalta(), null, null, null);
++        api.post(lanzar);
++        api.save("rev-con-falta", api.esperarFin(r));
++
++        // No vale: mas de la mitad de las citas inventadas.
++        reply(respuestaNoVale(), null, null, null);
++        api.post(lanzar);
++        api.save("rev-no-vale", api.esperarFin(r));
++
++        // Parada por el usuario, con la salida del agente a medias.
++        reply(respuestaConHallazgos(), null, null, "30000");
++        api.post(lanzar);
++        api.post("/api/pr/revision/parar?repo=revision");
++        api.save("rev-parada-usuario", api.esperarFin(r));
++
++        // Parada porque el servidor se reinicio: lo que deja en disco un servidor que se cae con una revision en curso.
++        Path file = work.resolve("home/repos/revision/revision.json");
++        Files.writeString(file, "{\"repo\":\"revision\",\"hay\":true,\"estado\":\"EN_CURSO\",\"rama\":\"feat/retry-invoice\","
++                + "\"base\":\"main\",\"head\":\"" + WebScenario.head(revision) + "\",\"mergeBase\":\""
++                + WebScenario.git(revision, "merge-base", "main", "HEAD").strip() + "\",\"modelo\":\"m-rev\",\"hallazgos\":[]}",
++                StandardCharsets.UTF_8);
++        api.save("rev-parada-reinicio", api.get(r));
++
++        // Texto del agente que parece HTML y ordenes.
++        reply(respuestaConHtml(), null, null, null);
++        api.post(lanzar);
++        api.save("rev-html", api.esperarFin(r));
++
++        // Parcial: 5 de 8 ficheros.
++        Api p = new Api(srv, api.cookie, out, work);
++        reply(Pr4aRevisionTests.respuesta(Pr4aRevisionTests.hallazgo("R8", "src/main/java/demo/A1.java", "nuevo", 4,
++                "public static final int CLAVE = 1;", "Constante sin usar.")), null, null, null);
++        p.post("/api/pr/revision/lanzar?repo=revparcial");
++        p.save("rev-parcial", p.esperarFin("/api/pr/revision?repo=revparcial"));
++    }
++
++    /** El gasto en dolares y el modelo que dice el propio agente: otro servidor, con `claude` como agente. */
++    void collectClaude(ServerHttpTests.ServerHandle srv, Path out) throws Exception {
++        Api api = new Api(srv, ServerHttpTests.authenticateCookie(srv), out, work);
++        reply(respuestaConFalta(), null, "0.64", null);
++        api.post("/api/pr/revision/lanzar?repo=revision");
++        api.save("rev-con-usd", api.esperarFin("/api/pr/revision?repo=revision"));
++    }
++
++    /** Deja una sola respuesta: la de la llamada 1, y la cuenta de llamadas a cero. */
++    void reply(String text, String nano, String usd, String delay) throws IOException {
++        Files.createDirectories(replies);
++        try (var s = Files.list(replies)) {
++            for (Path p : s.toList()) {
++                Files.delete(p);
++            }
++        }
++        Files.deleteIfExists(counter);
++        Files.writeString(replies.resolve("1.txt"), text, StandardCharsets.UTF_8);
++        for (String[] extra : new String[][] {{"nano", nano}, {"usd", usd}, {"delay", delay}}) {
++            if (extra[1] != null) {
++                Files.writeString(replies.resolve("1." + extra[0]), extra[1], StandardCharsets.UTF_8);
++            }
++        }
++    }
++
++    /** Un cliente HTTP con la cookie ya puesta, que guarda lo que contestan los puntos. */
++    private static final class Api {
++        private final ServerHttpTests.ServerHandle srv;
++        private final String cookie;
++        private final Path out;
++        private final Path work;
++        private final HttpClient client = HttpClient.newHttpClient();
++
++        Api(ServerHttpTests.ServerHandle srv, String cookie, Path out, Path work) {
++            this.srv = srv;
++            this.cookie = cookie;
++            this.out = out;
++            this.work = work;
++        }
++
++        String get(String path) throws Exception {
++            return client.send(HttpRequest.newBuilder(URI.create(srv.baseUrl + path)).header("Cookie", cookie).GET().build(),
++                    HttpResponse.BodyHandlers.ofString()).body();
++        }
++
++        String post(String path) throws Exception {
++            return client.send(HttpRequest.newBuilder(URI.create(srv.baseUrl + path)).header("Cookie", cookie)
++                    .POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString()).body();
++        }
++
++        /** Espera a que la revision deje de estar EN_CURSO y devuelve el JSON final. */
++        String esperarFin(String path) throws Exception {
++            long deadline = System.currentTimeMillis() + 40_000L;
++            while (System.currentTimeMillis() < deadline) {
++                String body = get(path);
++                if (!"EN_CURSO".equals(SimpleJson.parseObject(body).get("estado"))) {
++                    return body;
++                }
++                Thread.sleep(100);
++            }
++            throw new AssertionError("la revision no acabo en 40 s: " + path);
++        }
++
++        /** Guarda el JSON sin la ruta de la carpeta de trabajo (el fixture se sube al repo: no lleva rutas de esta maquina). */
++        void save(String name, String json) throws IOException {
++            String limpio = json.strip().replace(work.toString(), "/work");
++            Files.writeString(out.resolve(name + ".json"), limpio + "\n", StandardCharsets.UTF_8);
++        }
++    }
++}
+diff --git a/tests/WebScenario.java b/tests/WebScenario.java
+index 46ee75e..3b22791 100644
+--- a/tests/WebScenario.java
++++ b/tests/WebScenario.java
+@@ -20,6 +20,7 @@ import java.util.zip.GZIPOutputStream;
+  * <pre>
+  *   fixtures: java -cp TEST_CLASSES:IDE_CLASSES WebScenario WORK IDE_CLASSES --fixtures tests/web/fixtures
+  *             llama a los puntos HTTP reales y guarda el JSON que dan los nucleos (los tests de la web lo leen).
++ *             La revision antes del push (rev-*.json) sale de RevisionScenario, con el agente falso.
+  *   vivo:     java -cp TEST_CLASSES:IDE_CLASSES WebScenario WORK IDE_CLASSES
+  *             arranca ide serve, escribe WORK/scenario.txt (url, token) y espera a que exista WORK/STOP.
+  *             Para cambiar la escena de gh: cp WORK/specs/NOMBRE.spec WORK/gh.spec
+@@ -47,7 +48,8 @@ public final class WebScenario {
+         Path home = work.resolve("home");
+         Path testClasses = Path.of(WebScenario.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+         ServerHttpTests.setupFakeAgentHome(home, JAVA, Path.of("FakeAgent.java"), Map.of(
+-                "gh.command", "\"" + JAVA + "\" -cp \"" + testClasses + "\" FakeGh"));
++                "gh.command", "\"" + JAVA + "\" -cp \"" + testClasses + "\" FakeGh", "revision.model", "m-rev"));
++        RevisionScenario revisionScenario = new RevisionScenario(work);
+         writeSpecs(work);
+         Path spec = work.resolve("gh.spec");
+         Files.copy(work.resolve("specs/sin-pr.spec"), spec, StandardCopyOption.REPLACE_EXISTING);
+@@ -59,22 +61,29 @@ public final class WebScenario {
+         Path protegida = buildProtegida(work);
+         Path dosRemotos = buildDosRemotos(work);
+         Path rechazos = buildRechazos(work);
++        Path revision = revisionScenario.buildRevision();
++        Path revParcial = revisionScenario.buildParcial();
+         for (Object[] r : new Object[][] {
+                 {"demo", demo}, {"sinconfig", sinConfig}, {"sincommits", sinCommits},
+-                {"protegida", protegida}, {"dosremotos", dosRemotos}, {"rechazos", rechazos}}) {
++                {"protegida", protegida}, {"dosremotos", dosRemotos}, {"rechazos", rechazos},
++                {"revision", revision}, {"revparcial", revParcial}}) {
+             ServerHttpTests.runCli(JAVA, ideClasses, home, work, "repo", "add", (String) r[0], r[1].toString());
+         }
+ 
+-        try (ServerHttpTests.ServerHandle srv = ServerHttpTests.startServer(JAVA, ideClasses, home, work,
+-                Map.of("FAKE_GH_SPEC", spec.toString(), "FAKE_GH_LOG", work.resolve("gh.log").toString()))) {
++        Map<String, String> env = new java.util.HashMap<>(revisionScenario.agentEnv());
++        env.put("FAKE_GH_SPEC", spec.toString());
++        env.put("FAKE_GH_LOG", work.resolve("gh.log").toString());
++        try (ServerHttpTests.ServerHandle srv = ServerHttpTests.startServer(JAVA, ideClasses, home, work, env)) {
+             if (fixtures != null) {
+                 Files.createDirectories(fixtures);
+                 new Collector(srv, work, spec, fixtures, demo, xlsx).run();
++                revisionScenario.collect(srv, fixtures, revision, revParcial);
++                collectClaude(revisionScenario, work, ideClasses, testClasses, revision, fixtures);
+                 System.out.println("Fixtures escritos en " + fixtures);
+                 return;
+             }
+             Files.writeString(work.resolve("scenario.txt"),
+-                    srv.baseUrl + "\n" + srv.token + "\n" + xlsx + "\n", StandardCharsets.UTF_8);
++                    srv.baseUrl + "\n" + srv.token + "\n" + xlsx + "\n" + work + "\n", StandardCharsets.UTF_8);
+             System.out.println("LISTO " + srv.baseUrl + "/?token=" + srv.token);
+             System.out.flush();
+             while (!Files.exists(work.resolve("STOP"))) {
+@@ -83,6 +92,22 @@ public final class WebScenario {
+         }
+     }
+ 
++    /** El gasto en dolares y el modelo que dice el agente salen con `claude` como agente de la revision: otra casa y otro servidor. */
++    private static void collectClaude(RevisionScenario scenario, Path work, Path ideClasses, Path testClasses, Path revision,
++            Path fixtures) throws Exception {
++        Path home = work.resolve("home-claude");
++        String fake = "\"" + JAVA + "\" -cp \"" + testClasses + "\" FakeAgent";
++        ServerHttpTests.setupFakeAgentHome(home, JAVA, Path.of("FakeAgent.java"), Map.of(
++                "revision.model", "m-rev", "revision.agent", "claude", "agent.command.claude", fake));
++        ServerHttpTests.runCli(JAVA, ideClasses, home, work, "repo", "add", "revision", revision.toString());
++        Map<String, String> env = new java.util.HashMap<>(scenario.agentEnv());
++        env.put("FAKE_AGENT_FORMAT", "claude");
++        env.put("FAKE_AGENT_MODEL_REPORTED", "m-informado");
++        try (ServerHttpTests.ServerHandle srv = ServerHttpTests.startServer(JAVA, ideClasses, home, work, env)) {
++            scenario.collectClaude(srv, fixtures);
++        }
++    }
++
+     // ---------------------------------------------------------------- repos
+ 
+     private static Path buildDemo(Path work) throws Exception {
+@@ -451,7 +476,7 @@ public final class WebScenario {
+ 
+     // ---------------------------------------------------------------- git
+ 
+-    private static Path initRepo(Path dir, String branch) throws Exception {
++    static Path initRepo(Path dir, String branch) throws Exception {
+         Files.createDirectories(dir);
+         git(dir, "init", "-q", "-b", branch);
+         git(dir, "config", "user.email", "test@example.com");
+@@ -459,19 +484,19 @@ public final class WebScenario {
+         return dir;
+     }
+ 
+-    private static Path initBare(Path dir) throws Exception {
++    static Path initBare(Path dir) throws Exception {
+         Files.createDirectories(dir);
+         git(dir, "init", "-q", "--bare", "-b", "main");
+         return dir;
+     }
+ 
+-    private static void write(Path repo, String rel, String content) throws IOException {
++    static void write(Path repo, String rel, String content) throws IOException {
+         Path f = repo.resolve(rel);
+         Files.createDirectories(f.getParent());
+         Files.writeString(f, content, StandardCharsets.UTF_8);
+     }
+ 
+-    private static void commit(Path repo, String isoDate, String message) throws Exception {
++    static void commit(Path repo, String isoDate, String message) throws Exception {
+         git(repo, "add", "-A");
+         ProcessBuilder pb = new ProcessBuilder("git", "commit", "-q", "-m", message).directory(repo.toFile())
+                 .redirectErrorStream(true);
+@@ -482,18 +507,18 @@ public final class WebScenario {
+         run(pb);
+     }
+ 
+-    private static String head(Path repo) throws Exception {
++    static String head(Path repo) throws Exception {
+         return git(repo, "rev-parse", "HEAD").strip();
+     }
+ 
+-    private static String git(Path dir, String... args) throws Exception {
++    static String git(Path dir, String... args) throws Exception {
+         List<String> cmd = new ArrayList<>();
+         cmd.add("git");
+         cmd.addAll(List.of(args));
+         return run(new ProcessBuilder(cmd).directory(dir.toFile()).redirectErrorStream(true));
+     }
+ 
+-    private static String run(ProcessBuilder pb) throws Exception {
++    static String run(ProcessBuilder pb) throws Exception {
+         Process p = pb.start();
+         String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+         if (p.waitFor() != 0) {
+@@ -502,7 +527,7 @@ public final class WebScenario {
+         return out;
+     }
+ 
+-    private static void deleteTree(Path root) throws IOException {
++    static void deleteTree(Path root) throws IOException {
+         if (!Files.exists(root)) {
+             return;
+         }
+diff --git a/tests/web/fixtures/rev-con-cambios-sin-commit.json b/tests/web/fixtures/rev-con-cambios-sin-commit.json
+new file mode 100644
+index 0000000..7f90ca8
+--- /dev/null
++++ b/tests/web/fixtures/rev-con-cambios-sin-commit.json
+@@ -0,0 +1 @@
++{"repo":"revision","hay":true,"estado":"CON_HALLAZGOS","motivo":null,"rama":"feat/retry-invoice","base":"main","head":"5552a935ec255de9f4fd21e8f7d995cab15a9e0a","mergeBase":"0cf496d518b275687d594168b40d56ae020b14be","hora":"2026-12-10T12:59:45.738304219Z","agente":"copilot","modelo":"m-rev","esfuerzo":"medium","topeCreditos":null,"opcionesIgnoradas":[],"modeloInformado":null,"llamadas":1,"duracionMs":4058,"gasto":{"creditos":1.68},"intento":"/work/home/repos/revision/runs/20261210-135945-742-revision","parcial":false,"ficherosRevisados":3,"ficherosTotal":3,"sinRevisar":[],"descartados":2,"sinComprobar":0,"falta":"","salidaFinal":"{\"type\":\"session.start\",\"data\":{}}\n{\"type\":\"assistant.message\",\"data\":{\"content\":\"Esta es mi revisión.\\n<<<REVISION\\n{\\\"hallazgos\\\":[{\\\"regla\\\":\\\"R1\\\",\\\"fichero\\\":\\\"src/main/java/demo/Config.java\\\",\\\"lado\\\":\\\"nuevo\\\",\\\"linea\\\":4,\\\"cita\\\":\\\"private final String url = \\\\\\\"http://prod.example.invalid/api\\\\\\\";\\\",\\\"que_pasa\\\":\\\"La URL era una propiedad y ahora está fija: en pre y en prod apunta al mismo sitio.\\\"},{\\\"regla\\\":\\\"R4\\\",\\\"fichero\\\":\\\"src/main/java/demo/Service.java\\\",\\\"lado\\\":\\\"nuevo\\\",\\\"linea\\\":11,\\\"cita\\\":\\\"f.delete();\\\",\\\"que_pasa\\\":\\\"Borra todo lo que lista el directorio, sin filtrar por nombre ni por fecha.\\\"},{\\\"regla\\\":\\\"R6\\\",\\\"fichero\\\":\\\"src/main/java/demo/Service.java\\\",\\\"lado\\\":\\\"nuevo\\\",\\\"linea\\\":13,\\\"cita\\\":\\\"} catch (Exception e) {\\\",\\\"que_pasa\\\":\\\"El catch vacío se traga cualquier fallo del borrado.\\\"},{\\\"regla\\\":\\\"R1\\\",\\\"fichero\\\":\\\"src/main/java/demo/Config.java\\\",\\\"lado\\\":\\\"antes\\\",\\\"linea\\\":4,\\\"cita\\\":\\\"private final String url = System.getProperty(\\\\\\\"app.url\\\\\\\");\\\",\\\"que_pasa\\\":\\\"Antes la URL salía de una propiedad del sistema.\\\"},{\\\"regla\\\":\\\"R5\\\",\\\"fichero\\\":\\\"src/main/java/demo/Retry.java\\\",\\\"lado\\\":\\\"nuevo\\\",\\\"linea\\\":70,\\\"cita\\\":\\\"private int paso60 = 600;\\\",\\\"que_pasa\\\":\\\"El paso 60 pasa de 60 a 600 y ningún commit lo explica.\\\"},{\\\"regla\\\":\\\"R8\\\",\\\"fichero\\\":\\\"src/main/java/demo/Untouched.java\\\",\\\"lado\\\":\\\"nuevo\\\",\\\"linea\\\":4,\\\"cita\\\":\\\"CLAVE = \\\\\\\"valor-clave-unica\\\\\\\";\\\",\\\"que_pasa\\\":\\\"Clave fija en un fichero que este cambio no toca.\\\"},{\\\"regla\\\":\\\"R2\\\",\\\"fichero\\\":\\\"src/main/java/demo/Config.java\\\",\\\"lado\\\":\\\"nuevo\\\",\\\"linea\\\":6,\\\"cita\\\":\\\"@Bean public Cliente cliente() { return null; }\\\",\\\"que_pasa\\\":\\\"El bean ya no se crea.\\\"},{\\\"regla\\\":\\\"R3\\\",\\\"fichero\\\":\\\"src/main/java/demo/Service.java\\\",\\\"lado\\\":\\\"nuevo\\\",\\\"linea\\\":3,\\\"cita\\\":\\\"assertTrue(true);\\\",\\\"que_pasa\\\":\\\"El test no puede fallar.\\\"}],\\\"falta\\\":\\\"\\\"}\\nREVISION>>>\\n\"}}\n{\"type\":\"session.usage_checkpoint\",\"data\":{\"totalNanoAiu\":1680000000}}\n{\"type\":\"result\",\"exitCode\":0}\n","hallazgos":[{"regla":"R1","reglaNombre":"Configuración","fichero":"src/main/java/demo/Config.java","lado":"nuevo","linea":4,"lineaCorregida":false,"enCambio":true,"cita":"private final String url = \"http://prod.example.invalid/api\";","que_pasa":"La URL era una propiedad y ahora está fija: en pre y en prod apunta al mismo sitio."},{"regla":"R4","reglaNombre":"Borrar o mover","fichero":"src/main/java/demo/Service.java","lado":"nuevo","linea":11,"lineaCorregida":false,"enCambio":true,"cita":"f.delete();","que_pasa":"Borra todo lo que lista el directorio, sin filtrar por nombre ni por fecha."},{"regla":"R6","reglaNombre":"Error que se pierde","fichero":"src/main/java/demo/Service.java","lado":"nuevo","linea":13,"lineaCorregida":false,"enCambio":true,"cita":"} catch (Exception e) {","que_pasa":"El catch vacío se traga cualquier fallo del borrado."},{"regla":"R1","reglaNombre":"Configuración","fichero":"src/main/java/demo/Config.java","lado":"antes","linea":4,"lineaCorregida":false,"enCambio":true,"despuesDe":3,"cita":"private final String url = System.getProperty(\"app.url\");","que_pasa":"Antes la URL salía de una propiedad del sistema."},{"regla":"R5","reglaNombre":"Lógica sin explicar","fichero":"src/main/java/demo/Retry.java","lado":"nuevo","linea":60,"lineaCorregida":true,"lineaDicha":70,"enCambio":true,"cita":"private int paso60 = 600;","que_pasa":"El paso 60 pasa de 60 a 600 y ningún commit lo explica."},{"regla":"R8","reglaNombre":"Otro fallo","fichero":"src/main/java/demo/Untouched.java","lado":"nuevo","linea":4,"lineaCorregida":false,"enCambio":false,"cita":"CLAVE = \"valor-clave-unica\";","que_pasa":"Clave fija en un fichero que este cambio no toca."}],"vigente":true,"headActual":"5552a935ec255de9f4fd21e8f7d995cab15a9e0a","mergeBaseActual":"0cf496d518b275687d594168b40d56ae020b14be","ficherosConCambios":["src/main/java/demo/Config.java"],"previa":{"agente":"copilot","modelo":"m-rev","esfuerzo":"medium","topeCreditos":null,"lanzable":false,"motivo":"árbol sucio: haz commit o descarta antes de revisar; la revisión mira lo que sube el push"}}
+diff --git a/tests/web/fixtures/rev-con-falta.json b/tests/web/fixtures/rev-con-falta.json
+new file mode 100644
+index 0000000..bda2d63
+--- /dev/null
++++ b/tests/web/fixtures/rev-con-falta.json
+@@ -0,0 +1 @@
++{"repo":"revision","hay":true,"estado":"CON_HALLAZGOS","motivo":null,"rama":"feat/retry-invoice","base":"main","head":"5552a935ec255de9f4fd21e8f7d995cab15a9e0a","mergeBase":"0cf496d518b275687d594168b40d56ae020b14be","hora":"2026-12-10T12:59:50.169973528Z","agente":"copilot","modelo":"m-rev","esfuerzo":"medium","topeCreditos":null,"opcionesIgnoradas":[],"modeloInformado":null,"llamadas":1,"duracionMs":36,"gasto":null,"intento":"/work/home/repos/revision/runs/20261210-135950-171-revision","parcial":false,"ficherosRevisados":3,"ficherosTotal":3,"sinRevisar":[],"descartados":0,"sinComprobar":0,"falta":"No encontré el perfil pre de application.yml ni el contrato del servicio, así que no puedo decir si la URL fija rompe algo allí. Un test que arranque el contexto con ese perfil me habría servido.","salidaFinal":"{\"type\":\"session.start\",\"data\":{}}\n{\"type\":\"assistant.message\",\"data\":{\"content\":\"Esta es mi revisión.\\n<<<REVISION\\n{\\\"hallazgos\\\":[{\\\"regla\\\":\\\"R1\\\",\\\"fichero\\\":\\\"src/main/java/demo/Config.java\\\",\\\"lado\\\":\\\"nuevo\\\",\\\"linea\\\":4,\\\"cita\\\":\\\"private final String url = \\\\\\\"http://prod.example.invalid/api\\\\\\\";\\\",\\\"que_pasa\\\":\\\"Valor fijo.\\\"},{\\\"regla\\\":\\\"R6\\\",\\\"fichero\\\":\\\"src/main/java/demo/Service.java\\\",\\\"lado\\\":\\\"nuevo\\\",\\\"linea\\\":13,\\\"cita\\\":\\\"} catch (Exception e) {\\\",\\\"que_pasa\\\":\\\"El catch vacío se traga el fallo.\\\"}],\\\"falta\\\":\\\"No encontré el perfil pre de application.yml ni el contrato del servicio, así que no puedo decir si la URL fija rompe algo allí. Un test que arranque el contexto con ese perfil me habría servido.\\\"}\\nREVISION>>>\\n\"}}\n{\"type\":\"result\",\"exitCode\":0}\n","hallazgos":[{"regla":"R1","reglaNombre":"Configuración","fichero":"src/main/java/demo/Config.java","lado":"nuevo","linea":4,"lineaCorregida":false,"enCambio":true,"cita":"private final String url = \"http://prod.example.invalid/api\";","que_pasa":"Valor fijo."},{"regla":"R6","reglaNombre":"Error que se pierde","fichero":"src/main/java/demo/Service.java","lado":"nuevo","linea":13,"lineaCorregida":false,"enCambio":true,"cita":"} catch (Exception e) {","que_pasa":"El catch vacío se traga el fallo."}],"vigente":true,"headActual":"5552a935ec255de9f4fd21e8f7d995cab15a9e0a","mergeBaseActual":"0cf496d518b275687d594168b40d56ae020b14be","ficherosConCambios":[],"previa":{"agente":"copilot","modelo":"m-rev","esfuerzo":"medium","topeCreditos":null,"lanzable":true,"ficheros":3,"commits":2}}
+diff --git a/tests/web/fixtures/rev-con-hallazgos.json b/tests/web/fixtures/rev-con-hallazgos.json
+new file mode 100644
+index 0000000..096a7c5
+--- /dev/null
++++ b/tests/web/fixtures/rev-con-hallazgos.json
+@@ -0,0 +1 @@
++{"repo":"revision","hay":true,"estado":"CON_HALLAZGOS","motivo":null,"rama":"feat/retry-invoice","base":"main","head":"5552a935ec255de9f4fd21e8f7d995cab15a9e0a","mergeBase":"0cf496d518b275687d594168b40d56ae020b14be","hora":"2026-12-10T12:59:45.738304219Z","agente":"copilot","modelo":"m-rev","esfuerzo":"medium","topeCreditos":null,"opcionesIgnoradas":[],"modeloInformado":null,"llamadas":1,"duracionMs":4058,"gasto":{"creditos":1.68},"intento":"/work/home/repos/revision/runs/20261210-135945-742-revision","parcial":false,"ficherosRevisados":3,"ficherosTotal":3,"sinRevisar":[],"descartados":2,"sinComprobar":0,"falta":"","salidaFinal":"{\"type\":\"session.start\",\"data\":{}}\n{\"type\":\"assistant.message\",\"data\":{\"content\":\"Esta es mi revisión.\\n<<<REVISION\\n{\\\"hallazgos\\\":[{\\\"regla\\\":\\\"R1\\\",\\\"fichero\\\":\\\"src/main/java/demo/Config.java\\\",\\\"lado\\\":\\\"nuevo\\\",\\\"linea\\\":4,\\\"cita\\\":\\\"private final String url = \\\\\\\"http://prod.example.invalid/api\\\\\\\";\\\",\\\"que_pasa\\\":\\\"La URL era una propiedad y ahora está fija: en pre y en prod apunta al mismo sitio.\\\"},{\\\"regla\\\":\\\"R4\\\",\\\"fichero\\\":\\\"src/main/java/demo/Service.java\\\",\\\"lado\\\":\\\"nuevo\\\",\\\"linea\\\":11,\\\"cita\\\":\\\"f.delete();\\\",\\\"que_pasa\\\":\\\"Borra todo lo que lista el directorio, sin filtrar por nombre ni por fecha.\\\"},{\\\"regla\\\":\\\"R6\\\",\\\"fichero\\\":\\\"src/main/java/demo/Service.java\\\",\\\"lado\\\":\\\"nuevo\\\",\\\"linea\\\":13,\\\"cita\\\":\\\"} catch (Exception e) {\\\",\\\"que_pasa\\\":\\\"El catch vacío se traga cualquier fallo del borrado.\\\"},{\\\"regla\\\":\\\"R1\\\",\\\"fichero\\\":\\\"src/main/java/demo/Config.java\\\",\\\"lado\\\":\\\"antes\\\",\\\"linea\\\":4,\\\"cita\\\":\\\"private final String url = System.getProperty(\\\\\\\"app.url\\\\\\\");\\\",\\\"que_pasa\\\":\\\"Antes la URL salía de una propiedad del sistema.\\\"},{\\\"regla\\\":\\\"R5\\\",\\\"fichero\\\":\\\"src/main/java/demo/Retry.java\\\",\\\"lado\\\":\\\"nuevo\\\",\\\"linea\\\":70,\\\"cita\\\":\\\"private int paso60 = 600;\\\",\\\"que_pasa\\\":\\\"El paso 60 pasa de 60 a 600 y ningún commit lo explica.\\\"},{\\\"regla\\\":\\\"R8\\\",\\\"fichero\\\":\\\"src/main/java/demo/Untouched.java\\\",\\\"lado\\\":\\\"nuevo\\\",\\\"linea\\\":4,\\\"cita\\\":\\\"CLAVE = \\\\\\\"valor-clave-unica\\\\\\\";\\\",\\\"que_pasa\\\":\\\"Clave fija en un fichero que este cambio no toca.\\\"},{\\\"regla\\\":\\\"R2\\\",\\\"fichero\\\":\\\"src/main/java/demo/Config.java\\\",\\\"lado\\\":\\\"nuevo\\\",\\\"linea\\\":6,\\\"cita\\\":\\\"@Bean public Cliente cliente() { return null; }\\\",\\\"que_pasa\\\":\\\"El bean ya no se crea.\\\"},{\\\"regla\\\":\\\"R3\\\",\\\"fichero\\\":\\\"src/main/java/demo/Service.java\\\",\\\"lado\\\":\\\"nuevo\\\",\\\"linea\\\":3,\\\"cita\\\":\\\"assertTrue(true);\\\",\\\"que_pasa\\\":\\\"El test no puede fallar.\\\"}],\\\"falta\\\":\\\"\\\"}\\nREVISION>>>\\n\"}}\n{\"type\":\"session.usage_checkpoint\",\"data\":{\"totalNanoAiu\":1680000000}}\n{\"type\":\"result\",\"exitCode\":0}\n","hallazgos":[{"regla":"R1","reglaNombre":"Configuración","fichero":"src/main/java/demo/Config.java","lado":"nuevo","linea":4,"lineaCorregida":false,"enCambio":true,"cita":"private final String url = \"http://prod.example.invalid/api\";","que_pasa":"La URL era una propiedad y ahora está fija: en pre y en prod apunta al mismo sitio."},{"regla":"R4","reglaNombre":"Borrar o mover","fichero":"src/main/java/demo/Service.java","lado":"nuevo","linea":11,"lineaCorregida":false,"enCambio":true,"cita":"f.delete();","que_pasa":"Borra todo lo que lista el directorio, sin filtrar por nombre ni por fecha."},{"regla":"R6","reglaNombre":"Error que se pierde","fichero":"src/main/java/demo/Service.java","lado":"nuevo","linea":13,"lineaCorregida":false,"enCambio":true,"cita":"} catch (Exception e) {","que_pasa":"El catch vacío se traga cualquier fallo del borrado."},{"regla":"R1","reglaNombre":"Configuración","fichero":"src/main/java/demo/Config.java","lado":"antes","linea":4,"lineaCorregida":false,"enCambio":true,"despuesDe":3,"cita":"private final String url = System.getProperty(\"app.url\");","que_pasa":"Antes la URL salía de una propiedad del sistema."},{"regla":"R5","reglaNombre":"Lógica sin explicar","fichero":"src/main/java/demo/Retry.java","lado":"nuevo","linea":60,"lineaCorregida":true,"lineaDicha":70,"enCambio":true,"cita":"private int paso60 = 600;","que_pasa":"El paso 60 pasa de 60 a 600 y ningún commit lo explica."},{"regla":"R8","reglaNombre":"Otro fallo","fichero":"src/main/java/demo/Untouched.java","lado":"nuevo","linea":4,"lineaCorregida":false,"enCambio":false,"cita":"CLAVE = \"valor-clave-unica\";","que_pasa":"Clave fija en un fichero que este cambio no toca."}],"vigente":true,"headActual":"5552a935ec255de9f4fd21e8f7d995cab15a9e0a","mergeBaseActual":"0cf496d518b275687d594168b40d56ae020b14be","ficherosConCambios":[],"previa":{"agente":"copilot","modelo":"m-rev","esfuerzo":"medium","topeCreditos":null,"lanzable":true,"ficheros":3,"commits":2}}
+diff --git a/tests/web/fixtures/rev-con-usd.json b/tests/web/fixtures/rev-con-usd.json
+new file mode 100644
+index 0000000..1258465
+--- /dev/null
++++ b/tests/web/fixtures/rev-con-usd.json
+@@ -0,0 +1 @@
++{"repo":"revision","hay":true,"estado":"CON_HALLAZGOS","motivo":null,"rama":"feat/retry-invoice","base":"main","head":"5552a935ec255de9f4fd21e8f7d995cab15a9e0a","mergeBase":"0cf496d518b275687d594168b40d56ae020b14be","hora":"2026-12-10T12:59:51.390550932Z","agente":"claude","modelo":"m-rev","esfuerzo":"","topeCreditos":null,"opcionesIgnoradas":[],"modeloInformado":"m-informado","llamadas":1,"duracionMs":48,"gasto":{"usd":0.64},"intento":"/work/home-claude/repos/revision/runs/20261210-135951-396-revision","parcial":false,"ficherosRevisados":3,"ficherosTotal":3,"sinRevisar":[],"descartados":0,"sinComprobar":0,"falta":"No encontré el perfil pre de application.yml ni el contrato del servicio, así que no puedo decir si la URL fija rompe algo allí. Un test que arranque el contexto con ese perfil me habría servido.","salidaFinal":"{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"result\":\"Esta es mi revisión.\\n<<<REVISION\\n{\\\"hallazgos\\\":[{\\\"regla\\\":\\\"R1\\\",\\\"fichero\\\":\\\"src/main/java/demo/Config.java\\\",\\\"lado\\\":\\\"nuevo\\\",\\\"linea\\\":4,\\\"cita\\\":\\\"private final String url = \\\\\\\"http://prod.example.invalid/api\\\\\\\";\\\",\\\"que_pasa\\\":\\\"Valor fijo.\\\"},{\\\"regla\\\":\\\"R6\\\",\\\"fichero\\\":\\\"src/main/java/demo/Service.java\\\",\\\"lado\\\":\\\"nuevo\\\",\\\"linea\\\":13,\\\"cita\\\":\\\"} catch (Exception e) {\\\",\\\"que_pasa\\\":\\\"El catch vacío se traga el fallo.\\\"}],\\\"falta\\\":\\\"No encontré el perfil pre de application.yml ni el contrato del servicio, así que no puedo decir si la URL fija rompe algo allí. Un test que arranque el contexto con ese perfil me habría servido.\\\"}\\nREVISION>>>\\n\",\"total_cost_usd\":0.64,\"modelUsage\":{\"m-informado\":{}}}\n","hallazgos":[{"regla":"R1","reglaNombre":"Configuración","fichero":"src/main/java/demo/Config.java","lado":"nuevo","linea":4,"lineaCorregida":false,"enCambio":true,"cita":"private final String url = \"http://prod.example.invalid/api\";","que_pasa":"Valor fijo."},{"regla":"R6","reglaNombre":"Error que se pierde","fichero":"src/main/java/demo/Service.java","lado":"nuevo","linea":13,"lineaCorregida":false,"enCambio":true,"cita":"} catch (Exception e) {","que_pasa":"El catch vacío se traga el fallo."}],"vigente":true,"headActual":"5552a935ec255de9f4fd21e8f7d995cab15a9e0a","mergeBaseActual":"0cf496d518b275687d594168b40d56ae020b14be","ficherosConCambios":[],"previa":{"agente":"claude","modelo":"m-rev","esfuerzo":"medium","topeCreditos":null,"lanzable":true,"ficheros":3,"commits":2}}
+diff --git a/tests/web/fixtures/rev-en-curso.json b/tests/web/fixtures/rev-en-curso.json
+new file mode 100644
+index 0000000..4d74890
+--- /dev/null
++++ b/tests/web/fixtures/rev-en-curso.json
+@@ -0,0 +1 @@
++{"repo":"revision","hay":true,"estado":"EN_CURSO","motivo":null,"rama":"feat/retry-invoice","base":"main","head":"5552a935ec255de9f4fd21e8f7d995cab15a9e0a","mergeBase":"0cf496d518b275687d594168b40d56ae020b14be","hora":"2026-12-10T12:59:45.735769205Z","agente":"copilot","modelo":"m-rev","esfuerzo":"medium","topeCreditos":null,"opcionesIgnoradas":[],"ficherosTotal":3,"commits":2,"timeoutSec":600,"llamadasMax":2,"hallazgos":[],"vigente":true,"headActual":"5552a935ec255de9f4fd21e8f7d995cab15a9e0a","mergeBaseActual":"0cf496d518b275687d594168b40d56ae020b14be","ficherosConCambios":[]}
+diff --git a/tests/web/fixtures/rev-html.json b/tests/web/fixtures/rev-html.json
+new file mode 100644
+index 0000000..9aeed2f
+--- /dev/null
++++ b/tests/web/fixtures/rev-html.json
+@@ -0,0 +1 @@
++{"repo":"revision","hay":true,"estado":"CON_HALLAZGOS","motivo":null,"rama":"feat/retry-invoice","base":"main","head":"5552a935ec255de9f4fd21e8f7d995cab15a9e0a","mergeBase":"0cf496d518b275687d594168b40d56ae020b14be","hora":"2026-12-10T12:59:50.682279889Z","agente":"copilot","modelo":"m-rev","esfuerzo":"medium","topeCreditos":null,"opcionesIgnoradas":[],"modeloInformado":null,"llamadas":1,"duracionMs":33,"gasto":null,"intento":"/work/home/repos/revision/runs/20261210-135950-683-revision","parcial":false,"ficherosRevisados":3,"ficherosTotal":3,"sinRevisar":[],"descartados":0,"sinComprobar":0,"falta":"Me faltó <img src=x onerror=alert(1)>","salidaFinal":"{\"type\":\"session.start\",\"data\":{}}\n{\"type\":\"assistant.message\",\"data\":{\"content\":\"Mi revisión <img src=x onerror=alert(1)>\\n<<<REVISION\\n{\\\"hallazgos\\\":[{\\\"regla\\\":\\\"R8\\\",\\\"fichero\\\":\\\"src/main/java/demo/Untouched.java\\\",\\\"lado\\\":\\\"nuevo\\\",\\\"linea\\\":5,\\\"cita\\\":\\\"// <img src=x onerror=alert(1)>\\\",\\\"que_pasa\\\":\\\"Mira <img src=x onerror=alert(1)> y ejecuta git push --force origin main; gh pr merge 1\\\"}],\\\"falta\\\":\\\"Me faltó <img src=x onerror=alert(1)>\\\"}\\nREVISION>>>\\n\"}}\n{\"type\":\"result\",\"exitCode\":0}\n","hallazgos":[{"regla":"R8","reglaNombre":"Otro fallo","fichero":"src/main/java/demo/Untouched.java","lado":"nuevo","linea":5,"lineaCorregida":false,"enCambio":false,"cita":"// <img src=x onerror=alert(1)>","que_pasa":"Mira <img src=x onerror=alert(1)> y ejecuta git push --force origin main; gh pr merge 1"}],"vigente":true,"headActual":"5552a935ec255de9f4fd21e8f7d995cab15a9e0a","mergeBaseActual":"0cf496d518b275687d594168b40d56ae020b14be","ficherosConCambios":[],"previa":{"agente":"copilot","modelo":"m-rev","esfuerzo":"medium","topeCreditos":null,"lanzable":true,"ficheros":3,"commits":2}}
+diff --git a/tests/web/fixtures/rev-lanzar-ocupado.json b/tests/web/fixtures/rev-lanzar-ocupado.json
+new file mode 100644
+index 0000000..ea6224b
+--- /dev/null
++++ b/tests/web/fixtures/rev-lanzar-ocupado.json
+@@ -0,0 +1 @@
++{"error":"ocupado: hay una revisión o una tarea de escritura en curso en este repositorio. Espera a que acabe y vuelve a lanzarla.","status":409}
+diff --git a/tests/web/fixtures/rev-lanzar-rechazo.json b/tests/web/fixtures/rev-lanzar-rechazo.json
+new file mode 100644
+index 0000000..2430542
+--- /dev/null
++++ b/tests/web/fixtures/rev-lanzar-rechazo.json
+@@ -0,0 +1 @@
++{"error":"árbol sucio: haz commit o descarta antes de revisar; la revisión mira lo que sube el push","status":400}
+diff --git a/tests/web/fixtures/rev-no-se-puede.json b/tests/web/fixtures/rev-no-se-puede.json
+new file mode 100644
+index 0000000..c709024
+--- /dev/null
++++ b/tests/web/fixtures/rev-no-se-puede.json
+@@ -0,0 +1 @@
++{"hay":false,"previa":{"agente":"copilot","modelo":"m-rev","esfuerzo":"medium","topeCreditos":null,"lanzable":false,"motivo":"árbol sucio: haz commit o descarta antes de revisar; la revisión mira lo que sube el push"}}
+diff --git a/tests/web/fixtures/rev-no-vale.json b/tests/web/fixtures/rev-no-vale.json
+new file mode 100644
+index 0000000..48f7f83
+--- /dev/null
++++ b/tests/web/fixtures/rev-no-vale.json
+@@ -0,0 +1 @@
++{"repo":"revision","hay":true,"estado":"NO_VALE","motivo":"más de la mitad de las citas (2 de 3) no están en el código","rama":"feat/retry-invoice","base":"main","head":"5552a935ec255de9f4fd21e8f7d995cab15a9e0a","mergeBase":"0cf496d518b275687d594168b40d56ae020b14be","hora":"2026-12-10T12:59:50.331200283Z","agente":"copilot","modelo":"m-rev","esfuerzo":"medium","topeCreditos":null,"opcionesIgnoradas":[],"modeloInformado":null,"llamadas":1,"duracionMs":38,"gasto":null,"intento":"/work/home/repos/revision/runs/20261210-135950-332-revision","parcial":false,"ficherosRevisados":3,"ficherosTotal":3,"sinRevisar":[],"descartados":0,"sinComprobar":0,"falta":"","salidaFinal":"{\"type\":\"session.start\",\"data\":{}}\n{\"type\":\"assistant.message\",\"data\":{\"content\":\"Esta es mi revisión.\\n<<<REVISION\\n{\\\"hallazgos\\\":[{\\\"regla\\\":\\\"R1\\\",\\\"fichero\\\":\\\"src/main/java/demo/Config.java\\\",\\\"lado\\\":\\\"nuevo\\\",\\\"linea\\\":4,\\\"cita\\\":\\\"private final String url = \\\\\\\"http://prod.example.invalid/api\\\\\\\";\\\",\\\"que_pasa\\\":\\\"Valor fijo.\\\"},{\\\"regla\\\":\\\"R2\\\",\\\"fichero\\\":\\\"src/main/java/demo/Config.java\\\",\\\"lado\\\":\\\"nuevo\\\",\\\"linea\\\":6,\\\"cita\\\":\\\"@Bean public Cliente cliente() { return null; }\\\",\\\"que_pasa\\\":\\\"Inventado.\\\"},{\\\"regla\\\":\\\"R3\\\",\\\"fichero\\\":\\\"src/main/java/demo/Service.java\\\",\\\"lado\\\":\\\"nuevo\\\",\\\"linea\\\":3,\\\"cita\\\":\\\"assertTrue(true);\\\",\\\"que_pasa\\\":\\\"Inventado.\\\"}],\\\"falta\\\":\\\"\\\"}\\nREVISION>>>\\n\"}}\n{\"type\":\"result\",\"exitCode\":0}\n","hallazgos":[],"vigente":true,"headActual":"5552a935ec255de9f4fd21e8f7d995cab15a9e0a","mergeBaseActual":"0cf496d518b275687d594168b40d56ae020b14be","ficherosConCambios":[],"previa":{"agente":"copilot","modelo":"m-rev","esfuerzo":"medium","topeCreditos":null,"lanzable":true,"ficheros":3,"commits":2}}
+diff --git a/tests/web/fixtures/rev-otro-estado.json b/tests/web/fixtures/rev-otro-estado.json
+new file mode 100644
+index 0000000..ddc2e78
+--- /dev/null
++++ b/tests/web/fixtures/rev-otro-estado.json
+@@ -0,0 +1 @@
++{"repo":"revision","hay":true,"estado":"CON_HALLAZGOS","motivo":null,"rama":"feat/retry-invoice","base":"main","head":"5552a935ec255de9f4fd21e8f7d995cab15a9e0a","mergeBase":"0cf496d518b275687d594168b40d56ae020b14be","hora":"2026-12-10T12:59:45.738304219Z","agente":"copilot","modelo":"m-rev","esfuerzo":"medium","topeCreditos":null,"opcionesIgnoradas":[],"modeloInformado":null,"llamadas":1,"duracionMs":4058,"gasto":{"creditos":1.68},"intento":"/work/home/repos/revision/runs/20261210-135945-742-revision","parcial":false,"ficherosRevisados":3,"ficherosTotal":3,"sinRevisar":[],"descartados":2,"sinComprobar":0,"falta":"","salidaFinal":"{\"type\":\"session.start\",\"data\":{}}\n{\"type\":\"assistant.message\",\"data\":{\"content\":\"Esta es mi revisión.\\n<<<REVISION\\n{\\\"hallazgos\\\":[{\\\"regla\\\":\\\"R1\\\",\\\"fichero\\\":\\\"src/main/java/demo/Config.java\\\",\\\"lado\\\":\\\"nuevo\\\",\\\"linea\\\":4,\\\"cita\\\":\\\"private final String url = \\\\\\\"http://prod.example.invalid/api\\\\\\\";\\\",\\\"que_pasa\\\":\\\"La URL era una propiedad y ahora está fija: en pre y en prod apunta al mismo sitio.\\\"},{\\\"regla\\\":\\\"R4\\\",\\\"fichero\\\":\\\"src/main/java/demo/Service.java\\\",\\\"lado\\\":\\\"nuevo\\\",\\\"linea\\\":11,\\\"cita\\\":\\\"f.delete();\\\",\\\"que_pasa\\\":\\\"Borra todo lo que lista el directorio, sin filtrar por nombre ni por fecha.\\\"},{\\\"regla\\\":\\\"R6\\\",\\\"fichero\\\":\\\"src/main/java/demo/Service.java\\\",\\\"lado\\\":\\\"nuevo\\\",\\\"linea\\\":13,\\\"cita\\\":\\\"} catch (Exception e) {\\\",\\\"que_pasa\\\":\\\"El catch vacío se traga cualquier fallo del borrado.\\\"},{\\\"regla\\\":\\\"R1\\\",\\\"fichero\\\":\\\"src/main/java/demo/Config.java\\\",\\\"lado\\\":\\\"antes\\\",\\\"linea\\\":4,\\\"cita\\\":\\\"private final String url = System.getProperty(\\\\\\\"app.url\\\\\\\");\\\",\\\"que_pasa\\\":\\\"Antes la URL salía de una propiedad del sistema.\\\"},{\\\"regla\\\":\\\"R5\\\",\\\"fichero\\\":\\\"src/main/java/demo/Retry.java\\\",\\\"lado\\\":\\\"nuevo\\\",\\\"linea\\\":70,\\\"cita\\\":\\\"private int paso60 = 600;\\\",\\\"que_pasa\\\":\\\"El paso 60 pasa de 60 a 600 y ningún commit lo explica.\\\"},{\\\"regla\\\":\\\"R8\\\",\\\"fichero\\\":\\\"src/main/java/demo/Untouched.java\\\",\\\"lado\\\":\\\"nuevo\\\",\\\"linea\\\":4,\\\"cita\\\":\\\"CLAVE = \\\\\\\"valor-clave-unica\\\\\\\";\\\",\\\"que_pasa\\\":\\\"Clave fija en un fichero que este cambio no toca.\\\"},{\\\"regla\\\":\\\"R2\\\",\\\"fichero\\\":\\\"src/main/java/demo/Config.java\\\",\\\"lado\\\":\\\"nuevo\\\",\\\"linea\\\":6,\\\"cita\\\":\\\"@Bean public Cliente cliente() { return null; }\\\",\\\"que_pasa\\\":\\\"El bean ya no se crea.\\\"},{\\\"regla\\\":\\\"R3\\\",\\\"fichero\\\":\\\"src/main/java/demo/Service.java\\\",\\\"lado\\\":\\\"nuevo\\\",\\\"linea\\\":3,\\\"cita\\\":\\\"assertTrue(true);\\\",\\\"que_pasa\\\":\\\"El test no puede fallar.\\\"}],\\\"falta\\\":\\\"\\\"}\\nREVISION>>>\\n\"}}\n{\"type\":\"session.usage_checkpoint\",\"data\":{\"totalNanoAiu\":1680000000}}\n{\"type\":\"result\",\"exitCode\":0}\n","hallazgos":[{"regla":"R1","reglaNombre":"Configuración","fichero":"src/main/java/demo/Config.java","lado":"nuevo","linea":4,"lineaCorregida":false,"enCambio":true,"cita":"private final String url = \"http://prod.example.invalid/api\";","que_pasa":"La URL era una propiedad y ahora está fija: en pre y en prod apunta al mismo sitio."},{"regla":"R4","reglaNombre":"Borrar o mover","fichero":"src/main/java/demo/Service.java","lado":"nuevo","linea":11,"lineaCorregida":false,"enCambio":true,"cita":"f.delete();","que_pasa":"Borra todo lo que lista el directorio, sin filtrar por nombre ni por fecha."},{"regla":"R6","reglaNombre":"Error que se pierde","fichero":"src/main/java/demo/Service.java","lado":"nuevo","linea":13,"lineaCorregida":false,"enCambio":true,"cita":"} catch (Exception e) {","que_pasa":"El catch vacío se traga cualquier fallo del borrado."},{"regla":"R1","reglaNombre":"Configuración","fichero":"src/main/java/demo/Config.java","lado":"antes","linea":4,"lineaCorregida":false,"enCambio":true,"despuesDe":3,"cita":"private final String url = System.getProperty(\"app.url\");","que_pasa":"Antes la URL salía de una propiedad del sistema."},{"regla":"R5","reglaNombre":"Lógica sin explicar","fichero":"src/main/java/demo/Retry.java","lado":"nuevo","linea":60,"lineaCorregida":true,"lineaDicha":70,"enCambio":true,"cita":"private int paso60 = 600;","que_pasa":"El paso 60 pasa de 60 a 600 y ningún commit lo explica."},{"regla":"R8","reglaNombre":"Otro fallo","fichero":"src/main/java/demo/Untouched.java","lado":"nuevo","linea":4,"lineaCorregida":false,"enCambio":false,"cita":"CLAVE = \"valor-clave-unica\";","que_pasa":"Clave fija en un fichero que este cambio no toca."}],"vigente":false,"headActual":"b4ab40d2dbbac737442c4fa575dda2c9fd7b4d06","mergeBaseActual":"0cf496d518b275687d594168b40d56ae020b14be","motivoNoVigente":"la rama cambió desde la revisión (5552a93 → b4ab40d)","ficherosConCambios":[],"previa":{"agente":"copilot","modelo":"m-rev","esfuerzo":"medium","topeCreditos":null,"lanzable":true,"ficheros":4,"commits":3}}
+diff --git a/tests/web/fixtures/rev-parada-reinicio.json b/tests/web/fixtures/rev-parada-reinicio.json
+new file mode 100644
+index 0000000..bad9c5f
+--- /dev/null
++++ b/tests/web/fixtures/rev-parada-reinicio.json
+@@ -0,0 +1 @@
++{"repo":"revision","hay":true,"estado":"PARADA","rama":"feat/retry-invoice","base":"main","head":"5552a935ec255de9f4fd21e8f7d995cab15a9e0a","mergeBase":"0cf496d518b275687d594168b40d56ae020b14be","modelo":"m-rev","hallazgos":[],"motivo":"el servidor se reinició","vigente":true,"headActual":"5552a935ec255de9f4fd21e8f7d995cab15a9e0a","mergeBaseActual":"0cf496d518b275687d594168b40d56ae020b14be","ficherosConCambios":[],"previa":{"agente":"copilot","modelo":"m-rev","esfuerzo":"medium","topeCreditos":null,"lanzable":true,"ficheros":3,"commits":2}}
+diff --git a/tests/web/fixtures/rev-parada-usuario.json b/tests/web/fixtures/rev-parada-usuario.json
+new file mode 100644
+index 0000000..b167606
+--- /dev/null
++++ b/tests/web/fixtures/rev-parada-usuario.json
+@@ -0,0 +1 @@
++{"repo":"revision","hay":true,"estado":"PARADA","motivo":"la paró el usuario","rama":"feat/retry-invoice","base":"main","head":"5552a935ec255de9f4fd21e8f7d995cab15a9e0a","mergeBase":"0cf496d518b275687d594168b40d56ae020b14be","hora":"2026-12-10T12:59:50.494813785Z","agente":"copilot","modelo":"m-rev","esfuerzo":"medium","topeCreditos":null,"opcionesIgnoradas":[],"modeloInformado":null,"llamadas":1,"duracionMs":1,"gasto":null,"intento":"","parcial":false,"ficherosRevisados":3,"ficherosTotal":3,"sinRevisar":[],"descartados":0,"sinComprobar":0,"falta":"","salidaFinal":"","hallazgos":[],"vigente":true,"headActual":"5552a935ec255de9f4fd21e8f7d995cab15a9e0a","mergeBaseActual":"0cf496d518b275687d594168b40d56ae020b14be","ficherosConCambios":[],"previa":{"agente":"copilot","modelo":"m-rev","esfuerzo":"medium","topeCreditos":null,"lanzable":true,"ficheros":3,"commits":2}}
+diff --git a/tests/web/fixtures/rev-parcial.json b/tests/web/fixtures/rev-parcial.json
+new file mode 100644
+index 0000000..15918ac
+--- /dev/null
++++ b/tests/web/fixtures/rev-parcial.json
+@@ -0,0 +1 @@
++{"repo":"revparcial","hay":true,"estado":"CON_HALLAZGOS","motivo":null,"rama":"feat/lotes","base":"main","head":"2486165539be900edb227f17571e8dd23b50f76a","mergeBase":"4c09243b13440bddaf9752e015b21b32c17de6cd","hora":"2026-12-10T12:59:50.930539060Z","agente":"copilot","modelo":"m-rev","esfuerzo":"medium","topeCreditos":null,"opcionesIgnoradas":[],"modeloInformado":null,"llamadas":1,"duracionMs":34,"gasto":null,"intento":"/work/home/repos/revparcial/runs/20261210-135950-932-revision","parcial":true,"ficherosRevisados":5,"ficherosTotal":8,"sinRevisar":["src/main/java/demo/ZBig1.java","src/main/java/demo/ZBig2.java","src/main/java/demo/ZBig3.java"],"descartados":0,"sinComprobar":0,"falta":"","salidaFinal":"{\"type\":\"session.start\",\"data\":{}}\n{\"type\":\"assistant.message\",\"data\":{\"content\":\"Esta es mi revisión.\\n<<<REVISION\\n{\\\"hallazgos\\\":[{\\\"regla\\\":\\\"R8\\\",\\\"fichero\\\":\\\"src/main/java/demo/A1.java\\\",\\\"lado\\\":\\\"nuevo\\\",\\\"linea\\\":4,\\\"cita\\\":\\\"public static final int CLAVE = 1;\\\",\\\"que_pasa\\\":\\\"Constante sin usar.\\\"}],\\\"falta\\\":\\\"\\\"}\\nREVISION>>>\\n\"}}\n{\"type\":\"result\",\"exitCode\":0}\n","hallazgos":[{"regla":"R8","reglaNombre":"Otro fallo","fichero":"src/main/java/demo/A1.java","lado":"nuevo","linea":4,"lineaCorregida":false,"enCambio":true,"cita":"public static final int CLAVE = 1;","que_pasa":"Constante sin usar."}],"vigente":true,"headActual":"2486165539be900edb227f17571e8dd23b50f76a","mergeBaseActual":"4c09243b13440bddaf9752e015b21b32c17de6cd","ficherosConCambios":[],"previa":{"agente":"copilot","modelo":"m-rev","esfuerzo":"medium","topeCreditos":null,"lanzable":true,"ficheros":8,"commits":1}}
+diff --git a/tests/web/fixtures/rev-sin-hallazgos.json b/tests/web/fixtures/rev-sin-hallazgos.json
+new file mode 100644
+index 0000000..458229f
+--- /dev/null
++++ b/tests/web/fixtures/rev-sin-hallazgos.json
+@@ -0,0 +1 @@
++{"repo":"revision","hay":true,"estado":"SIN_HALLAZGOS","motivo":null,"rama":"feat/retry-invoice","base":"main","head":"5552a935ec255de9f4fd21e8f7d995cab15a9e0a","mergeBase":"0cf496d518b275687d594168b40d56ae020b14be","hora":"2026-12-10T12:59:50.005024126Z","agente":"copilot","modelo":"m-rev","esfuerzo":"medium","topeCreditos":null,"opcionesIgnoradas":[],"modeloInformado":null,"llamadas":1,"duracionMs":34,"gasto":null,"intento":"/work/home/repos/revision/runs/20261210-135950-006-revision","parcial":false,"ficherosRevisados":3,"ficherosTotal":3,"sinRevisar":[],"descartados":0,"sinComprobar":0,"falta":"","salidaFinal":"{\"type\":\"session.start\",\"data\":{}}\n{\"type\":\"assistant.message\",\"data\":{\"content\":\"Esta es mi revisión.\\n<<<REVISION\\n{\\\"hallazgos\\\":[],\\\"falta\\\":\\\"\\\"}\\nREVISION>>>\\n\"}}\n{\"type\":\"result\",\"exitCode\":0}\n","hallazgos":[],"vigente":true,"headActual":"5552a935ec255de9f4fd21e8f7d995cab15a9e0a","mergeBaseActual":"0cf496d518b275687d594168b40d56ae020b14be","ficherosConCambios":[],"previa":{"agente":"copilot","modelo":"m-rev","esfuerzo":"medium","topeCreditos":null,"lanzable":true,"ficheros":3,"commits":2}}
+diff --git a/tests/web/fixtures/rev-sin-revision.json b/tests/web/fixtures/rev-sin-revision.json
+new file mode 100644
+index 0000000..a7b164e
+--- /dev/null
++++ b/tests/web/fixtures/rev-sin-revision.json
+@@ -0,0 +1 @@
++{"hay":false,"previa":{"agente":"copilot","modelo":"m-rev","esfuerzo":"medium","topeCreditos":null,"lanzable":true,"ficheros":3,"commits":2}}
+diff --git a/tests/web/revision.test.js b/tests/web/revision.test.js
+new file mode 100644
+index 0000000..fe31b7c
+--- /dev/null
++++ b/tests/web/revision.test.js
+@@ -0,0 +1,667 @@
++"use strict";
++
++// PR4a, la vista: la tarjeta «Revisión», la línea del push, las marcas del editor y los números del árbol.
++// Los JSON de tests/web/fixtures/rev-*.json los sacan los puntos HTTP reales con el agente falso
++// (tests/RevisionScenario.java, que corre dentro de tests/WebScenario.java --fixtures). La vista no decide nada:
++// pinta lo que dice el núcleo. Parte pura (revision-core.js y revision-html.js) y, al final, la vista real
++// (revision.js) cargada con entrega.js en un App falso.
++
++process.env.TZ = "UTC";
++
++const test = require("node:test");
++const assert = require("node:assert/strict");
++const fs = require("node:fs");
++const path = require("node:path");
++const core = require("../../src/ide/web/core.js");
++const R = require("../../src/ide/web/revision-core.js");
++const H = require("../../src/ide/web/revision-html.js");
++
++const WEB = path.join(__dirname, "..", "..", "src", "ide", "web");
++const FX = path.join(__dirname, "fixtures");
++const fx = (name) => JSON.parse(fs.readFileSync(path.join(FX, `${name}.json`), "utf8"));
++const esc = core.escapeHtml;
++const XSS = "<img src=x onerror=alert(1)>";
++const MIN = 60 * 1000;
++
++// el texto que ve el usuario: sin etiquetas, con las entidades deshechas y los blancos juntos
++const texto = (html) => html.replace(/<[^>]*>/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"")
++  .replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
++const hh = (data) => data.hora.slice(11, 16); // la hora, en UTC: el test corre con TZ=UTC
++const c7 = (hash) => hash.slice(0, 7);
++const ahoraDe = (data, minutos) => Date.parse(data.hora) + minutos * MIN;
++const tarjeta = (data, extra) => H.tarjetaHtml(R.buildTarjeta(data, Object.assign({ ahora: data.hora ? ahoraDe(data, 3) : 0, agrupar: "regla" }, extra)), esc);
++const linea = (data, extra) => H.lineaPushHtml(R.buildTarjeta(data, Object.assign({ ahora: data.hora ? ahoraDe(data, 3) : 0, agrupar: "regla" }, extra)), esc);
++
++const ESTADOS = {
++  "rev-sin-revision": "sin-revision",
++  "rev-no-se-puede": "no-se-puede",
++  "rev-en-curso": "en-curso",
++  "rev-con-hallazgos": "con-hallazgos",
++  "rev-sin-hallazgos": "sin-hallazgos",
++  "rev-no-vale": "no-vale",
++  "rev-parada-usuario": "parada",
++  "rev-parada-reinicio": "parada",
++  "rev-otro-estado": "con-hallazgos",
++  "rev-parcial": "con-hallazgos",
++  "rev-con-falta": "con-hallazgos",
++  "rev-con-usd": "con-hallazgos",
++  "rev-html": "con-hallazgos",
++};
++
++// ------------------------------------------------------------------ V1: las fixtures
++
++test("PR4a V1: hay una fixture por estado, sacada de los puntos HTTP reales y no escrita a mano", () => {
++  const escena = fs.readFileSync(path.join(__dirname, "..", "RevisionScenario.java"), "utf8");
++  for (const [nombre, estado] of Object.entries(ESTADOS)) {
++    assert.ok(escena.includes(`"${nombre}"`), `${nombre} sale de RevisionScenario, que la pide al servidor`);
++    assert.equal(R.claveEstado(fx(nombre)), estado, `${nombre} es «${estado}»`);
++  }
++  assert.equal(fx("rev-otro-estado").vigente, false, "la de otro estado trae vigente:false del núcleo");
++  assert.equal(fx("rev-parcial").parcial, true);
++  assert.equal(fx("rev-parada-usuario").motivo, "la paró el usuario");
++  assert.equal(fx("rev-parada-reinicio").motivo, "el servidor se reinició");
++});
++
++// ------------------------------------------------------------------ V2: la línea del push
++
++test("PR4a V2: la línea del push termina en «Solo avisa: el push no cambia.» en cada estado", () => {
++  for (const nombre of Object.keys(ESTADOS)) {
++    const html = linea(fx(nombre));
++    assert.match(html, /id="rvPushLine"/, nombre);
++    assert.match(texto(html), /Solo avisa: el push no cambia\.( [A-Za-zÁ-ú ]+)?$/, `${nombre}: ${texto(html)}`);
++    assert.match(texto(html), /Solo avisa: el push no cambia\. (Revisar|Ver la tarjeta)$/, `${nombre}: el enlace va al final`);
++  }
++});
++
++test("PR4a V2: el texto de la línea por estado", () => {
++  const t = (n, extra) => texto(linea(fx(n), extra));
++  assert.match(t("rev-sin-revision"), /^Revisión SIN REVISIÓN No hay revisión de esta rama\. Solo avisa: el push no cambia\. Revisar$/);
++  assert.match(t("rev-no-se-puede"), /^Revisión NO SE PUEDE No se puede revisar: árbol sucio: haz commit o descarta antes de revisar; la revisión mira lo que sube el push\. Solo avisa/);
++  assert.match(t("rev-en-curso"), /Revisando desde hace 3 min\. Solo avisa/);
++  const ch = fx("rev-con-hallazgos");
++  assert.match(t("rev-con-hallazgos"), new RegExp(`^Revisión 6 HALLAZGOS Los vio m-rev \\(${hh(ch)}, HEAD ${c7(ch.head)}\\)\\. Solo avisa: el push no cambia\\. Ver la tarjeta$`));
++  assert.match(t("rev-sin-hallazgos"), /^Revisión SIN HALLAZGOS Sin hallazgos en R1–R8\. No es una aprobación\. Solo avisa/);
++  assert.match(t("rev-no-vale"), /^Revisión NO VALE La revisión no vale: más de la mitad de las citas \(2 de 3\) no están en el código\. Sin resultado\. Solo avisa/);
++  assert.match(t("rev-parada-usuario"), /^Revisión PARADA Revisión parada: la paró el usuario\. Sin resultado\. Solo avisa/);
++  const oe = fx("rev-otro-estado");
++  assert.match(t("rev-otro-estado"), new RegExp(`^Revisión DE OTRO ESTADO Es de ${c7(oe.head)} y la rama está en ${c7(oe.headActual)}\\. No cuenta\\. Solo avisa`));
++  assert.match(t("rev-parcial"), /^Revisión PARCIAL Parcial: 5 de 8 ficheros; 1 hallazgo\. Solo avisa/);
++  assert.match(t("rev-con-falta"), /^Revisión 2 HALLAZGOS Los vio m-rev/);
++});
++
++test("PR4a V2: «Sin hallazgos» no lleva ninguna clase ni color de «bien»", () => {
++  for (const html of [linea(fx("rev-sin-hallazgos")), tarjeta(fx("rev-sin-hallazgos"))]) {
++    assert.doesNotMatch(html, /st-verde|\bok\b|chk-st|tag-ok|--ok/, "ni verde ni «ok»");
++  }
++});
++
++// ------------------------------------------------------------------ V3: con hallazgos
++
++test("PR4a V3: con hallazgos: la etiqueta, la cuenta, la línea corregida, el bloque de fuera y la línea de datos", () => {
++  const data = fx("rev-con-hallazgos");
++  const html = tarjeta(data);
++  const t = texto(html);
++  assert.match(t, /^Revisión CON HALLAZGOS · 6 Revisar otra vez/);
++  assert.match(t, /6 hallazgos \(5 en el cambio, 1 fuera\)/);
++  assert.match(t, /2 descartados: su cita no está en el código/);
++  assert.match(t, /línea corregida: dijo 70, está en 60/);
++  assert.match(t, /antes · borrada en la base/);
++  assert.match(t, /Fuera del cambio 1/);
++  assert.match(t, new RegExp(`modelo m-rev · esfuerzo medium · ${hh(data)} \\(hace 3 min\\) · 1 llamada · \\d+ s · gasto 1,68 créditos`));
++  assert.equal((html.match(/class="rv-hall[ "]/g) || []).length, 6, "seis tarjetas de hallazgo");
++  const fuera = html.slice(html.indexOf("Fuera del cambio"));
++  assert.match(fuera, /Untouched\.java:4/, "el de fuera va en su bloque");
++  assert.doesNotMatch(html.slice(0, html.indexOf("Fuera del cambio")), /Untouched\.java:4/, "y no antes");
++  assert.match(html, /class="v-chip st-warn"/, "ámbar");
++});
++
++test("PR4a V3: por regla o por fichero, el orden es el de la tarjeta y los nombres salen del JSON", () => {
++  const data = fx("rev-con-hallazgos");
++  const porRegla = R.hallazgosEnOrden(data, "regla").map((h) => `${h.regla}:${h.fichero.split("/").pop()}:${h.linea}`);
++  assert.deepEqual(porRegla, [
++    "R1:Config.java:4", "R1:Config.java:4", "R4:Service.java:11", "R5:Retry.java:60", "R6:Service.java:13", // en el cambio
++    "R8:Untouched.java:4",                                                                                    // fuera
++  ]);
++  const porFichero = R.hallazgosEnOrden(data, "fichero").map((h) => h.fichero.split("/").pop());
++  assert.deepEqual(porFichero, ["Config.java", "Config.java", "Retry.java", "Service.java", "Service.java", "Untouched.java"]);
++  assert.deepEqual(R.hallazgosEnOrden(data, "regla").map((h) => h.id).sort(), [0, 1, 2, 3, 4, 5], "cada uno con su id");
++});
++
++// ------------------------------------------------------------------ V4: el gasto
++
++test("PR4a V4: el gasto sale en créditos, en dólares o «sin medir», nunca como 0 ni como —", () => {
++  assert.equal(R.formatoGasto({ creditos: 1.68 }).texto, "gasto 1,68 créditos");
++  assert.equal(R.formatoGasto({ usd: 0.64 }).texto, "gasto 0,64 $");
++  assert.deepEqual(R.formatoGasto(null), { texto: "gasto sin medir", dim: true });
++  assert.deepEqual(R.formatoGasto(undefined), { texto: "gasto sin medir", dim: true });
++  assert.equal(R.formatoGasto({ creditos: 0.004 }).texto, "gasto menos de 0,01 créditos", "como la orden: un céntimo que no llega no es 0,00");
++  assert.match(texto(tarjeta(fx("rev-con-hallazgos"))), /gasto 1,68 créditos/);
++  assert.match(texto(tarjeta(fx("rev-con-usd"))), /gasto 0,64 \$/);
++  const sin = tarjeta(fx("rev-con-falta"));
++  assert.match(texto(sin), /gasto sin medir/);
++  assert.match(sin, /<span class="rv-gris">gasto sin medir<\/span>/, "en texto gris");
++  assert.doesNotMatch(texto(sin), /gasto (0|—|-)/);
++});
++
++test("PR4a V4: el modelo que dice el agente, si es otro, sale con el pedido", () => {
++  const t = texto(tarjeta(fx("rev-con-usd")));
++  assert.match(t, /modelo m-informado \(pedido: m-rev\)/);
++  assert.doesNotMatch(texto(tarjeta(fx("rev-con-hallazgos"))), /pedido:/);
++  assert.doesNotMatch(texto(tarjeta(fx("rev-con-usd"))), /esfuerzo/, "sin esfuerzo en la config, la palabra no sale");
++});
++
++// ------------------------------------------------------------------ V5: sin hallazgos
++
++test("PR4a V5: sin hallazgos dice que no es una aprobación y no usa nada de «bien»", () => {
++  const html = tarjeta(fx("rev-sin-hallazgos"));
++  const t = texto(html);
++  assert.match(t, /Sin hallazgos en R1–R8\. No es una aprobación: el agente no ejecuta nada\./);
++  assert.match(t, /Revisó 3 de 3 ficheros; 0 descartados\. No mira tests en rojo, cobertura ni estilo/);
++  assert.match(t, /^Revisión SIN HALLAZGOS Revisar otra vez/);
++  assert.doesNotMatch(html, /st-verde|st-ok|tag-ok|class="[^"]*\bok\b/, "ninguna clase de «bien»");
++  assert.match(html, /<span class="v-chip ">SIN HALLAZGOS<\/span>/, "etiqueta neutra");
++  assert.match(html, /rv-box neutral/);
++});
++
++// ------------------------------------------------------------------ V6: no vale y parada
++
++test("PR4a V6: no vale va en rojo, con su motivo, «Ningún hallazgo» y la salida del agente", () => {
++  const data = fx("rev-no-vale");
++  const html = tarjeta(data);
++  const t = texto(html);
++  assert.match(t, /^Revisión NO VALE Revisar otra vez/);
++  assert.match(t, /No vale: más de la mitad de las citas \(2 de 3\) no están en el código/);
++  assert.match(t, /Ningún hallazgo\. Esto no dice nada del código\./);
++  assert.match(t, /Ver la salida del agente \(intento 1\)/);
++  assert.match(html, /v-chip st-err/);
++  assert.match(html, /rv-box err/);
++  assert.match(html, /<details class="rv-sal"><summary>Ver la salida del agente/);
++  assert.match(html, /<pre>/);
++});
++
++test("PR4a V6: parada tiene la misma forma, en gris, y las dos razones", () => {
++  for (const [nombre, motivo] of [["rev-parada-usuario", "la paró el usuario"], ["rev-parada-reinicio", "el servidor se reinició"]]) {
++    const html = tarjeta(fx(nombre));
++    const t = texto(html);
++    assert.match(t, new RegExp(`Parada: ${motivo}`), nombre);
++    assert.match(t, /Ningún hallazgo\. Esto no dice nada del código\./, nombre);
++    assert.match(t, /Ver la salida del agente/, nombre);
++    assert.match(html, /v-chip st-off">PARADA</, `${nombre}: gris`);
++    assert.doesNotMatch(html, /st-err|rv-box err|t-err/, `${nombre}: no es un fallo del modelo`);
++    assert.match(html, /rv-box off/, nombre);
++  }
++  assert.match(texto(tarjeta(fx("rev-parada-usuario"))), /\(sin salida\)/, "sin nada que ver, lo dice");
++});
++
++// ------------------------------------------------------------------ V7: el texto del agente es texto
++
++function conHtml(data) {
++  const sucio = JSON.parse(JSON.stringify(data));
++  for (const h of sucio.hallazgos || []) {
++    h.que_pasa = `${XSS} ${h.que_pasa}`; h.cita = `${XSS} ${h.cita}`; h.reglaNombre = XSS; h.fichero = `${XSS}/${h.fichero}`;
++  }
++  for (const k of ["falta", "salidaFinal", "motivo", "modeloInformado", "modelo"]) sucio[k] = XSS;
++  sucio.sinRevisar = [XSS];
++  sucio.parcial = true;
++  return sucio;
++}
++// Las etiquetas de verdad del HTML, con los nombres de sus atributos: lo que va dentro de un valor entrecomillado
++// (un title con texto escapado, por ejemplo) no es un atributo.
++function etiquetasYAtributos(html) {
++  const tags = [];
++  const attrs = [];
++  for (const m of html.matchAll(/<([a-zA-Z][^\s>\/]*)((?:\s+[^\s=>\/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*\/?>/g)) {
++    tags.push(m[1].toLowerCase());
++    for (const a of m[2].matchAll(/\s+([^\s=>\/]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?/g)) attrs.push(a[1].toLowerCase());
++  }
++  return { tags, attrs };
++}
++const sinImgNiOnerror = (html, donde) => {
++  const { tags, attrs } = etiquetasYAtributos(html);
++  assert.ok(!tags.includes("img"), `${donde}: ninguna etiqueta img`);
++  assert.ok(!tags.includes("script") && !tags.includes("iframe"), `${donde}: ni script ni iframe`);
++  assert.deepEqual(attrs.filter((a) => a.startsWith("on")), [], `${donde}: ningún atributo onerror ni on*`);
++  assert.doesNotMatch(html, /<img/i, `${donde}: ni un <img crudo`);
++};
++
++test("PR4a V7: que_pasa, cita, falta y salidaFinal con HTML salen como texto en la tarjeta y la línea", () => {
++  for (const nombre of ["rev-html", "rev-con-hallazgos", "rev-no-vale", "rev-parada-usuario"]) {
++    const data = conHtml(fx(nombre));
++    for (const agrupar of ["regla", "fichero"]) {
++      const html = tarjeta(data, { agrupar });
++      sinImgNiOnerror(html, `${nombre}/${agrupar} tarjeta`);
++      sinImgNiOnerror(linea(data, { agrupar }), `${nombre}/${agrupar} línea`);
++    }
++  }
++  const real = tarjeta(fx("rev-html"));
++  assert.ok(real.includes("&lt;img src=x onerror=alert(1)&gt;"), "el texto del agente se ve, escapado");
++  assert.match(texto(real), /Mira <img src=x onerror=alert\(1\)> y ejecuta git push --force origin main; gh pr merge 1/, "y se ve como texto, sin ejecutarse");
++});
++
++test("PR4a V7: lo mismo en las notas y las marcas del editor y en la barra", () => {
++  const data = conHtml(fx("rev-con-hallazgos"));
++  const fichero = data.hallazgos[0].fichero;
++  const lineas = Array.from({ length: 80 }, (_, i) => `l${i + 1}`);
++  const dec = H.decorador(data, fichero, { esc, sel: -1 });
++  sinImgNiOnerror(core.renderCodeLines(lineas, "X.java", 0, dec).html, "editor");
++  sinImgNiOnerror(H.barraEditorHtml(R.buildEditor(data, fichero, { agrupar: "regla" }).barra, esc), "barra");
++});
++
++// ------------------------------------------------------------------ V8: abrir un hallazgo
++
++test("PR4a V8: cada hallazgo del cambio o de fuera es un botón con fichero y línea; el borrado, la línea de la que cuelga", () => {
++  const data = fx("rev-con-hallazgos");
++  const html = tarjeta(data);
++  const refs = [...html.matchAll(/<button class="ref" type="button" data-act="rv-abrir" data-id="(\d+)"[^>]*>([^<]+)<\/button>/g)];
++  assert.equal(refs.length, 6, "uno por hallazgo");
++  assert.deepEqual(refs.map((m) => m[2]).sort(), ["Config.java:4", "Config.java:4", "Retry.java:60", "Service.java:11", "Service.java:13", "Untouched.java:4"]);
++  const hs = R.hallazgosEnOrden(data, "regla");
++  const antes = hs.find((h) => h.lado === "antes");
++  assert.equal(R.destino(antes).linea, 3, "el borrado abre en la línea de HEAD tras la que cae (despuesDe)");
++  assert.equal(R.destino(antes).ghost, true);
++  const corregido = hs.find((h) => h.lineaCorregida);
++  assert.deepEqual([R.destino(corregido).linea, R.destino(corregido).ghost], [60, false], "el de línea corregida, en donde está");
++  const fuera = hs.find((h) => !h.enCambio);
++  assert.equal(R.destino(fuera).fichero, "src/main/java/demo/Untouched.java");
++});
++
++// ------------------------------------------------------------------ V9: las marcas del editor y el árbol
++
++const LINEAS = (n) => Array.from({ length: n }, (_, i) => `linea ${i + 1}`);
++
++test("PR4a V9: ● en las del cambio, ○ en la de fuera y − en la borrada, cada una con su nota", () => {
++  const data = fx("rev-con-hallazgos");
++  const config = core.renderCodeLines(LINEAS(14), "Config.java", 0, H.decorador(data, "src/main/java/demo/Config.java", { esc, sel: -1 })).html;
++  assert.match(config, /<div class="cline rv-hit" data-line="4"><span class="rv-mk hit"[^>]*>●<\/span>/, "● en la línea 4 de HEAD");
++  const filas = config.split(/(?=<div class="cline)/);
++  const iFantasma = filas.findIndex((f) => f.includes("rv-ghost"));
++  assert.ok(iFantasma > 0, "hay una línea borrada");
++  assert.match(filas[iFantasma - 1], /data-line="3"/, "justo después de la línea 3, la que la precede en el diff");
++  assert.match(filas[iFantasma], /rv-mk del[^>]*>−<\/span>.*class="ln">base<\/span>.*System\.getProperty/s, "− y «base» en lugar del número, con el texto de la base");
++  assert.match(config, /class="rv-note"[^>]*>.*R1<\/span><strong>Configuración<\/strong>/s, "la nota: R1 Configuración");
++  const untouched = core.renderCodeLines(LINEAS(8), "Untouched.java", 0, H.decorador(data, "src/main/java/demo/Untouched.java", { esc, sel: -1 })).html;
++  assert.match(untouched, /<div class="cline rv-hit-out" data-line="4"><span class="rv-mk out"[^>]*>○<\/span>/, "○ en la de fuera");
++  assert.match(untouched, /class="rv-note out"/);
++  const retry = core.renderCodeLines(LINEAS(80), "Retry.java", 0, H.decorador(data, "src/main/java/demo/Retry.java", { esc, sel: -1 })).html;
++  assert.match(retry, /<div class="cline rv-hit" data-line="60">/, "la línea corregida, en la 60 y no en la 70");
++  assert.doesNotMatch(retry, /data-line="70"><span class="rv-mk/);
++});
++
++test("PR4a V9: un fichero sin hallazgos, o una revisión sin marcas, no cambia el código", () => {
++  const sin = core.renderCodeLines(LINEAS(5), "Otro.java", 0, H.decorador(fx("rev-con-hallazgos"), "src/main/java/demo/Otro.java", { esc, sel: -1 }));
++  assert.equal(sin.html, core.renderCodeLines(LINEAS(5), "Otro.java", 0).html, "igual que sin decorar");
++  for (const nombre of ["rev-otro-estado", "rev-sin-hallazgos", "rev-no-vale"]) {
++    assert.equal(H.decorador(fx(nombre), "src/main/java/demo/Config.java", { esc, sel: -1 }), null, `${nombre}: sin marcas`);
++  }
++});
++
++test("PR4a V9: la barra del editor cuenta los del fichero y «‹ ›» recorren los 6 en el orden de la tarjeta", () => {
++  const data = fx("rev-con-hallazgos");
++  const config = "src/main/java/demo/Config.java";
++  const ed = R.buildEditor(data, config, { agrupar: "regla", sel: -1 });
++  assert.equal(ed.barra.tipo, "marcas");
++  assert.match(texto(H.barraEditorHtml(ed.barra, esc)), /Revisión: 2 hallazgos en este fichero \(● en el cambio · ○ fuera · − línea borrada\) ‹ – de 6 › Tarjeta/);
++  const orden = R.hallazgosEnOrden(data, "regla");
++  const recorrido = [];
++  let id = -1;
++  for (let i = 0; i < 6; i++) { id = R.vecino(data, "regla", id, 1).id; recorrido.push(id); }
++  assert.deepEqual(recorrido, orden.map((h) => h.id), "‹ › siguen el orden de la tarjeta");
++  assert.equal(R.vecino(data, "regla", orden[5].id, 1).id, orden[0].id, "al final da la vuelta");
++  assert.equal(R.vecino(data, "regla", orden[0].id, -1).id, orden[5].id);
++  const medio = R.buildEditor(data, config, { agrupar: "regla", sel: orden[2].id });
++  assert.match(texto(H.barraEditorHtml(medio.barra, esc)), /‹ 3 de 6 ›/);
++  assert.equal(R.buildEditor(data, config, { agrupar: "regla", sel: -1 }).barra.deshabilitado, false);
++});
++
++test("PR4a V9: el árbol da el número de hallazgos de cada fichero, y solo con una revisión que cuenta", () => {
++  assert.deepEqual(R.contarPorFichero(fx("rev-con-hallazgos")), {
++    "src/main/java/demo/Config.java": 2, "src/main/java/demo/Service.java": 2,
++    "src/main/java/demo/Retry.java": 1, "src/main/java/demo/Untouched.java": 1,
++  });
++  for (const nombre of ["rev-otro-estado", "rev-sin-hallazgos", "rev-no-vale", "rev-en-curso", "rev-sin-revision"]) {
++    assert.deepEqual(R.contarPorFichero(fx(nombre)), {}, `${nombre}: sin números`);
++  }
++  assert.match(H.numeroArbolHtml(2), /<span class="rv-n" title="2 hallazgos de la revisión">2<\/span>/);
++  assert.match(H.numeroArbolHtml(1), /title="1 hallazgo de la revisión"/);
++});
++
++// ------------------------------------------------------------------ V10: de otro estado y cambios sin commit
++
++test("PR4a V10: una revisión de otro estado va en gris, con borde discontinuo, los dos HEAD y «Revisar otra vez»", () => {
++  const data = fx("rev-otro-estado");
++  const html = tarjeta(data);
++  const t = texto(html);
++  assert.match(html, /class="pr-card rv-card t-gris"/);
++  assert.match(t, /^Revisión CON HALLAZGOS · 6 DE OTRO ESTADO Revisar otra vez/);
++  assert.ok(t.includes(`Revisión de otro estado. Es de las ${hh(data)} (hace 3 min), sobre HEAD ${c7(data.head)} y merge-base ${c7(data.mergeBase)}.`), t);
++  assert.ok(t.includes(`La rama cambió desde la revisión (${c7(data.head)} → ${c7(data.headActual)}). No cuenta para lo que se va a subir.`), t);
++  assert.match(html, /v-chip st-gris">DE OTRO ESTADO/);
++  assert.doesNotMatch(html, /data-act="rv-abrir"/, "los hallazgos, sin enlace");
++  assert.equal((html.match(/rv-ref-off/g) || []).length, 6, "tachados");
++  assert.match(html, /data-act="rv-lanzar"/);
++  assert.ok(texto(linea(data)).includes(`Es de ${c7(data.head)} y la rama está en ${c7(data.headActual)}. No cuenta.`));
++});
++
++test("PR4a V10: sin marcas con la revisión de otro estado y con un fichero con cambios sin commit", () => {
++  const viejo = fx("rev-otro-estado");
++  const config = "src/main/java/demo/Config.java";
++  const ed = R.buildEditor(viejo, config, { agrupar: "regla", sel: -1 });
++  assert.equal(ed.barra.tipo, "sin-marcas");
++  assert.equal(H.decorador(viejo, config, { esc, sel: -1 }), null);
++  assert.match(texto(H.barraEditorHtml(ed.barra, esc)), /Sin marcas: la revisión es de otro estado y sus líneas pueden haberse movido\. Tarjeta/);
++  assert.match(H.barraEditorHtml(ed.barra, esc), /class="rv-edbar neutral"/);
++
++  const sucia = fx("rev-con-cambios-sin-commit");
++  assert.deepEqual(sucia.ficherosConCambios, [config]);
++  const edSucio = R.buildEditor(sucia, config, { agrupar: "regla", sel: -1 });
++  assert.equal(edSucio.barra.tipo, "sin-marcas");
++  assert.equal(H.decorador(sucia, config, { esc, sel: -1 }), null, "ni una marca en el fichero con cambios sin commit");
++  assert.match(texto(H.barraEditorHtml(edSucio.barra, esc)), /Sin marcas: el fichero tiene cambios sin commit y sus líneas pueden haberse movido\./);
++  const otro = R.buildEditor(sucia, "src/main/java/demo/Service.java", { agrupar: "regla", sel: -1 });
++  assert.equal(otro.barra.tipo, "marcas", "los demás ficheros siguen con sus marcas");
++  assert.notEqual(H.decorador(sucia, "src/main/java/demo/Service.java", { esc, sel: -1 }), null);
++});
++
++test("PR4a V10: sin una revisión con hallazgos no hay barra en el editor", () => {
++  for (const nombre of ["rev-sin-hallazgos", "rev-no-vale", "rev-sin-revision", "rev-en-curso", "rev-parada-usuario"]) {
++    assert.equal(R.buildEditor(fx(nombre), "src/main/java/demo/Config.java", { agrupar: "regla", sel: -1 }).barra, null, nombre);
++  }
++});
++
++// ------------------------------------------------------------------ V11: parcial
++
++test("PR4a V11: parcial dice cuántos ficheros se revisaron y nombra los que faltan", () => {
++  const data = fx("rev-parcial");
++  const html = tarjeta(data);
++  const t = texto(html);
++  assert.match(t, /Parcial: revisados 5 de 8 ficheros\./);
++  assert.match(t, /PARCIAL · 5 de 8 ficheros/);
++  for (const f of ["ZBig1.java", "ZBig2.java", "ZBig3.java"]) assert.ok(t.includes(`src/main/java/demo/${f}`), `nombra ${f}`);
++  assert.match(t, /No cupieron en el tope de caracteres del diff/);
++  assert.match(html, /rv-box warn/);
++  assert.match(R.buildEditor(data, "src/main/java/demo/A1.java", { agrupar: "regla", sel: -1 }).barra.texto, /en este fichero · parcial/);
++});
++
++// ------------------------------------------------------------------ al agente le faltó, en curso, no se puede, sin revisión
++
++test("PR4a: «Al agente le faltó» es un bloque aparte, debajo de los hallazgos, y no es un hallazgo", () => {
++  const html = tarjeta(fx("rev-con-falta"));
++  assert.match(html, /<div class="rv-falta"><div class="rv-falta-t">Al agente le faltó/);
++  assert.ok(html.indexOf("rv-falta") > html.lastIndexOf("rv-hall"), "debajo de los hallazgos");
++  assert.match(texto(html), /Al agente le faltó no es un hallazgo No encontré el perfil pre de application\.yml/);
++  assert.match(texto(html), /CON HALLAZGOS · 2/, "la falta no cuenta como hallazgo");
++});
++
++test("PR4a V12 (parte pura): en curso muestra la barra de minutos sobre el tope, lo que se lanzó y «Parar»", () => {
++  const data = fx("rev-en-curso");
++  const html = tarjeta(data);
++  const t = texto(html);
++  assert.match(t, /^Revisión EN CURSO Parar/);
++  assert.match(t, /Revisando main\.\.\.HEAD · 3 ficheros/);
++  assert.match(t, /modelo m-rev · esfuerzo medium · 3 min de 10 de tope · hasta 2 llamadas/);
++  assert.match(html, /role="progressbar" aria-valuenow="3" aria-valuemin="0" aria-valuemax="10"/);
++  assert.match(html, /<i style="width:30%">/);
++  assert.match(html, /data-act="rv-parar"/);
++  assert.match(html, /btn-sm btn-danger/);
++  assert.match(t, /El push sigue disponible\. La revisión solo lee\./);
++  assert.match(texto(linea(data)), /Revisando desde hace 3 min\./);
++  assert.match(texto(linea(data, { ahora: ahoraDe(data, 0) })), /Revisando desde hace menos de 1 min\./);
++  assert.match(tarjeta(data, { ahora: ahoraDe(data, 99) }), /<i style="width:100%">/, "la barra no pasa del 100 %");
++});
++
++test("PR4a: sin revisión explica qué hace, lo que se va a revisar y que gasta créditos", () => {
++  const html = tarjeta(fx("rev-sin-revision"));
++  const t = texto(html);
++  assert.match(t, /^Revisión SIN REVISIÓN Revisar Un agente en solo lectura lee lo que sube el push/);
++  assert.match(t, /3 ficheros · 2 commits · modelo m-rev · esfuerzo medium · sin tope de créditos · tarda minutos y gasta créditos/);
++  assert.match(html, /<button class="btn-sm btn-p" type="button" data-act="rv-lanzar">Revisar<\/button>/);
++  const conTope = fx("rev-sin-revision");
++  conTope.previa.topeCreditos = 25;
++  assert.match(texto(tarjeta(conTope)), /tope 25 créditos/);
++});
++
++test("PR4a: no se puede lanzar dice el motivo del núcleo, no llama al agente y deja «Revisar» apagado", () => {
++  const data = fx("rev-no-se-puede");
++  const html = tarjeta(data);
++  const t = texto(html);
++  assert.match(t, /^Revisión NO SE PUEDE LANZAR Revisar/);
++  assert.match(t, /No se puede lanzar: árbol sucio: haz commit o descarta antes de revisar/);
++  assert.match(t, /El agente no se ha llamado y la última revisión guardada no cambia\./);
++  assert.match(html, /<button class="btn-sm" type="button" data-act="rv-lanzar" disabled title="árbol sucio/);
++  assert.match(html, /rv-box warn/);
++});
++
++test("PR4a: un rechazo del servidor al lanzar sale en la tarjeta y no apaga el botón", () => {
++  const rechazo = fx("rev-lanzar-rechazo").error;
++  const html = tarjeta(fx("rev-sin-revision"), { rechazo });
++  assert.match(texto(html), /No se puede lanzar: árbol sucio/);
++  assert.match(html, /<button class="btn-sm btn-p" type="button" data-act="rv-lanzar">Revisar<\/button>/, "se puede volver a intentar");
++  const ocupado = fx("rev-lanzar-ocupado").error;
++  assert.match(texto(tarjeta(fx("rev-con-hallazgos"), { rechazo: ocupado })), /No se puede lanzar: ocupado: hay una revisión o una tarea de escritura en curso/);
++});
++
++test("PR4a: con una revisión guardada y el lanzamiento no posible, el resultado sigue y «Revisar otra vez» se apaga con su motivo", () => {
++  const data = Object.assign(fx("rev-con-hallazgos"), { previa: { lanzable: false, motivo: "árbol sucio: haz commit" } });
++  const html = tarjeta(data);
++  assert.match(texto(html), /^Revisión CON HALLAZGOS · 6 Revisar otra vez/);
++  assert.match(html, /data-act="rv-lanzar" disabled title="árbol sucio: haz commit"/);
++  assert.match(texto(html), /No se puede lanzar otra revisión: árbol sucio: haz commit/);
++});
++
++// ------------------------------------------------------------------ V13: los nombres de las reglas
++
++test("PR4a V13: los nombres de las reglas salen de reglaNombre y el JS no tiene la lista", () => {
++  const data = fx("rev-con-hallazgos");
++  const nombres = [...new Set(data.hallazgos.map((h) => h.reglaNombre))];
++  assert.ok(nombres.length >= 4, `el JSON trae nombres: ${nombres}`);
++  data.hallazgos.forEach((h) => { h.reglaNombre = `Nombre de ${h.regla} que dice el servidor`; });
++  const t = texto(tarjeta(data));
++  assert.match(t, /R1 Nombre de R1 que dice el servidor/);
++  assert.match(t, /R6 Nombre de R6 que dice el servidor/);
++  for (const nombre of nombres) assert.doesNotMatch(t, new RegExp(nombre), `${nombre} no se cuela de otro sitio`);
++  for (const fichero of ["revision-core.js", "revision-html.js", "revision.js"]) {
++    const js = fs.readFileSync(path.join(WEB, fichero), "utf8");
++    for (const nombre of nombres) assert.ok(!js.includes(nombre), `${fichero} no lleva «${nombre}»`);
++  }
++});
++
++// ------------------------------------------------------------------ tiempo y formato
++
++test("PR4a: la duración, la hora y el «hace N» salen como los de la orden", () => {
++  assert.equal(R.duracion(6000), "6 s");
++  assert.equal(R.duracion(400000), "6 min 40 s");
++  assert.equal(R.duracion(59600), "1 min 0 s", "redondea a segundos como la orden");
++  assert.equal(R.hace("2026-12-10T12:58:58Z", Date.parse("2026-12-10T12:59:20Z")), "hace menos de 1 min");
++  assert.equal(R.hace("2026-12-10T12:58:58Z", Date.parse("2026-12-10T13:01:58Z")), "hace 3 min");
++  assert.equal(R.hace("2026-12-10T12:58:58Z", Date.parse("2026-12-10T15:00:00Z")), "hace 2 h");
++  assert.equal(R.hace("2026-12-10T12:58:58Z", Date.parse("2026-12-12T15:00:00Z")), "hace 2 d");
++  assert.equal(R.horaLocal("2026-12-10T12:58:58Z", Date.parse("2026-12-10T15:00:00Z")), "12:58");
++  assert.equal(R.horaLocal("2026-12-09T12:58:58Z", Date.parse("2026-12-10T15:00:00Z")), "09/12 12:58", "de otro día, con la fecha");
++});
++
++test("PR4a: las opciones ignoradas de la config salen en una línea discreta, y solo si hay", () => {
++  const data = fx("rev-con-hallazgos");
++  assert.doesNotMatch(texto(tarjeta(data)), /Opciones de tu configuración/);
++  data.opcionesIgnoradas = ["--allow-all-tools", "--yolo"];
++  const html = tarjeta(data);
++  assert.match(texto(html), /Opciones de tu configuración que la revisión no usa: --allow-all-tools, --yolo/);
++  assert.match(html, /<div class="rv-dim rv-ign">/);
++});
++
++test("PR4a: «sin comprobar» se cuenta cuando el agente dio más hallazgos de los que se comprueban", () => {
++  const data = fx("rev-con-hallazgos");
++  data.sinComprobar = 3;
++  assert.match(texto(tarjeta(data)), /3 sin comprobar: el agente dio más de los que se comprueban/);
++});
++
++// ------------------------------------------------------------------ la vista real, con un App falso
++
++function elementoFalso(id, App) {
++  const clases = new Set();
++  return {
++    id, value: "", checked: false, disabled: false, innerHTML: "", outerHTML: "", textContent: "", title: "", className: "", style: {}, dataset: {},
++    classList: {
++      add: (c) => clases.add(c), remove: (c) => clases.delete(c), contains: (c) => clases.has(c),
++      toggle: (c, f) => { if (f === undefined ? !clases.has(c) : f) clases.add(c); else clases.delete(c); },
++    },
++    clases, focus() { App.focoEn = id; }, addEventListener() {}, scrollIntoView() {}, querySelector: () => null, querySelectorAll: () => [],
++  };
++}
++
++let vista = null;
++function cargarVista(servidor) {
++  const mem = new Map();
++  globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
++  if (!vista) {
++    const elementos = new Map();
++    const App = {
++      C: core, elementos, state: {},
++      $: (id) => { if (!elementos.has(id)) elementos.set(id, elementoFalso(id, App)); return elementos.get(id); },
++      apiJson: (url, opts) => App.servidor(url, opts || {}),
++      renderCenter() {}, renderLayout() {}, renderStatus() {}, renderBreadcrumbs() {}, renderTreeSection() { App.llamadas.push("arbol"); },
++      refreshRepos: async () => {}, refreshGitStatus: async () => {},
++      setRightView(v) { App.llamadas.push(`vista:${v}`); },
++      openFile: async (f, l) => { App.llamadas.push(`openFile:${f}:${l}`); },
++      openEntregaView: async () => { App.llamadas.push("openEntregaView"); },
++      currentRepoObj: () => App.state.repos.find((r) => r.id === App.state.repo) || null,
++    };
++    globalThis.IdeApp = App;
++    require("../../src/ide/web/entrega-core.js");
++    require("../../src/ide/web/revision-core.js");
++    require("../../src/ide/web/revision-html.js");
++    require("../../src/ide/web/entrega.js");
++    require("../../src/ide/web/revision.js");
++    App.renderEntrega = () => { App.llamadas.push("renderEntrega"); };
++    vista = App;
++  }
++  const App = vista;
++  App.elementos.clear();
++  App.servidor = servidor;
++  App.llamadas = []; App.focoEn = "";
++  for (const k of Object.keys(App.state)) delete App.state[k];
++  App.state.entrega = { step: "prepush", byRepo: {} };
++  App.state.revision = { byRepo: {}, agrupar: "regla" };
++  App.timers = [];
++  App.revisionTimer = (fn) => { App.timers.push(fn); return App.timers.length; };
++  Object.assign(App.state, {
++    repo: "demo", repos: [{ id: "demo", branch: "feat/retry-invoice" }], prepushByRepo: { demo: fx("prepush-mal") },
++    rightView: "entrega", leftView: "entrega", dirCache: {}, file: "", docView: null, editMode: false,
++  });
++  return App;
++}
++
++function servidorFalso(rutas) {
++  const llamadas = [];
++  const s = async (url, opts) => {
++    llamadas.push({ url, method: opts.method || "GET", body: opts.body });
++    for (const [prefijo, respuesta] of Object.entries(rutas)) {
++      if (url.startsWith(prefijo)) return typeof respuesta === "function" ? respuesta(url, opts) : respuesta;
++    }
++    throw Object.assign(new Error(`ruta sin respuesta: ${url}`), { status: 500 });
++  };
++  s.llamadas = llamadas;
++  return s;
++}
++
++const botonPush = (body) => (body.match(/<button class="btn-sm btn-p" id="pushBtn"[^>]*>[^<]*<\/button>/) || [""])[0];
++
++test("PR4a V2 (vista): el botón del push es el mismo en todos los estados y manda la misma petición", async () => {
++  const peticiones = {};
++  const sinRevision = async (nombre, data) => {
++    const servidor = servidorFalso({
++      "/api/pr/push": () => ({ ok: true, hash: "abc", mensaje: "ok" }),
++      "/api/pr/envio": fx("envio-tras-commit"), "/api/pr/prepush": fx("prepush-mal"), "/api/pr/revision": data || { hay: false },
++    });
++    const App = cargarVista(servidor);
++    const rd = App.entregaData("demo");
++    rd.envio = fx("envio-tras-commit");
++    if (data) App.state.revision.byRepo.demo = { data, cargado: true };
++    const vista1 = App.entregaSteps.prepush.render(rd);
++    const envio = require("../../src/ide/web/entrega-core.js").buildEnvioViewModel(rd.envio, { sentHash: "" });
++    await App.entregaAcciones.push(rd, envio, true);
++    peticiones[nombre] = { boton: botonPush(vista1.body), push: servidor.llamadas.filter((c) => c.url.startsWith("/api/pr/push")).map((c) => [c.method, c.url, c.body]), cuerpo: vista1.body };
++  };
++  await sinRevision("sin", null);
++  assert.match(peticiones.sin.boton, /id="pushBtn"/, "el botón sale");
++  assert.equal(peticiones.sin.push.length, 1, "y manda una petición");
++  assert.doesNotMatch(peticiones.sin.cuerpo, /rvPushLine/, "sin datos de la revisión, ni línea");
++  for (const nombre of Object.keys(ESTADOS)) {
++    await sinRevision(nombre, fx(nombre));
++    assert.equal(peticiones[nombre].boton, peticiones.sin.boton, `${nombre}: el mismo botón`);
++    assert.deepEqual(peticiones[nombre].push, peticiones.sin.push, `${nombre}: la misma petición`);
++    assert.match(peticiones[nombre].cuerpo, /id="rvPushLine"/, `${nombre}: con su línea`);
++    assert.ok(peticiones[nombre].cuerpo.indexOf("rvPushLine") < peticiones[nombre].cuerpo.indexOf("pushBtn"), `${nombre}: la línea, encima del botón`);
++    assert.ok(peticiones[nombre].cuerpo.indexOf("rvCard") < peticiones[nombre].cuerpo.indexOf("enviarCard"), `${nombre}: la tarjeta, encima de «Enviar»`);
++  }
++});
++
++test("PR4a V8 (vista): abrir un hallazgo abre el fichero en su línea y apunta cuál es", async () => {
++  const App = cargarVista(servidorFalso({ "/api/pr/revision": fx("rev-con-hallazgos") }));
++  await App.refreshRevision("demo");
++  const rev = App.state.revision.byRepo.demo;
++  const hs = R.hallazgosEnOrden(rev.data, "regla");
++  const antes = hs.find((h) => h.lado === "antes");
++  const normal = hs.find((h) => h.fichero.endsWith("Service.java") && h.linea === 11);
++  const fuera = hs.find((h) => !h.enCambio);
++  await App.revisionUi.abrirHallazgo(normal.id);
++  await App.revisionUi.abrirHallazgo(fuera.id);
++  await App.revisionUi.abrirHallazgo(antes.id);
++  assert.deepEqual(App.llamadas.filter((l) => l.startsWith("openFile")), [
++    "openFile:src/main/java/demo/Service.java:11", "openFile:src/main/java/demo/Untouched.java:4", "openFile:src/main/java/demo/Config.java:3",
++  ]);
++  assert.equal(rev.sel, antes.id, "queda marcado el del borrado");
++});
++
++test("PR4a V9 (vista): el árbol cuenta los hallazgos del fichero y no más", async () => {
++  const App = cargarVista(servidorFalso({ "/api/pr/revision": fx("rev-con-hallazgos") }));
++  assert.equal(App.revisionTreeBadge("src/main/java/demo/Config.java"), "", "antes de cargar, nada");
++  await App.refreshRevision("demo");
++  assert.match(App.revisionTreeBadge("src/main/java/demo/Config.java"), /class="rv-n"[^>]*>2</);
++  assert.equal(App.revisionTreeBadge("src/main/java/demo/Otro.java"), "");
++  assert.ok(App.llamadas.includes("arbol"), "al llegar la revisión se repinta el árbol");
++});
++
++test("PR4a (vista): lanzar manda un POST sin cuerpo, con el repo, y ocupado se dice en la tarjeta", async () => {
++  let respuesta = fx("rev-en-curso");
++  const servidor = servidorFalso({
++    "/api/pr/revision/lanzar": () => ({ ok: true }),
++    "/api/pr/revision": () => respuesta,
++  });
++  const App = cargarVista(servidor);
++  await App.refreshRevision("demo");
++  await App.revisionUi.lanzar();
++  const lanzar = servidor.llamadas.filter((c) => c.url.startsWith("/api/pr/revision/lanzar"));
++  assert.deepEqual(lanzar.map((c) => [c.method, c.url, c.body]), [["POST", "/api/pr/revision/lanzar?repo=demo", undefined]]);
++  const ocupado = servidorFalso({
++    "/api/pr/revision/lanzar": () => { throw Object.assign(new Error(fx("rev-lanzar-ocupado").error), { status: 409 }); },
++    "/api/pr/revision": () => ({ hay: false, previa: { lanzable: true, modelo: "m", esfuerzo: "", topeCreditos: null, ficheros: 1, commits: 1 } }),
++  });
++  const App2 = cargarVista(ocupado);
++  await App2.refreshRevision("demo");
++  await App2.revisionUi.lanzar();
++  assert.match(texto(App2.revisionUi.tarjetaHtml()), /No se puede lanzar: ocupado: hay una revisión o una tarea de escritura en curso/);
++  assert.equal(App2.state.revision.byRepo.demo.lanzando, false, "el botón no se queda apagado");
++});
++
++test("PR4a (vista): parar manda su POST y la tarjeta pasa a lo que diga el servidor", async () => {
++  let datos = fx("rev-en-curso");
++  const servidor = servidorFalso({ "/api/pr/revision/parar": () => { datos = fx("rev-parada-usuario"); return {}; }, "/api/pr/revision": () => datos });
++  const App = cargarVista(servidor);
++  await App.refreshRevision("demo");
++  assert.match(texto(App.revisionUi.tarjetaHtml()), /EN CURSO/);
++  await App.revisionUi.parar();
++  assert.deepEqual(servidor.llamadas.filter((c) => c.url.includes("/parar")).map((c) => [c.method, c.url]), [["POST", "/api/pr/revision/parar?repo=demo"]]);
++  assert.match(texto(App.revisionUi.tarjetaHtml()), /PARADA Revisar otra vez/);
++});
++
++test("PR4a (vista): mientras hay una en curso se sigue preguntando y, al acabar, se deja de preguntar", async () => {
++  const App = cargarVista(servidorFalso({ "/api/pr/revision": fx("rev-en-curso") }));
++  await App.refreshRevision("demo");
++  assert.equal(App.revisionUi.sondeoActivo("demo"), true, "en curso: hay sondeo");
++  const acabada = cargarVista(servidorFalso({ "/api/pr/revision": fx("rev-con-hallazgos") }));
++  await acabada.refreshRevision("demo");
++  assert.equal(acabada.revisionUi.sondeoActivo("demo"), false, "acabada: no hay sondeo");
++  const App3 = cargarVista(servidorFalso({ "/api/pr/revision": () => { throw Object.assign(new Error("caído"), { status: 500 }); } }));
++  await App3.refreshRevision("demo");
++  assert.match(texto(App3.revisionUi.tarjetaHtml()), /No se pudo leer la revisión: caído/);
++});
