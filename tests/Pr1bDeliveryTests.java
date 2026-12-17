@@ -1031,7 +1031,7 @@ public final class Pr1bDeliveryTests {
         assertEquals(headFinal, gitOut(repo, "rev-parse", "HEAD").trim(), "HEAD no se mueve si el commit se rechaza");
     }
 
-    private static void commitFile(Path repo, String name, String text) throws Exception {
+    static void commitFile(Path repo, String name, String text) throws Exception {
         Files.writeString(repo.resolve(name), text + "\n", StandardCharsets.UTF_8);
         git(repo, "add", name);
         git(repo, "commit", "-m", "commit " + text);
@@ -1048,7 +1048,7 @@ public final class Pr1bDeliveryTests {
         Files.setPosixFilePermissions(p, perms);
     }
 
-    private static void setupHomeWithFakeGh(Path home, Path testClasses, Path spec, Path log) throws IOException {
+    static void setupHomeWithFakeGh(Path home, Path testClasses, Path spec, Path log) throws IOException {
         Files.createDirectories(home);
         String javaExe = ProcessHandle.current().info().command().orElse("java");
         String cfg = "gh.command=\"" + javaExe.replace("\\", "/") + "\" -cp \""
@@ -1095,7 +1095,7 @@ public final class Pr1bDeliveryTests {
         return new CliOut(res.exitCode(), res.stdout(), res.stderr());
     }
 
-    private static Path initRepo(Path dir, String branch) throws Exception {
+    static Path initRepo(Path dir, String branch) throws Exception {
         Files.createDirectories(dir);
         git(dir, "init", "-b", branch);
         git(dir, "config", "user.name", "Test");
@@ -1113,11 +1113,11 @@ public final class Pr1bDeliveryTests {
         Files.writeString(p, content, StandardCharsets.UTF_8);
     }
 
-    private static void git(Path dir, String... args) throws Exception {
+    static void git(Path dir, String... args) throws Exception {
         gitOut(dir, args);
     }
 
-    private static String gitOut(Path dir, String... args) throws Exception {
+    static String gitOut(Path dir, String... args) throws Exception {
         List<String> cmd = new ArrayList<>();
         cmd.add("git");
         cmd.addAll(List.of(args));
@@ -1129,25 +1129,25 @@ public final class Pr1bDeliveryTests {
         return res.stdout();
     }
 
-    private static void assertTrue(boolean cond, String msg) {
+    static void assertTrue(boolean cond, String msg) {
         if (!cond) {
             throw new AssertionError(msg);
         }
     }
 
-    private static void assertEquals(Object expected, Object actual, String msg) {
+    static void assertEquals(Object expected, Object actual, String msg) {
         if (expected == null ? actual != null : !expected.equals(actual)) {
             throw new AssertionError(msg + " | esperado=" + expected + " actual=" + actual);
         }
     }
 
-    private static void assertContains(String haystack, String needle, String msg) {
+    static void assertContains(String haystack, String needle, String msg) {
         if (haystack == null || !haystack.contains(needle)) {
             throw new AssertionError(msg + " | falta '" + needle + "' en:\n" + haystack);
         }
     }
 
-    private static void assertNotContains(String haystack, String needle, String msg) {
+    static void assertNotContains(String haystack, String needle, String msg) {
         if (haystack != null && haystack.contains(needle)) {
             throw new AssertionError(msg + " | no debia contener '" + needle + "' en:\n" + haystack);
         }

@@ -157,7 +157,7 @@ public record AgentUsage(
                 err);
     }
 
-    private static Optional<Map<String, Object>> parseLastJsonObject(String text) {
+    public static Optional<Map<String, Object>> parseLastJsonObject(String text) {
         Optional<Map<String, Object>> direct = BenchJson.parseObject(text);
         if (direct.isPresent()) {
             return direct;

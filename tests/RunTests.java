@@ -226,7 +226,9 @@ public final class RunTests {
                 new TestCase("158_o1UnDirectorioDeInformesSinPermisoNoLanzaElAgente", RunTests::test158_o1DirectorioDeInformesSinPermiso),
                 new TestCase("159_o1UnDirectorioDeInformesSinPermisoPorLaVentana", RunTests::test159_o1DirectorioDeInformesHttp),
                 new TestCase("160_pvLaCabeceraLosParametrosLaRedaccionYElRepoDeJuguete", RunTests::test160_pvRapidas),
-                new TestCase("161_pvElScriptEnteroConFalsosCompletoSkipCopilotYTope", RunTests::test161_pvEjecuciones)
+                new TestCase("161_pvElScriptEnteroConFalsosCompletoSkipCopilotYTope", RunTests::test161_pvEjecuciones),
+                new TestCase("162_pr4aLaOrdenRevisarComprueba33CasosDelContratoConElAgenteFalso", RunTests::test162_pr4aRevisionCli),
+                new TestCase("163_pr4aLosPuntosHttpDeLaRevisionLanzanParanYSeReinician", RunTests::test163_pr4aRevisionHttp)
         );
 
         // RUNTESTS_SOLO=8,9 corre solo los casos cuyo nombre empieza por alguno de esos prefijos
@@ -5383,7 +5385,8 @@ public final class RunTests {
                 WORKSPACE.resolve("tests").resolve("Pr2ChecksTests.java").toString(),
                 WORKSPACE.resolve("tests").resolve("Pr1bDeliveryTests.java").toString(),
                 WORKSPACE.resolve("tests").resolve("Pr3SonarTests.java").toString(),
-                WORKSPACE.resolve("tests").resolve("ServerHttpTests.java").toString());
+                WORKSPACE.resolve("tests").resolve("ServerHttpTests.java").toString(),
+                WORKSPACE.resolve("tests").resolve("Pr4aRevisionTests.java").toString());
         if (testRc != 0) {
             throw new IllegalStateException("Error compilando tests auxiliares (código " + testRc + ")");
         }
@@ -6167,6 +6170,31 @@ public final class RunTests {
                 testDir.toString(),
                 IDE_CLASSES.toString());
         assertExitZero(res, "Pr3SonarTests");
+    }
+
+    private static void test162_pr4aRevisionCli(Path testDir) throws Exception {
+        runPr4aRevision(testDir, "cli");
+    }
+
+    private static void test163_pr4aRevisionHttp(Path testDir) throws Exception {
+        runPr4aRevision(testDir, "http");
+    }
+
+    private static void runPr4aRevision(Path testDir, String mode) throws Exception {
+        CliResult res = runProcessInDir(
+                testDir,
+                testDir.resolve("unused-home"),
+                "",
+                Map.of(),
+                JAVA_EXE,
+                "-cp",
+                TEST_CLASSES + File.pathSeparator + IDE_CLASSES,
+                "Pr4aRevisionTests",
+                mode,
+                testDir.toString(),
+                IDE_CLASSES.toString(),
+                WORKSPACE.toString());
+        assertExitZero(res, "Pr4aRevisionTests " + mode);
     }
 
     private static void test120_pr3SonarHttp(Path testDir) throws Exception {

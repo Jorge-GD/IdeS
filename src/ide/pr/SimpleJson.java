@@ -247,7 +247,8 @@ public final class SimpleJson {
             }
         }
         String token = src.substring(start, pos);
-        return isFloat ? Double.parseDouble(token) : Long.parseLong(token);
+        // Number en los dos lados: sin él, el operador ternario promociona el entero a double y todo número sale como 2.0
+        return isFloat ? (Number) Double.valueOf(token) : (Number) Long.valueOf(token);
     }
 
     private void skipWs() {

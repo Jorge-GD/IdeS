@@ -1,0 +1,8 @@
+spring:
+  application:
+    name: facturas
+server:
+  port: 8080
+facturas:
+  cobro:
+    cron: "0 0 3 * * *"

@@ -1,201 +1,221 @@
 # IdeS
 
-> IdeS is a lightweight Java 25 cockpit and CLI harness with zero external dependencies, built for coding with GitHub Copilot CLI on low-RAM Windows VDIs.
-> It combines a local browser UI over `com.sun.net.httpserver`, incremental `javac` AST navigation, a JVM/port build guardian, and diff-approved repository memory.
-> It also includes a commit-based benchmark (`ide bench`) to measure prompt, context, and editing changes against real tasks before keeping them.
+**IdeS pasa tu test antes y después de que el agente de IA cambie el código, te enseña el diff y nunca hace push sin tu clic.**
 
-## 1. Qué es
+IdeS es una ventana en el navegador, y una línea de órdenes, donde GitHub Copilot CLI trabaja en tus repos Maven y Spring con una red de seguridad. No sustituye a IntelliJ: el editor es básico. Es para equipos con poca memoria, como un portátil de 8 GB o un escritorio remoto, donde un IDE completo, Maven y los tests no caben a la vez.
 
-IdeS es una cabina ligera —una interfaz web local servida por un servidor JVM pequeño y una interfaz de línea de comandos— para programar en Java con GitHub Copilot CLI en una VDI Windows corporativa con poca RAM y sin permisos de instalación. Reúne varios repositorios con su propio JDK, navegación sintáctica de Java, un guardián de builds y puertos, memoria viva por repositorio (`handoff.md`) aprobada mediante diff y un banco local de evaluación a partir de commits (`ide bench`). El repositorio público se llama **IdeS**, aunque el código fuente, los lanzadores y `IDEFALSO_HOME` conservan el nombre interno `IdeFalso`.
+¿Por qué no basta con Copilot CLI en una terminal y tu IDE al lado? Porque nadie comprueba que el cambio pase el test, que el agente no haya tocado ese test ni que no haga push. Y el IDE se come la RAM.
 
-## 2. Por qué existe
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/ventana-oscuro.png">
+  <img alt="La ventana de IdeS: el editor Java en el centro, el chat con el agente a la derecha y, abajo, el resultado de los tests" src="docs/img/ventana-claro.png">
+</picture>
 
-En una VDI Windows corporativa sin permisos de administrador, un IDE tradicional o una aplicación Electron consumen demasiada memoria para convivir con compilaciones Maven, servidores locales y el navegador. Al mismo tiempo, los proyectos reales mezclan versiones de JDK (8, 11, 21 y 25) sobre Maven, y lanzar builds paralelos o dejar procesos Java colgados bloquea la sesión.
+*La ventana con el repo de ejemplo `facturas`: el editor, el chat con el agente y, abajo, el resultado de los tests. La cifra «RAM» de la barra de abajo es la memoria de todo el ordenador, no la de IdeS.*
 
-En ese entorno, GitHub Copilot CLI suele ejecutarse con cuota limitada y modelos de gama media y rápidos, y puede quedarse colgado o cambiar de comportamiento si no se acota cada llamada. IdeS encapsula cada invocación en un subproceso con tiempo límite y árbol matable, mantiene el estado en ficheros locales sencillos y prescinde de Maven, Gradle, librerías externas o dependencias de Node en producción.
+> **Estado:** probado en Linux, con programas falsos en lugar de Copilot y de GitHub. Con Copilot real y en Windows, todavía sin probar ([detalle](#probado-y-sin-probar)).
 
-## 3. Qué buscamos
+**Índice:** [Pruébalo](#pruébalo-en-5-minutos) · [Palabras de la ventana](#palabras-de-la-ventana) · [El test manda](#el-test-manda) · [Menos tokens](#gasta-menos-tokens) · [Memoria del repo](#memoria-del-repo) · [Sonar](#sonar) · [Paso a paso](#paso-a-paso) · [Más funciones](#más-funciones) · [Lo que pesa](#lo-que-pesa) · [Probado](#probado-y-sin-probar)
 
-El valor de IdeS no está en ser otro editor, sino en ser el arnés que rodea al modelo. La meta es extraer el máximo acierto y fiabilidad de Copilot CLI con modelos de gama media aplicando cuatro principios:
+## Pruébalo en 5 minutos
 
-- **Contexto corto y dirigido:** extraer definiciones, usos y firmas con navegación sintáctica en lugar de volcar ficheros enteros o mapas del repositorio.
-- **Tareas pequeñas y pasos fijos:** limitar el alcance de cada cambio antes de editar.
-- **Verificación determinista:** validar siempre con compilador y tests reales (`javac`, Maven/JUnit), nunca con la autocrítica del modelo.
-- **Medida propia:** probar cada pieza del arnés con repeticiones sobre tareas reales del usuario y barras de error antes de dar una mejora por buena.
+Necesitas:
 
-## 4. Técnicas usadas: qué, de quién y por qué
+- **Un JDK 25 completo** (no basta un JRE, porque IdeS se compila con el compilador del JDK), en el `PATH` o en la variable `IDEFALSO_JAVA_HOME`. Por ejemplo, [Eclipse Temurin](https://adoptium.net/).
+- **git** y **Maven** (`mvn`) en el `PATH`. Solo Maven, no Gradle.
+- **GitHub Copilot CLI** (`copilot`) con tu sesión iniciada, solo para hablar con el agente.
 
-| Técnica | De dónde sale | Por qué aquí |
-|---|---|---|
-| **Java 25 sin dependencias** | [OpenJDK JDK 25](https://openjdk.org/projects/jdk/25/), [JEP 458](https://openjdk.org/jeps/458) y módulos estándar `jdk.compiler` y `jdk.jartool`. | Sin permisos de instalación ni red para bajar librerías; compila en frío desde `ide.sh`/`ide.ps1` aunque `javac` no esté en el `PATH`, y la interfaz web va en HTML/CSS/JS sin librerías ni CDN. |
-| **`com.sun.net.httpserver` con hilos virtuales** | Módulo [`jdk.httpserver`](https://docs.oracle.com/en/java/javase/25/docs/api/jdk.httpserver/com/sun/net/httpserver/package-summary.html) e hilos virtuales ([JEP 444](https://openjdk.org/jeps/444)); token inicial en URL, cookie `HttpOnly; SameSite=Strict` y comprobación de `Host`/`Origin` (patrón adaptado de Jupyter). | Servidor embebido en `127.0.0.1` sin frameworks; en [docs/revision/B-concurrencia.md](docs/revision/B-concurrencia.md) se midió que `Flow.SubmissionPublisher` es 41 % más lento y añade 9,9 MB de RSS frente a hilos virtuales bloqueantes. |
-| **Topes de memoria y `SerialGC`** | [HotSpot Serial Collector](https://docs.oracle.com/en/java/javase/25/gctuning/available-collectors.html) (`-XX:+UseSerialGC`, `-Xmx48m`, `-XX:TieredStopAtLevel=1`, `-XX:ReservedCodeCacheSize=16m` en servidor; `-Xmx96m` en CLI). | Mantiene el servidor y la CLI dentro de un presupuesto estricto de RAM en la VDI sin hilos extra de recolección. |
-| **Caché AOT del JDK** | Project Leyden: [JEP 483](https://openjdk.org/jeps/483) (JDK 24, `-XX:AOTCache`), [JEP 514](https://openjdk.org/jeps/514) (JDK 25, `-XX:AOTCacheOutput`) y [JEP 515](https://openjdk.org/jeps/515) (JDK 25). | Empaqueta `build/idefalso.jar` y entrena `ide-cli.aot` e `ide-serve.aot` (`serve --aot-train`), redirigiendo avisos AOT a `stderr` (`-Xlog:disable -Xlog:all=warning:stderr`); reduce arranque y RSS del servidor. |
-| **Navegación con `com.sun.source`** | Compiler Tree API de `javac` ([`com.sun.source.tree`](https://docs.oracle.com/en/java/javase/25/docs/api/jdk.compiler/com/sun/source/tree/package-summary.html)) en `jdk.compiler`. | Indexa clases, métodos, campos y anotaciones de forma incremental con `JavacTask.parse()` sin classpath, sin retener árboles AST y tolerando errores de sintaxis. |
-| **Comillas de Windows (`CommandLineToArgvW` y `cmd /d /s /c`)** | Microsoft Learn: [`CommandLineToArgvW`](https://learn.microsoft.com/en-us/windows/win32/api/shellapi/nf-shellapi-commandlinetoargvw) y [`cmd`](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/cmd). | Protege rutas con espacios o paréntesis (`Program Files (x86)`), filtra metacaracteres al invocar `.cmd`/`.bat` y envía los prompts por `stdin` en UTF-8 para esquivar el límite de línea de comandos de Windows. |
-| **Handoff como memoria mínima** | Patrón *memory bank* y estudio de `AGENTS.md` ([arXiv:2602.11988](https://arxiv.org/abs/2602.11988)). | Un único `handoff.md` por repo (6 secciones fijas, tope de 12 KB, historial de 20 versiones), validado sin IA y aprobado por `git diff --no-index` para guardar solo decisiones y trampas reales. |
-| **Filtro de secretos** | Implementación propia en [src/ide/SecretRedactor.java](src/ide/SecretRedactor.java). | Redacta claves privadas PEM, cabeceras `Authorization`, JWT, claves AWS, contraseñas e IP privadas RFC 1918 antes de enviar prompts y antes de guardar respuestas en `chat.md` o `handoff.md`. |
-| **Guardián de puertos y procesos** | Cola local inspirada en `pueue`/`task-spooler`, implementada en [src/ide/JvmLock.java](src/ide/JvmLock.java), [src/ide/PortInspector.java](src/ide/PortInspector.java) y [src/ide/ProcessInspector.java](src/ide/ProcessInspector.java). | Serializa builds con `jvm.lock` legible y recuperable, detecta builds Maven externos, analiza `netstat` por columnas sin depender del idioma de Windows y mata árboles completos con `ProcessHandle.descendants()`. |
-| **Banco de tareas desde commits (`ide bench`)** | Método [SWE-bench (arXiv:2310.06770)](https://arxiv.org/abs/2310.06770). | Convierte commits reales propios en tareas reproducibles: verifica que el oráculo falla en el commit padre con los tests y pasa en el commit destino, y ejecuta en `git worktree` desechables. |
-| **`pass^k` y barras de error** | [τ-bench (arXiv:2406.12045)](https://arxiv.org/abs/2406.12045) y [Miller 2024 (arXiv:2411.00640)](https://arxiv.org/abs/2411.00640). | Mide estabilidad en `k` repeticiones (`pass^k`), reporta el margen ±1,96·EE entre tareas y compara dos configuraciones por parejas sobre las mismas tareas. |
-| **Marca de ejecuciones sospechosas** | [SWE-Bench+ (arXiv:2410.06992)](https://arxiv.org/abs/2410.06992). | Restaura los ficheros del oráculo antes de evaluar y marca `sospechosa=true` si el agente tocó el oráculo, otro test o ficheros de build (`pom.xml`, `build.gradle*`, `settings.gradle*`, `.mvn/`, `tareas.properties`). |
-
-## 5. La investigación detrás del arnés
-
-Resumen de los hallazgos empíricos que guían las decisiones del arnés. La tabla completa, los resultados negativos y todas las referencias verificadas están en [docs/investigacion.md](docs/investigacion.md).
-
-| Principio del arnés | Evidencia resumida |
-|---|---|
-| Verificación determinista | Self-repair ([arXiv:2306.09896](https://arxiv.org/abs/2306.09896)) muestra ganancias «sometimes not present at all» sin feedback externo; [arXiv:2507.16587](https://arxiv.org/abs/2507.16587) concluye que los modelos pequeños no saben juzgar; Self-Debug ([arXiv:2304.05128](https://arxiv.org/abs/2304.05128)) iguala con error de ejecución a generar «more than 10x» candidatos. |
-| Pocos intentos y tests fuertes | [arXiv:2411.17501](https://arxiv.org/abs/2411.17501) sitúa los intentos óptimos en «fewer than 10»; SWE-Bench+ ([arXiv:2410.06992](https://arxiv.org/abs/2410.06992)) encuentra un «31.08%» de parches sospechosos por tests débiles. |
-| Contexto corto y dirigido | Aun con recuperación perfecta, [arXiv:2510.05381](https://arxiv.org/abs/2510.05381) mide caídas de «13.9%» a «85%» al crecer el contexto; NoLiMa ([arXiv:2502.05167](https://arxiv.org/abs/2502.05167)) baja a GPT-4o a «69.7%» a 32K; LongCodeBench ([arXiv:2505.07897](https://arxiv.org/abs/2505.07897)) cae de «29% to 3%» entre 32K y 256K. |
-| El fuerte dirige y el débil ejecuta | [arXiv:2603.26458](https://arxiv.org/abs/2603.26458): fuerte sobre débil logra «62%» frente a «60%» del fuerte solo, mientras débil sobre débil baja a «42%» frente a «44%»; [arXiv:2611.04320](https://arxiv.org/abs/2611.04320) confirma que un planificador grande con un programador pequeño «can sometimes be as competitive». |
-| Formato de edición y sencillez | [Hashline](https://blog.can.ac/2026/02/12/the-harness-problem/) gana al parche en «14/16» modelos (+15 puntos de media); [arXiv:2601.09695](https://arxiv.org/abs/2601.09695) muestra que el bucle simple supera a pipelines complejos en líneas, ramas y mutación (+17,72 %, +19,80 % y +20,92 %). |
-| Fábrica con tres filtros | CodeCureAgent ([arXiv:2509.11787](https://arxiv.org/abs/2509.11787)) sobre 1.000 avisos de SonarQube en 106 proyectos Java logra «96.8%» de arreglos plausibles y «86.3%» correctos («2.9 cents» por aviso) exigiendo compilar, limpiar el aviso sin regresiones y pasar tests. |
-| Aclaración, memoria mínima y medida | Ambig-SWE ([arXiv:2502.13069](https://arxiv.org/abs/2502.13069)): hasta «74%» mejor interactuando ante ambigüedad; [arXiv:2602.11988](https://arxiv.org/abs/2602.11988): los ficheros de contexto (`AGENTS.md`) cuestan «over 20%» más sin mejorar el acierto; [arXiv:2602.07150](https://arxiv.org/abs/2602.07150): el `pass@1` varía «2.2 to 6.0» puntos entre ejecuciones; [arXiv:2512.10218](https://arxiv.org/abs/2512.10218): «3 times» mejor en benchmarks memorizados frente a repos no vistos. |
-
-## 6. Cómo se ejecuta todo
-
-### Obtener el código
+Con el repo de ejemplo de las capturas, `facturas` (inventado, sin datos reales):
 
 ```sh
-git clone https://github.com/Jorge-GD/IdeS.git
-cd IdeS
-```
-
-### Requisitos
-
-- **JDK 25** (en `PATH` o definido en `IDEFALSO_JAVA_HOME`).
-- **`git`** en el `PATH`.
-- **GitHub Copilot CLI** (`copilot`, opcional para usar el servidor, la navegación y las tareas; el comando base es configurable en `IDEFALSO_HOME/config.properties`).
-- **Windows:** PowerShell 5.1 o superior (`ide.ps1` y `prueba-vdi.ps1`). **Linux/macOS:** `sh` (`ide.sh`).
-- **Node.js** (opcional, únicamente para ejecutar los tests unitarios de JS).
-
-Los datos de usuario se guardan en `IDEFALSO_HOME` (por defecto `~/.idefalso/`).
-
-### Arrancar la ventana local
-
-En Linux o macOS:
-
-```sh
+git clone https://github.com/Jorge-GD/IdeS.git && cd IdeS
+cp -r tests/fixtures/facturas ~/facturas
+git -C ~/facturas init -q -b main && git -C ~/facturas add . && git -C ~/facturas commit -qm inicio
+./ide.sh repo add facturas ~/facturas
 ./ide.sh serve --open
 ```
 
-En Windows (PowerShell; usa `-ExecutionPolicy Bypass` para evitar bloqueos de la directiva de ejecución):
+- `repo add` registra la carpeta con un nombre, detecta el `pom.xml`, Spring Boot y la versión de Java, y le crea un `tareas.properties`.
+- `tareas.properties` guarda las órdenes del repo para compilar, pasar tests y arrancar. Por defecto usan `mvn`; si tu repo usa `./mvnw`, cámbialas ahí.
+- `serve` compila IdeS la primera vez y escribe en la terminal un enlace como `http://127.0.0.1:<puerto>/?token=…`. Con `--open` lo abre en el navegador; si no, cópialo. El enlace es de un solo uso: solo tu navegador queda dentro.
+- La primera compilación de `facturas` descarga Spring Boot y JUnit (unos 50 MB), así que necesita internet. Trae un test en rojo a propósito: `ServicioFacturacionTest#reintenta`.
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File ide.ps1 serve --open
-```
+**Sin Copilot** puedes probar la navegación, el mapa de llamadas, pasar los tests, el diff de tus propios cambios y las comprobaciones de antes del push. **Con Copilot**, además, el chat y el arreglo con el test que decide.
 
-Si la directiva local ya permite ejecutar scripts, también funciona `.\ide.ps1 serve --open`.
+En este README, `ide` es `./ide.sh`. Para escribir solo `ide`, añade un alias: `alias ide="$HOME/IdeS/ide.sh"`. En Windows el lanzador es `ide.ps1` (`powershell -NoProfile -ExecutionPolicy Bypass -File ide.ps1 serve --open`): está escrito, pero sin probar en Windows. El código y las variables usan aún el nombre interno IdeFalso.
 
-El lanzador compila automáticamente `src/` a `build/classes/`, empaqueta `build/idefalso.jar`, genera las cachés AOT cuando cambian los fuentes o el JDK e imprime la URL local con el token de un solo uso (`http://127.0.0.1:<puerto>/?token=...`).
+## Palabras de la ventana
 
-### Comandos de la CLI
-
-| Comando | Qué hace |
+| En la ventana | Qué significa |
 |---|---|
-| `repo add <id> <ruta> [--java-home X]` | Registra un repo, detecta `pom.xml`/Spring Boot/JDK y genera `tareas.properties` inicial. |
-| `repo list` | Lista repos registrados, ruta, rama actual, tamaño del handoff y última actualización. |
-| `handoff init [<id>]` | Inicializa la sección `## Qué es` del handoff mediante el agente y pasa por validación y diff. |
-| `handoff show [<id>]` | Muestra el handoff actual del repositorio. |
-| `handoff update [<id>]` | Fuerza la propuesta de actualización del handoff desde la conversación. |
-| `handoff compact [<id>]` | Solicita una versión compactada del handoff y la somete a validación y diff. |
-| `handoff history [<id>]` | Lista las versiones anteriores guardadas en `history/`. |
-| `handoff link [<id>]` | Copia el handoff como instrucciones de Copilot y lo excluye en `.git/info/exclude`. |
-| `ask [<id>] "<tarea>" [--model M] [--effort E] [--write] [--no-update]` | Ejecuta una consulta al agente (solo lectura por defecto) con memoria, chat y filtro de secretos. |
-| `chat new [<id>]` | Archiva `chat.md` en `history/` e inicia una conversación limpia. |
-| `tasks [<id>]` | Lista las tareas configuradas en `tareas.properties`. |
-| `run [<id>] <tarea> [--no-wait] [--port-auto] [args...]` | Lanza una tarea bajo el guardián de `jvm.lock` y puertos. |
-| `ps` | Muestra tareas/servicios gestionados y otros procesos Java activos en la máquina. |
-| `stop <id> <tarea>` | Detiene la tarea y todo su árbol de procesos descendientes. |
-| `bench new <repo> --from-commit <sha> [...]` | Crea una tarea de evaluación desde un commit real y valida el oráculo en base y commit. |
-| `bench run <banco> [--model <m>] [--effort <e>] [--repeat <k>] [--label <etiqueta>]` | Ejecuta el banco sobre `git worktree` desechables y registra resultados en `.jsonl`. |
-| `bench report <banco> [--compare <a> <b>]` | Resume acierto, `pass^k`, créditos, tiempos, sospechosas y comparación emparejada. |
-| `serve [--open] [--aot-train]` | Arranca el servidor HTTP y la interfaz web en `127.0.0.1`. |
+| Foto | La copia de lo que el agente va a tocar, guardada antes de que escriba. «Descartar» vuelve a ella |
+| Escritura | La casilla que deja al agente cambiar ficheros. Sin ella, solo lee |
+| Test que decide | El test que tiene que pasar para dar la tarea por buena |
+| Skill | La guía de pasos que recibe el agente |
+| Handoff | La memoria del repo, un fichero corto que el agente lee al empezar |
+| Veredicto | El resultado de pasar los tests afectados por el cambio: VERDE si pasan, ROJO si alguno falla |
+| BIEN / MAL / SIN MEDIR | El resultado de cada comprobación de antes del push. SIN MEDIR es que falta su regla o su informe, y nunca cuenta como BIEN |
+| No cuadra | Un hallazgo de Sonar que ya no coincide con el código actual |
+| Entrega | La vista con las comprobaciones, el commit, el push, la PR y Sonar |
 
-### Primera pasada de `bench` paso a paso
+## El test manda
 
-1. **Registrar el repositorio:**
-   ```sh
-   ./ide.sh repo add mi-repo /ruta/al/repo
-   ```
-2. **Crear una tarea desde un commit que incluya cambios en tests:**
-   ```sh
-   ./ide.sh bench new mi-repo --from-commit <sha> --bench mi-banco
-   ```
-   Valida que el oráculo (los ficheros modificados dentro de `test/` o `tests/`) falla sobre el commit padre y pasa sobre `<sha>`, y guarda `tarea.properties` en `IDEFALSO_HOME/bench/mi-banco/<id>/`.
-3. **Ejecutar el banco con repeticiones:**
-   ```sh
-   ./ide.sh bench run mi-banco --model <modelo> --repeat 3 --label baseline
-   ```
-   Cada ejecución corre en un `git worktree` temporal, registra acierto, fallos de entorno, duración, créditos JSONL y marca `sospechosa` en `IDEFALSO_HOME/bench/mi-banco/runs/baseline.jsonl`.
-4. **Consultar el informe o comparar dos pasadas:**
-   ```sh
-   ./ide.sh bench report mi-banco
-   ./ide.sh bench report mi-banco --compare baseline experimento
-   ```
+IdeS aplica TDD con el agente: primero un test que falla y después el código que lo hace pasar. El test lo pasa IdeS, no el agente.
 
-### Tests y referencia de la API
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/arreglar-oscuro.png">
+  <img alt="La tarjeta «Pasa el test que decide» tras una tarea de escritura, con el aviso de una clase nueva sin test" src="docs/img/arreglar-claro.png">
+</picture>
 
-```sh
-java tests/RunTests.java
-java tests/NavTests.java
-node --test tests/web/*.test.js
-```
+1. **Escribes la tarea, marcas «Escritura» y pones el test que decide**: una clase o un método de test que ya exista. Lo escribes tú, o se lo pides antes al agente como tarea aparte y lo revisas.
+2. **IdeS pasa el test antes de lanzar al agente.** Tiene que fallar. Si ya pasa, la tarjeta dice «El test ya pasaba» y el agente no se lanza: no gastas tokens.
+3. **IdeS saca la foto y el agente cambia el código.** El agente ve el test, pero no lo ejecuta: por defecto no tiene terminal.
+4. **IdeS pasa el test otra vez y mira que el agente no lo haya tocado.** La tarjeta dice «Pasa el test que decide» (VERDE), «No pasa el test que decide» (ROJO, con el fichero y la línea) o «El test ha cambiado», que no vale.
+5. **Si no pasa, pulsas «Reintentar con el fallo».** El agente recibe la misma tarea, el mismo test y las líneas clave del fallo. Al tercer intento, IdeS avisa de que toca replantear la tarea o el test.
 
-También está disponible el banco de microbenchmarks del proyecto en `tests/Bench.java` (`java tests/Bench.java`).
+¿Una función que aún no existe? Escribe el test que la llama. Como no compila, cuenta como fallo, y el agente crea el código hasta que compile y pase.
 
-En Windows, el script [prueba-vdi.ps1](prueba-vdi.ps1) automatiza la comprobación de extremo a extremo sobre un repositorio real (Java 25, cola de builds, pruebas HTTP de `serve`, políticas/rutas largas en registro, descarga de OpenRewrite con Maven y llamadas opcionales a Copilot):
+«Pasa el test que decide» dice solo eso. El resto lo miras tú en el diff y en las comprobaciones de antes del push.
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File prueba-vdi.ps1 -RepoPath C:\ruta\al\repo [-IdeJavaHome C:\ruta\jdk-25] [-SkipCopilot]
-```
+## Gasta menos tokens
 
-La especificación completa de las rutas HTTP del servidor local está documentada en [docs/api.md](docs/api.md).
+Cada técnica se midió repitiendo las mismas tareas con ella y sin ella: 15 commits reales de dos proyectos Spring de código abierto, 3 veces cada uno (45 ejecuciones). Se midió con Claude Code y su modelo Haiku, porque es lo que se podía lanzar cientos de veces; con Copilot se medirá con el mismo banco de pruebas. En esas medidas el agente sí podía pasar los tests él mismo.
 
-## 7. Medidas
+| Técnica | Qué se mide | Sin ella | Con ella |
+|---|---|---|---|
+| El test a la vista | Ejecuciones resueltas | 35 de 45 | 45 de 45 |
+| El test a la vista | Tokens | 100 % | 84 % |
+| El test a la vista | Dinero | 100 % | 90 % |
+| La guía de pasos | Tokens | 100 % | 80 % |
+| La guía de pasos | Dinero | 100 % | 85 % |
+| La guía de pasos | Ejecuciones en que el agente tocó tests o build | 32 de 45 | 0 de 45 |
 
-Todas las cifras siguientes proceden de los informes de medida registrados el **2026-11-25** (entorno documentado en [docs/revision/base.md](docs/revision/base.md): `Linux 7.2.11-200.fc44.x86_64 (amd64)`, OpenJDK `25.0.4.1`, 16 CPUs):
+- **El test a la vista** es darle al agente el test que debe pasar. Esto significa que resolvió las 15 tareas en las 3 repeticiones, frente a 10 fallos sin él. No es que acierte siempre: con tan pocas tareas, la mejora real está, con un 95 % de seguridad, entre 1 y 43 puntos. Y gastó entre un 10 % y un 16 % menos ([medida](docs/revision/a1a-test-visto.md)).
+- **La guía de pasos** (la skill `java-arreglar-v2`) le dice cómo trabajar: leer solo lo implicado, tocar solo `src/main` y cambiar de enfoque tras tres intentos fallidos en vez de rendirse. Esto significa un 20 % menos de tokens con el mismo acierto, y que dejó de tocar los tests para que pasaran ([medida](docs/revision/m1-spring.md)). En otro proyecto, jsoup, el dinero bajó un 29 % ([medida](docs/revision/a0e-skill-v2.md)), aunque ahí la guía se ajustó con esas mismas tareas.
+- **Sin modelo:** pasar los tests, las comprobaciones de antes del push y Sonar no gastan tokens.
 
-- **Arranque y caché AOT** ([docs/revision/r1-arranque-medida.md](docs/revision/r1-arranque-medida.md), mediana de 3 pasadas en reposo):
-  - Arranque del servidor (`./ide.sh serve` con `ide-serve.aot`): pasa de `61 ms` a **`40 ms`** (`-34,4 %`).
-  - Arranque directo de la CLI sobre `IDEFALSO_HOME` vacío (`ide-cli.aot` + `idefalso.jar` frente a `build/classes`): pasa de `21,3 ms` a **`15,7 ms`** (`-26,3 %`). A través de `./ide.sh repo list` (incluye `java -version` en shell y 2 subprocesos `git rev-parse`), la mediana es `51 ms`.
-  - Primer arranque tras compilar (`rm -rf build && ./ide.sh repo list`): **`1737,5 ms`** una sola vez (frente a `798,8 ms` solo con `javac`), generando `build/idefalso.jar` (`0,30 MB`), `build/ide-cli.aot` (`12,04 MB`) y `build/ide-serve.aot` (`18,13 MB`).
-  - RSS del servidor en reposo a los 30 s (`./ide.sh serve` con `ide-serve.aot` frente a `build/classes` sin AOT): baja de `48,72 MB` a **`44,64 MB`** (`-8,4 %`). En la sesión con guion de `Bench.java` sin AOT (`startServerDirect`: 5 ficheros, 3 `ask`, 2 tareas y 5 búsquedas en paleta), la mediana es `52,89 MB` en reposo y `92,35 MB` tras la sesión.
-  - Suites de tests medidas en `r1-arranque-medida.md`: `RunTests.java` pasa de `83,35 s` (`74/74`) a **`65,83 s`** (`76/76`, `-21,0 %`); `NavTests.java` **`1,03 s`** (`7/7`); `node --test tests/web/*.test.js` `12/12` en `89,39 ms` *(entregas posteriores ampliaron `RunTests` a 83 tests)*.
-- **Procesos, servidor y ventana** ([r1-procesos-medida.md](docs/revision/r1-procesos-medida.md), [r1-servidor-medida.md](docs/revision/r1-servidor-medida.md) y [r1-ventana-medida.md](docs/revision/r1-ventana-medida.md)):
-  - Serialización JSON (`JsonWriter` bajo `-Xmx48m -XX:+UseSerialGC`): `10` cargas de `4,5 MB` pasan de `227 ms` (`40` GCs) a **`176 ms`** (`20` GCs, `-50 %`), y `200` cargas de control pasan de `170 ms` a **`37 ms`**.
-  - Ventana web (Chrome headless): clic en línea sobre un fichero de 2.500 líneas en **`0,40 ms`** sin re-resaltar el DOM completo, y **`0` peticiones extra** a `/api/guardian/port` en reposo.
+**Lo que no funcionó**, medido igual: darle al agente el mapa de llamadas como herramienta (gastó un 16 % más sin acertar más) y pedirle que primero reproduzca el fallo con un test (un 28 % más, sin acertar más). Esas y las demás pruebas están en [probado.tsv](docs/revision/probado.tsv).
 
-## 8. Estado y hoja de ruta
+## Memoria del repo
 
-- **Qué está hecho:**
-  - CLI multi-repositorio, detección automática de `pom.xml`/Spring Boot/JDK y lanzadores `ide.sh` / `ide.ps1` con compilación `jdk.compiler`, empaquetado JAR y caché AOT de JDK 25.
-  - Handoff por repositorio (`handoff.md`) con validación estructural, diff por `git diff --no-index`, historial de 20 versiones y enlace a instrucciones de Copilot (`handoff link`).
-  - Conversación acotada (`chat.md`), filtro de secretos (`SecretRedactor`) en entrada y salida y clasificador de errores de entorno (`AgentErrorClassifier`).
-  - Guardián de JVM (`jvm.lock`), detección de builds Maven externos, inspección de puertos independiente del idioma de `netstat` y terminación de árboles de procesos.
-  - Navegación Java incremental en memoria (`ide.nav`), servidor HTTP local en `127.0.0.1` y ventana web sin librerías externas.
-  - Banco de evaluación `ide bench` (A0 y A0b) con validación de oráculo, registro JSONL de créditos, `pass^k`, barras de error y marca de ejecuciones sospechosas.
-- **Qué falta:**
-  - **Entrega 5:** diff lado a lado por columnas y foto previa del repositorio (`git stash create` + ficheros nuevos) para aceptar o descartar por fichero.
-  - **A1:** flujo fijo de edición con paquete de contexto desde `ide.nav`, modo `micro` y bucle de compilar/probar hasta 3 intentos.
-  - **A2:** planificación con fichas atómicas ejecutadas en sesiones limpias y commits por puerta en verde.
-  - **A3:** fábrica de arreglos deterministas con recetas y triple filtro (compilar, eliminar aviso sin regresiones, pasar tests).
-  - **A4:** ajuste fino del handoff a prácticas no estándar medido con `ide bench`.
-- **Qué no se ha probado todavía:**
-  - **La VDI Windows real:** la ejecución nativa bajo Windows PowerShell 5.1, `cmd.exe /d /s /c` con `mvn.cmd`/`copilot.cmd`/`eco.cmd`, los bloqueos reales de ficheros en Windows, el antivirus corporativo y Edge en la VDI no se han podido probar todavía (toda la verificación hasta ahora se ha hecho en Linux, incluyendo `pwsh` y Chrome headless).
-  - **GitHub Copilot CLI real en `ide bench`:** la suite `ide bench` está verificada con `FakeAgent`; falta ejecutar la primera pasada real contra Copilot CLI.
+Sin memoria, cada sesión con el agente empieza de cero: vuelves a explicarle el repo, las decisiones y las trampas. El handoff es un fichero corto por repo con eso: qué es, en qué estado está, decisiones, trampas, siguiente paso y registro.
 
-## 9. Cómo se construye
+- El agente lo lee al empezar cada pregunta.
+- Al acabar una tarea que cambió ficheros, el agente propone qué añadir.
+- IdeS comprueba la propuesta sin IA y te la enseña como un diff. Solo se guarda si la apruebas.
 
-El proyecto se desarrolla mediante dos agentes de IA con roles separados:
+Cuánto ahorra en tokens está aún sin medir. Los límites y las órdenes están en [la lista completa](docs/funcionalidades.md#memoria-del-repo-y-conversación).
 
-- **Claude Code** redacta los contratos técnicos de cada entrega y realiza la verificación independiente (tests, pruebas en navegador o scripts y revisión de medidas) antes de aceptar cada cambio.
-- **Gemini en Antigravity** construye las entregas sobre ramas/worktrees aislados siguiendo TDD.
+## Sonar
 
-Cada entrega parte de tests en rojo y solo se fusiona en la rama principal cuando todas las suites (`RunTests`, `NavTests` y `node --test`) pasan completas.
+Cargas el Excel que exportas de Sonar y lo ves agrupado por fichero o por familia (los hallazgos con el mismo mensaje), con filtros. Trabaja con el fichero que ya tienes: no necesita token ni acceso a la API de Sonar.
 
-## 10. Licencia
+Si el código cambió después del análisis, algunos hallazgos ya no cuadran: el fichero ya no está, la línea no existe o no contiene lo que nombra el mensaje. IdeS los cuenta y, si pasan del 10 %, avisa de que el informe está viejo.
 
-Distribuido bajo licencia MIT. Consulta el fichero [LICENSE](LICENSE).
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/sonar-oscuro.png">
+  <img alt="El informe de Sonar agrupado por fichero, con el aviso de informe viejo" src="docs/img/sonar-claro.png">
+</picture>
+
+## Paso a paso
+
+1. **Pides el cambio** y el test decide ([cómo](#el-test-manda)).
+2. **Revisas el diff** lado a lado y aceptas o descartas cada fichero, o todo.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/diff-oscuro.png">
+  <img alt="El diff lado a lado de lo que cambió el agente, con aceptar y descartar por fichero" src="docs/img/diff-claro.png">
+</picture>
+
+3. **Antes del push**, en la vista Entrega, sin modelo. Lo que está MAL te lleva a la línea:
+   - **Veredicto de la última tarea:** VERDE y posterior a tu última edición.
+   - **Rama y árbol:** sin cambios sin commit y fuera de una rama protegida (`main`, `master`, `develop`…).
+   - **Tests:** los últimos informes de tests no tienen fallos y no son más viejos que el código.
+   - **Cobertura:** llega al mínimo que fijes, según JaCoCo.
+   - **Tests quitados o apagados:** el diff no desactiva tests, no quita asserts y no borra tests.
+   - **Marcadores prohibidos:** no aparece en el código el texto que prohíbas.
+   - **Parent del pom:** su versión llega a la mínima que fijes.
+   - **Título de la PR:** lleva la marca que pidas.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/antes-del-push-oscuro.png">
+  <img alt="Las comprobaciones antes del push, con las que están mal en rojo, y las secciones de commit, push y PR" src="docs/img/antes-del-push-claro.png">
+</picture>
+
+4. **Commit y push, con un clic cada uno.** El commit lleva solo los ficheros que marcas. El push nunca fuerza, no va a una rama protegida, te pide confirmar si hay algo en MAL y se niega si la rama tiene commits que no estaban cuando la revisaste (por ejemplo, uno hecho desde otra terminal).
+5. **PR en borrador.** IdeS nunca la fusiona.
+6. **Checks de la PR:** del que falla ves solo las líneas clave de su log.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/pr-checks-oscuro.png">
+  <img alt="La PR en borrador y un check en rojo con las líneas clave de su log" src="docs/img/pr-checks-claro.png">
+</picture>
+
+El agente no participa en la entrega. Por defecto, IdeS lanza Copilot con permisos que le niegan la terminal y le prohíben `git push`, `ide commit`, `ide push` e `ide pr` ([el perfil](src/ide/AgentProfile.java)); esos permisos están sin probar con Copilot real.
+
+## Más funciones
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/navegacion-oscuro.png">
+  <img alt="La paleta con los usos de un método" src="docs/img/navegacion-claro.png">
+</picture>
+
+- **Navegar:** ir a la definición (F12), buscar usos (Shift+F12) y una paleta (Ctrl+K) para ficheros, clases, métodos, líneas y texto. Funciona sin compilar y aunque el fichero tenga errores.
+- **Mapa de llamadas** (Alt+M): para ti, no para el agente. Quién llama a un método, a quién llama, qué tests lo cubren y qué puede romper un cambio.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/mapa-oscuro.png">
+  <img alt="El mapa de llamadas de un método: quién lo llama, a quién llama, su impacto y los tests afectados" src="docs/img/mapa-claro.png">
+</picture>
+
+- **Tareas y Maven:** los builds van de uno en uno para no agotar la RAM y, al parar una tarea, se cierran todos sus procesos.
+- **Filtro de secretos:** antes de enviar nada al agente, IdeS tapa por patrones claves privadas, cabeceras de autorización, tokens conocidos, contraseñas e IP privadas. Tapa lo que reconoce, no todo.
+- **Línea de órdenes:** todo sin ventana, con salida JSON. Incluye el banco de pruebas (`ide bench`), que convierte commits reales en tareas para medir cambios como los de arriba.
+
+<details>
+<summary><b>Las órdenes principales</b></summary>
+
+| Orden | Qué hace |
+|---|---|
+| `ide ask <id> "<tarea>"` | Pregunta al agente, en solo lectura |
+| `ide ask <id> "<tarea>" --write --test <Test>` | El agente arregla hasta que pase el test |
+| `ide verificar` | Pasa los tests afectados por el cambio |
+| `ide descartar --todo` | Deja el código como estaba en la foto |
+| `ide prepush <repo>` | Las comprobaciones de antes del push |
+| `ide revisar <repo>` | Un agente de solo lectura revisa lo que sube la rama; solo avisa |
+| `ide commit`, `ide push`, `ide pr crear` | Commit, push y PR en borrador |
+| `ide sonar <repo> <fichero.xlsx>` | El informe de Sonar |
+| `ide mapa llamadores <Clase.metodo>` | Quién llama a un método |
+
+</details>
+
+Todas las funciones, órdenes y ajustes: **[docs/funcionalidades.md](docs/funcionalidades.md)**.
+
+## Lo que pesa
+
+- **Sin librerías:** solo el JDK; para tus repos, además, git y Maven.
+- **Tamaño:** menos de 1 MB, y unos 30 MB más que genera la primera vez para arrancar antes.
+- **Arranque:** la ventana está lista al instante (40 milisegundos).
+- **Memoria:** unos 50 MB en reposo y unos 90 MB tras una sesión de trabajo, sin contar la pestaña del navegador.
+
+Medido en Linux; en Windows, sin medir ([la medida](docs/revision/p2-peso-medida.md)).
+
+## Probado y sin probar
+
+**Probado en Linux:** la ventana, la línea de órdenes y el núcleo, con las baterías de tests en verde; Maven real, y agentes reales en el banco de pruebas (Claude Code y otro agente de línea de órdenes).
+
+**Sin probar todavía:** Copilot CLI real (solo un agente falso), GitHub real (solo un `gh` falso y un remoto local), Windows (el lanzador `ide.ps1` está, sin probar) y un Excel real de Sonar. **Sin construir:** que un agente revise el cambio antes del push.
+
+Las capturas usan el repo `facturas`, un agente falso y un `gh` falso.
+
+Los tests del proyecto: `java tests/RunTests.java`, `java tests/NavTests.java` y `node --test tests/web/*.test.js` (con Node.js). La batería del banco de pruebas explica en la cabecera de `tests/BenchEvidenciasTests.java` cómo se corre.
+
+## Más información
+
+- [Todas las funciones](docs/funcionalidades.md), con cada orden, opción y ajuste, y cómo está hecho.
+- [Las medidas](docs/revision/), una por informe, y [la investigación publicada](docs/investigacion.md) que hay detrás.
+- [Las rutas HTTP](docs/api.md) entre la ventana y el programa Java.
+
+## Autoría y licencia
+
+Lo desarrolla Jorge ([Jorge-GD](https://github.com/Jorge-GD)) con asistencia de IA. Licencia MIT: consulta [LICENSE](LICENSE).

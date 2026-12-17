@@ -1,37 +1,37 @@
 id	tipo	nombre	fichero:linea
 cli:repo	cli	ide repo	src/ide/Ide.java:60
-cli:repo:add	cli	ide repo add	src/ide/Ide.java:109
-cli:repo:list	cli	ide repo list	src/ide/Ide.java:152
-opt:repo:--java-home	opcion	ide repo --java-home	src/ide/Ide.java:118
+cli:repo:add	cli	ide repo add	src/ide/Ide.java:110
+cli:repo:list	cli	ide repo list	src/ide/Ide.java:153
+opt:repo:--java-home	opcion	ide repo --java-home	src/ide/Ide.java:119
 cli:handoff	cli	ide handoff	src/ide/Ide.java:61
-cli:handoff:show	cli	ide handoff show	src/ide/Ide.java:204
-cli:handoff:history	cli	ide handoff history	src/ide/Ide.java:208
-cli:handoff:link	cli	ide handoff link	src/ide/Ide.java:219
-cli:handoff:init	cli	ide handoff init	src/ide/Ide.java:228
-cli:handoff:update	cli	ide handoff update	src/ide/Ide.java:256
-cli:handoff:compact	cli	ide handoff compact	src/ide/Ide.java:271
+cli:handoff:show	cli	ide handoff show	src/ide/Ide.java:205
+cli:handoff:history	cli	ide handoff history	src/ide/Ide.java:209
+cli:handoff:link	cli	ide handoff link	src/ide/Ide.java:220
+cli:handoff:init	cli	ide handoff init	src/ide/Ide.java:229
+cli:handoff:update	cli	ide handoff update	src/ide/Ide.java:257
+cli:handoff:compact	cli	ide handoff compact	src/ide/Ide.java:272
 cli:ask	cli	ide ask	src/ide/Ide.java:62
-opt:ask:--model	opcion	ide ask --model	src/ide/Ide.java:351
-opt:ask:--effort	opcion	ide ask --effort	src/ide/Ide.java:352
-opt:ask:--skill	opcion	ide ask --skill	src/ide/Ide.java:353
-opt:ask:--preambulo	opcion	ide ask --preambulo	src/ide/Ide.java:354
-opt:ask:--write	opcion	ide ask --write	src/ide/Ide.java:360
-opt:ask:--lanzar-igual	opcion	ide ask --lanzar-igual	src/ide/Ide.java:362
-opt:ask:--reintentar	opcion	ide ask --reintentar	src/ide/Ide.java:364
-opt:ask:--json	opcion	ide ask --json	src/ide/Ide.java:366
-opt:ask:--no-update	opcion	ide ask --no-update	src/ide/Ide.java:368
-opt:ask:--test	opcion	ide ask --test	src/ide/Ide.java:309
+opt:ask:--model	opcion	ide ask --model	src/ide/Ide.java:352
+opt:ask:--effort	opcion	ide ask --effort	src/ide/Ide.java:353
+opt:ask:--skill	opcion	ide ask --skill	src/ide/Ide.java:354
+opt:ask:--preambulo	opcion	ide ask --preambulo	src/ide/Ide.java:355
+opt:ask:--write	opcion	ide ask --write	src/ide/Ide.java:361
+opt:ask:--lanzar-igual	opcion	ide ask --lanzar-igual	src/ide/Ide.java:363
+opt:ask:--reintentar	opcion	ide ask --reintentar	src/ide/Ide.java:365
+opt:ask:--json	opcion	ide ask --json	src/ide/Ide.java:367
+opt:ask:--no-update	opcion	ide ask --no-update	src/ide/Ide.java:369
+opt:ask:--test	opcion	ide ask --test	src/ide/Ide.java:310
 cli:descartar	cli	ide descartar	src/ide/Ide.java:63
-opt:descartar:--repo	opcion	ide descartar --repo	src/ide/Ide.java:914
-opt:descartar:--todo	opcion	ide descartar --todo	src/ide/Ide.java:919
+opt:descartar:--repo	opcion	ide descartar --repo	src/ide/Ide.java:915
+opt:descartar:--todo	opcion	ide descartar --todo	src/ide/Ide.java:920
 cli:verificar	cli	ide verificar	src/ide/Ide.java:64
-opt:verificar:--repo	opcion	ide verificar --repo	src/ide/Ide.java:962
-opt:verificar:--no-wait	opcion	ide verificar --no-wait	src/ide/Ide.java:967
+opt:verificar:--repo	opcion	ide verificar --repo	src/ide/Ide.java:963
+opt:verificar:--no-wait	opcion	ide verificar --no-wait	src/ide/Ide.java:968
 cli:chat	cli	ide chat	src/ide/Ide.java:65
-cli:chat:new	cli	ide chat new	src/ide/Ide.java:556
+cli:chat:new	cli	ide chat new	src/ide/Ide.java:557
 cli:run	cli	ide run	src/ide/Ide.java:66
-opt:run:--no-wait	opcion	ide run --no-wait	src/ide/Ide.java:590
-opt:run:--port-auto	opcion	ide run --port-auto	src/ide/Ide.java:592
+opt:run:--no-wait	opcion	ide run --no-wait	src/ide/Ide.java:591
+opt:run:--port-auto	opcion	ide run --port-auto	src/ide/Ide.java:593
 cli:ps	cli	ide ps	src/ide/Ide.java:67
 cli:stop	cli	ide stop	src/ide/Ide.java:68
 cli:tasks	cli	ide tasks	src/ide/Ide.java:69
@@ -99,79 +99,85 @@ opt:mapa:--presupuesto	opcion	ide mapa --presupuesto	src/ide/mapa/MapaCommand.ja
 cli:prepush	cli	ide prepush	src/ide/Ide.java:72
 opt:prepush:--json	opcion	ide prepush --json	src/ide/pr/PrepushCommand.java:32
 opt:prepush:--titulo	opcion	ide prepush --titulo	src/ide/pr/PrepushCommand.java:34
-cli:pr	cli	ide pr	src/ide/Ide.java:73
+cli:revisar	cli	ide revisar	src/ide/Ide.java:73
+opt:revisar:--json	opcion	ide revisar --json	src/ide/revision/RevisionCommand.java:45
+opt:revisar:--ultimo	opcion	ide revisar --ultimo	src/ide/revision/RevisionCommand.java:47
+cli:pr	cli	ide pr	src/ide/Ide.java:74
 cli:pr:crear	cli	ide pr crear	src/ide/pr/PrCommand.java:23
 opt:pr:crear:--visto	opcion	ide pr crear --visto	src/ide/pr/PrDeliveryCommand.java:124
 opt:pr:crear:--titulo	opcion	ide pr crear --titulo	src/ide/pr/PrDeliveryCommand.java:130
 opt:pr:crear:--cuerpo-fichero	opcion	ide pr crear --cuerpo-fichero	src/ide/pr/PrDeliveryCommand.java:136
 opt:pr:--json	opcion	ide pr --json	src/ide/pr/PrCommand.java:31
-cli:commit	cli	ide commit	src/ide/Ide.java:74
+cli:commit	cli	ide commit	src/ide/Ide.java:75
 opt:commit:-m	opcion	ide commit -m	src/ide/pr/PrDeliveryCommand.java:31
 opt:commit:--no-verify	opcion	ide commit --no-verify	src/ide/pr/PrDeliveryCommand.java:37
 opt:commit:-A	opcion	ide commit -A	src/ide/pr/PrDeliveryCommand.java:37
 opt:commit:--all	opcion	ide commit --all	src/ide/pr/PrDeliveryCommand.java:37
-cli:push	cli	ide push	src/ide/Ide.java:75
+cli:push	cli	ide push	src/ide/Ide.java:76
 opt:push:--visto	opcion	ide push --visto	src/ide/pr/PrDeliveryCommand.java:73
 opt:push:--remoto	opcion	ide push --remoto	src/ide/pr/PrDeliveryCommand.java:79
 opt:push:--confirmar-mal	opcion	ide push --confirmar-mal	src/ide/pr/PrDeliveryCommand.java:85
 opt:push:--force	opcion	ide push --force	src/ide/pr/PrDeliveryCommand.java:87
 opt:push:-f	opcion	ide push -f	src/ide/pr/PrDeliveryCommand.java:87
 opt:push:--force-with-lease	opcion	ide push --force-with-lease	src/ide/pr/PrDeliveryCommand.java:87
-cli:sonar	cli	ide sonar	src/ide/Ide.java:76
+cli:sonar	cli	ide sonar	src/ide/Ide.java:77
 opt:sonar:--json	opcion	ide sonar --json	src/ide/pr/SonarCommand.java:32
-cli:serve	cli	ide serve	src/ide/Ide.java:77
-opt:serve:--open	opcion	ide serve --open	src/ide/Ide.java:762
-opt:serve:--aot-train	opcion	ide serve --aot-train	src/ide/Ide.java:764
-cli:help	cli	ide help	src/ide/Ide.java:78
-http:GET:/	http	/	src/ide/server/IdeServer.java:289
-http:GET:/web/<archivo>	http	/web/<archivo>	src/ide/server/IdeServer.java:293
-http:GET:/api/repos	http	/api/repos	src/ide/server/IdeServer.java:135
-http:GET:/api/skills	http	/api/skills	src/ide/server/IdeServer.java:136
-http:GET:/api/files/tree	http	/api/files/tree	src/ide/server/IdeServer.java:137
-http:GET:/api/files/read	http	/api/files/read	src/ide/server/IdeServer.java:138
-http:PUT:/api/files/write	http	/api/files/write	src/ide/server/IdeServer.java:139
-http:DELETE:/api/files/delete	http	/api/files/delete	src/ide/server/IdeServer.java:140
-http:GET:/api/files/search	http	/api/files/search	src/ide/server/IdeServer.java:141
-http:GET:/api/nav/outline	http	/api/nav/outline	src/ide/server/IdeServer.java:142
-http:GET:/api/nav/definition	http	/api/nav/definition	src/ide/server/IdeServer.java:143
-http:GET:/api/nav/symbols	http	/api/nav/symbols	src/ide/server/IdeServer.java:144
-http:GET:/api/nav/usages	http	/api/nav/usages	src/ide/server/IdeServer.java:145
-http:GET:/api/nav/mapa	http	/api/nav/mapa	src/ide/server/IdeServer.java:146
-http:GET:/api/git/status	http	/api/git/status	src/ide/server/IdeServer.java:147
-http:GET:/api/git/diff	http	/api/git/diff	src/ide/server/IdeServer.java:148
-http:POST:/api/git/snapshot	http	/api/git/snapshot	src/ide/server/IdeServer.java:149
-http:POST:/api/git/accept	http	/api/git/accept	src/ide/server/IdeServer.java:150
-http:POST:/api/git/discard	http	/api/git/discard	src/ide/server/IdeServer.java:151
-http:GET:/api/git/veredicto	http	/api/git/veredicto	src/ide/server/IdeServer.java:152
-http:POST:/api/git/verificar	http	/api/git/verificar	src/ide/server/IdeServer.java:153
-http:GET:/api/pr/prepush	http	/api/pr/prepush	src/ide/server/IdeServer.java:154
-http:GET:/api/pr/checks	http	/api/pr/checks	src/ide/server/IdeServer.java:155
-http:GET:/api/pr/envio	http	/api/pr/envio	src/ide/server/IdeServer.java:156
-http:POST:/api/pr/commit	http	/api/pr/commit	src/ide/server/IdeServer.java:157
-http:POST:/api/pr/push	http	/api/pr/push	src/ide/server/IdeServer.java:158
-http:POST:/api/pr/crear	http	/api/pr/crear	src/ide/server/IdeServer.java:159
-http:POST:/api/sonar/cargar	http	/api/sonar/cargar	src/ide/server/IdeServer.java:160
-http:GET:/api/sonar	http	/api/sonar	src/ide/server/IdeServer.java:161
-http:POST:/api/agent/ask	http	/api/agent/ask	src/ide/server/IdeServer.java:162
-http:GET:/api/agent/runs/<runId>/output	http	/api/agent/runs/<runId>/output	src/ide/server/IdeServer.java:163
-http:POST:/api/agent/runs/<runId>/cancel	http	/api/agent/runs/<runId>/cancel	src/ide/server/IdeServer.java:165
-http:GET:/api/agent/ultimo	http	/api/agent/ultimo	src/ide/server/IdeServer.java:168
-http:DELETE:/api/agent/ultimo	http	/api/agent/ultimo	src/ide/server/IdeServer.java:169
-http:GET:/api/agent/escritura	http	/api/agent/escritura	src/ide/server/IdeServer.java:167
-http:GET:/api/agent/context	http	/api/agent/context	src/ide/server/IdeServer.java:170
-http:PUT:/api/agent/doc	http	/api/agent/doc	src/ide/server/IdeServer.java:171
-http:POST:/api/agent/chat/new	http	/api/agent/chat/new	src/ide/server/IdeServer.java:172
-http:GET:/api/handoff/pending	http	/api/handoff/pending	src/ide/server/IdeServer.java:173
-http:POST:/api/handoff/update	http	/api/handoff/update	src/ide/server/IdeServer.java:174
-http:POST:/api/handoff/pending/apply	http	/api/handoff/pending/apply	src/ide/server/IdeServer.java:175
-http:POST:/api/handoff/pending/discard	http	/api/handoff/pending/discard	src/ide/server/IdeServer.java:176
-http:GET:/api/tasks	http	/api/tasks	src/ide/server/IdeServer.java:177
-http:POST:/api/tasks/run	http	/api/tasks/run	src/ide/server/IdeServer.java:178
-http:GET:/api/tasks/runs/<runId>/output	http	/api/tasks/runs/<runId>/output	src/ide/server/IdeServer.java:179
-http:POST:/api/tasks/stop	http	/api/tasks/stop	src/ide/server/IdeServer.java:181
-http:GET:/api/guardian/status	http	/api/guardian/status	src/ide/server/IdeServer.java:182
-http:GET:/api/guardian/port	http	/api/guardian/port	src/ide/server/IdeServer.java:183
-http:GET:/api/status	http	/api/status	src/ide/server/IdeServer.java:184
+cli:serve	cli	ide serve	src/ide/Ide.java:78
+opt:serve:--open	opcion	ide serve --open	src/ide/Ide.java:763
+opt:serve:--aot-train	opcion	ide serve --aot-train	src/ide/Ide.java:765
+cli:help	cli	ide help	src/ide/Ide.java:79
+http:GET:/	http	/	src/ide/server/IdeServer.java:299
+http:GET:/web/<archivo>	http	/web/<archivo>	src/ide/server/IdeServer.java:303
+http:GET:/api/repos	http	/api/repos	src/ide/server/IdeServer.java:138
+http:GET:/api/skills	http	/api/skills	src/ide/server/IdeServer.java:139
+http:GET:/api/files/tree	http	/api/files/tree	src/ide/server/IdeServer.java:140
+http:GET:/api/files/read	http	/api/files/read	src/ide/server/IdeServer.java:141
+http:PUT:/api/files/write	http	/api/files/write	src/ide/server/IdeServer.java:142
+http:DELETE:/api/files/delete	http	/api/files/delete	src/ide/server/IdeServer.java:143
+http:GET:/api/files/search	http	/api/files/search	src/ide/server/IdeServer.java:144
+http:GET:/api/nav/outline	http	/api/nav/outline	src/ide/server/IdeServer.java:145
+http:GET:/api/nav/definition	http	/api/nav/definition	src/ide/server/IdeServer.java:146
+http:GET:/api/nav/symbols	http	/api/nav/symbols	src/ide/server/IdeServer.java:147
+http:GET:/api/nav/usages	http	/api/nav/usages	src/ide/server/IdeServer.java:148
+http:GET:/api/nav/mapa	http	/api/nav/mapa	src/ide/server/IdeServer.java:149
+http:GET:/api/git/status	http	/api/git/status	src/ide/server/IdeServer.java:150
+http:GET:/api/git/diff	http	/api/git/diff	src/ide/server/IdeServer.java:151
+http:POST:/api/git/snapshot	http	/api/git/snapshot	src/ide/server/IdeServer.java:152
+http:POST:/api/git/accept	http	/api/git/accept	src/ide/server/IdeServer.java:153
+http:POST:/api/git/discard	http	/api/git/discard	src/ide/server/IdeServer.java:154
+http:GET:/api/git/veredicto	http	/api/git/veredicto	src/ide/server/IdeServer.java:155
+http:POST:/api/git/verificar	http	/api/git/verificar	src/ide/server/IdeServer.java:156
+http:GET:/api/pr/prepush	http	/api/pr/prepush	src/ide/server/IdeServer.java:157
+http:GET:/api/pr/checks	http	/api/pr/checks	src/ide/server/IdeServer.java:158
+http:GET:/api/pr/envio	http	/api/pr/envio	src/ide/server/IdeServer.java:159
+http:POST:/api/pr/commit	http	/api/pr/commit	src/ide/server/IdeServer.java:160
+http:POST:/api/pr/push	http	/api/pr/push	src/ide/server/IdeServer.java:161
+http:POST:/api/pr/crear	http	/api/pr/crear	src/ide/server/IdeServer.java:162
+http:POST:/api/pr/revision/lanzar	http	/api/pr/revision/lanzar	src/ide/server/IdeServer.java:163
+http:GET:/api/pr/revision	http	/api/pr/revision	src/ide/server/IdeServer.java:164
+http:POST:/api/pr/revision/parar	http	/api/pr/revision/parar	src/ide/server/IdeServer.java:165
+http:POST:/api/sonar/cargar	http	/api/sonar/cargar	src/ide/server/IdeServer.java:166
+http:GET:/api/sonar	http	/api/sonar	src/ide/server/IdeServer.java:167
+http:POST:/api/agent/ask	http	/api/agent/ask	src/ide/server/IdeServer.java:168
+http:GET:/api/agent/runs/<runId>/output	http	/api/agent/runs/<runId>/output	src/ide/server/IdeServer.java:169
+http:POST:/api/agent/runs/<runId>/cancel	http	/api/agent/runs/<runId>/cancel	src/ide/server/IdeServer.java:171
+http:GET:/api/agent/ultimo	http	/api/agent/ultimo	src/ide/server/IdeServer.java:174
+http:DELETE:/api/agent/ultimo	http	/api/agent/ultimo	src/ide/server/IdeServer.java:175
+http:GET:/api/agent/escritura	http	/api/agent/escritura	src/ide/server/IdeServer.java:173
+http:GET:/api/agent/context	http	/api/agent/context	src/ide/server/IdeServer.java:176
+http:PUT:/api/agent/doc	http	/api/agent/doc	src/ide/server/IdeServer.java:177
+http:POST:/api/agent/chat/new	http	/api/agent/chat/new	src/ide/server/IdeServer.java:178
+http:GET:/api/handoff/pending	http	/api/handoff/pending	src/ide/server/IdeServer.java:179
+http:POST:/api/handoff/update	http	/api/handoff/update	src/ide/server/IdeServer.java:180
+http:POST:/api/handoff/pending/apply	http	/api/handoff/pending/apply	src/ide/server/IdeServer.java:181
+http:POST:/api/handoff/pending/discard	http	/api/handoff/pending/discard	src/ide/server/IdeServer.java:182
+http:GET:/api/tasks	http	/api/tasks	src/ide/server/IdeServer.java:183
+http:POST:/api/tasks/run	http	/api/tasks/run	src/ide/server/IdeServer.java:184
+http:GET:/api/tasks/runs/<runId>/output	http	/api/tasks/runs/<runId>/output	src/ide/server/IdeServer.java:185
+http:POST:/api/tasks/stop	http	/api/tasks/stop	src/ide/server/IdeServer.java:187
+http:GET:/api/guardian/status	http	/api/guardian/status	src/ide/server/IdeServer.java:188
+http:GET:/api/guardian/port	http	/api/guardian/port	src/ide/server/IdeServer.java:189
+http:GET:/api/status	http	/api/status	src/ide/server/IdeServer.java:190
 web:atajo:Paleta de comandos	ventana	Paleta de comandos	src/ide/web/app.js:8
 web:atajo:Ir a símbolo en fichero (@)	ventana	Ir a símbolo en fichero (@)	src/ide/web/app.js:9
 web:atajo:Ir a línea (:)	ventana	Ir a línea (:)	src/ide/web/app.js:10
@@ -227,36 +233,36 @@ web:chat:Instrucción para el agente	ventana	Instrucción para el agente	src/ide
 web:chat:Cancelar ejecución del agente	ventana	Cancelar ejecución del agente	src/ide/web/index.html:169
 web:chat:Enviar mensaje	ventana	Enviar mensaje	src/ide/web/index.html:170
 web:chat:Test que decide	ventana	Test que decide	src/ide/web/index.html:176
-cfg:config:agent.noCustomInstructions	config	agent.noCustomInstructions	src/ide/AppConfig.java:119
-cfg:config:agent.writeShellTools	config	agent.writeShellTools	src/ide/AppConfig.java:120
-cfg:config:agent.command	config	agent.command	src/ide/AppConfig.java:122
-cfg:config:agent.args.base	config	agent.args.base	src/ide/AppConfig.java:123
-cfg:config:agent.args.readonly	config	agent.args.readonly	src/ide/AppConfig.java:124
-cfg:config:agent.args.write	config	agent.args.write	src/ide/AppConfig.java:125
-cfg:config:agent.flag.model	config	agent.flag.model	src/ide/AppConfig.java:126
-cfg:config:agent.flag.effort	config	agent.flag.effort	src/ide/AppConfig.java:127
-cfg:config:agent.flag.agent	config	agent.flag.agent	src/ide/AppConfig.java:128
-cfg:config:agent.model	config	agent.model	src/ide/AppConfig.java:133
-cfg:config:agent.effort	config	agent.effort	src/ide/AppConfig.java:134
-cfg:config:agent.reasoningEffort	config	agent.reasoningEffort	src/ide/AppConfig.java:136
-cfg:config:agent.skill	config	agent.skill	src/ide/AppConfig.java:138
-cfg:config:agent.skill.write	config	agent.skill.write	src/ide/AppConfig.java:139
-cfg:config:agent.models	config	agent.models	src/ide/AppConfig.java:140
-cfg:config:agent.efforts	config	agent.efforts	src/ide/AppConfig.java:141
-cfg:config:agent.timeoutSec	config	agent.timeoutSec	src/ide/AppConfig.java:142
-cfg:config:agent.retries	config	agent.retries	src/ide/AppConfig.java:143
-cfg:config:handoff.model	config	handoff.model	src/ide/AppConfig.java:144
-cfg:config:handoff.effort	config	handoff.effort	src/ide/AppConfig.java:145
-cfg:config:handoff.update	config	handoff.update	src/ide/AppConfig.java:146
-cfg:config:handoff.maxBytes	config	handoff.maxBytes	src/ide/AppConfig.java:147
-cfg:config:chat.turns	config	chat.turns	src/ide/AppConfig.java:148
-cfg:config:chat.maxBytes	config	chat.maxBytes	src/ide/AppConfig.java:149
-cfg:config:foto.maxBytes	config	foto.maxBytes	src/ide/AppConfig.java:150
-cfg:config:verificar.timeoutSeg	config	verificar.timeoutSeg	src/ide/AppConfig.java:151
-cfg:config:jdk.<versión>	config	jdk.<versión>	src/ide/AppConfig.java:156
-cfg:config:agent.command.<agente>	config	agent.command.<agente>	src/ide/AppConfig.java:162
-cfg:config:bench.lanzador	config	bench.lanzador	src/ide/AppConfig.java:176
-cfg:config:gh.command	config	gh.command	src/ide/AppConfig.java:177
+cfg:config:agent.noCustomInstructions	config	agent.noCustomInstructions	src/ide/AppConfig.java:122
+cfg:config:agent.writeShellTools	config	agent.writeShellTools	src/ide/AppConfig.java:123
+cfg:config:agent.command	config	agent.command	src/ide/AppConfig.java:125
+cfg:config:agent.args.base	config	agent.args.base	src/ide/AppConfig.java:126
+cfg:config:agent.args.readonly	config	agent.args.readonly	src/ide/AppConfig.java:127
+cfg:config:agent.args.write	config	agent.args.write	src/ide/AppConfig.java:128
+cfg:config:agent.flag.model	config	agent.flag.model	src/ide/AppConfig.java:129
+cfg:config:agent.flag.effort	config	agent.flag.effort	src/ide/AppConfig.java:130
+cfg:config:agent.flag.agent	config	agent.flag.agent	src/ide/AppConfig.java:131
+cfg:config:agent.model	config	agent.model	src/ide/AppConfig.java:136
+cfg:config:agent.effort	config	agent.effort	src/ide/AppConfig.java:137
+cfg:config:agent.reasoningEffort	config	agent.reasoningEffort	src/ide/AppConfig.java:139
+cfg:config:agent.skill	config	agent.skill	src/ide/AppConfig.java:141
+cfg:config:agent.skill.write	config	agent.skill.write	src/ide/AppConfig.java:142
+cfg:config:agent.models	config	agent.models	src/ide/AppConfig.java:143
+cfg:config:agent.efforts	config	agent.efforts	src/ide/AppConfig.java:144
+cfg:config:agent.timeoutSec	config	agent.timeoutSec	src/ide/AppConfig.java:145
+cfg:config:agent.retries	config	agent.retries	src/ide/AppConfig.java:146
+cfg:config:handoff.model	config	handoff.model	src/ide/AppConfig.java:147
+cfg:config:handoff.effort	config	handoff.effort	src/ide/AppConfig.java:148
+cfg:config:handoff.update	config	handoff.update	src/ide/AppConfig.java:149
+cfg:config:handoff.maxBytes	config	handoff.maxBytes	src/ide/AppConfig.java:150
+cfg:config:chat.turns	config	chat.turns	src/ide/AppConfig.java:151
+cfg:config:chat.maxBytes	config	chat.maxBytes	src/ide/AppConfig.java:152
+cfg:config:foto.maxBytes	config	foto.maxBytes	src/ide/AppConfig.java:153
+cfg:config:verificar.timeoutSeg	config	verificar.timeoutSeg	src/ide/AppConfig.java:154
+cfg:config:jdk.<versión>	config	jdk.<versión>	src/ide/AppConfig.java:159
+cfg:config:agent.command.<agente>	config	agent.command.<agente>	src/ide/AppConfig.java:165
+cfg:config:bench.lanzador	config	bench.lanzador	src/ide/AppConfig.java:179
+cfg:config:gh.command	config	gh.command	src/ide/AppConfig.java:180
 cfg:pr:checks.pista.<check>	config-pr	checks.pista.<check>	src/ide/pr/PrConfig.java:144
 cfg:pr:rama.base	config-pr	rama.base	src/ide/pr/PrConfig.java:155
 cfg:pr:ramas.protegidas	config-pr	ramas.protegidas	src/ide/pr/PrConfig.java:156

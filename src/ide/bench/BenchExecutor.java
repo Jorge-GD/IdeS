@@ -538,7 +538,7 @@ public final class BenchExecutor {
                 pa.preambleName(), pa.preambleSha(), pa.arm().label(), null, null, null, null, null);
     }
 
-    static String normalizeAgentName(String raw) {
+    public static String normalizeAgentName(String raw) {
         if (raw == null || raw.isBlank()) {
             return "copilot";
         }
@@ -549,7 +549,7 @@ public final class BenchExecutor {
         return norm;
     }
 
-    static AgentProfile resolveAgentProfile(AppConfig config, String agentName) throws IOException {
+    public static AgentProfile resolveAgentProfile(AppConfig config, String agentName) throws IOException {
         AgentProfile base;
         if ("claude".equals(agentName)) {
             Path settingsFile = ensureClaudeSandboxSettings(config);

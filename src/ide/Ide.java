@@ -70,6 +70,7 @@ public final class Ide {
                 case "bench" -> ide.bench.BenchCommand.handle(args, config, repoStore, git, runner, out, err);
                 case "mapa" -> ide.mapa.MapaCommand.handle(Arrays.copyOfRange(args, 1, args.length), cwd, out, err);
                 case "prepush" -> ide.pr.PrepushCommand.handle(args, config, repoStore, out, err);
+                case "revisar" -> ide.revision.RevisionCommand.handle(args, config, repoStore, out, err);
                 case "pr" -> ide.pr.PrCommand.handle(args, config, repoStore, out, err);
                 case "commit" -> ide.pr.PrDeliveryCommand.handleCommit(args, config, repoStore, out, err);
                 case "push" -> ide.pr.PrDeliveryCommand.handlePush(args, config, repoStore, out, err);
@@ -1001,6 +1002,7 @@ public final class Ide {
                   bench <new|run|report> ...
                   mapa [--dir <ruta>] <llamadores|llamados|camino|impacto|ficha> ... (ide mapa --help)
                   prepush <repo> [--json] [--titulo "<texto>"]  Comprueba reglas antes del push
+                  revisar <repo> [--json] [--ultimo]            Un agente de solo lectura revisa lo que sube la rama; solo avisa
                   pr <repo> [--json]                            Consulta la PR de la rama y sus checks
                   pr crear <repo> --visto <hash> [...]          Crea la PR en borrador
                   commit <repo> -m "<msg>" <fichero>...         Commit selectivo de ficheros

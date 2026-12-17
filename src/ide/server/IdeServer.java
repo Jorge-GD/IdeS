@@ -96,6 +96,7 @@ public final class IdeServer {
     private final AppConfig config;
     private final AgentSessionManager agentManager;
     private final TaskSessionManager taskManager;
+    private final RevisionManager revisionManager;
     private final HttpRequestSecurity security;
     private final List<Route> apiRoutes;
     private final AtomicBoolean shutdownDone = new AtomicBoolean(false);
@@ -126,11 +127,13 @@ public final class IdeServer {
                 config, repoStore, git, fileService, navService, agentManager, gitWorkspaceService, statusService);
         ExecutionEndpoints execution = new ExecutionEndpoints(
                 repoStore, agentManager, taskManager, statusService);
+        this.revisionManager = new RevisionManager(config);
+        RevisionEndpoints revision = new RevisionEndpoints(repoStore, revisionManager);
 
-        this.apiRoutes = buildApiRoutes(workspace, execution);
+        this.apiRoutes = buildApiRoutes(workspace, execution, revision);
     }
 
-    private static List<Route> buildApiRoutes(WorkspaceEndpoints ws, ExecutionEndpoints ex) {
+    private static List<Route> buildApiRoutes(WorkspaceEndpoints ws, ExecutionEndpoints ex, RevisionEndpoints rv) {
         return List.of(
                 Route.exact("GET", "/api/repos", (e, q, _) -> ws.handleRepos(e)),
                 Route.exact("GET", "/api/skills", (e, q, _) -> ws.handleSkills(e)),
@@ -157,6 +160,9 @@ public final class IdeServer {
                 Route.exact("POST", "/api/pr/commit", (e, q, _) -> ws.handlePrCommit(e, q)),
                 Route.exact("POST", "/api/pr/push", (e, q, _) -> ws.handlePrPush(e, q)),
                 Route.exact("POST", "/api/pr/crear", (e, q, _) -> ws.handlePrCrear(e, q)),
+                Route.exact("POST", "/api/pr/revision/lanzar", (e, q, _) -> rv.handleLanzar(e, q)),
+                Route.exact("GET", "/api/pr/revision", (e, q, _) -> rv.handleGet(e, q)),
+                Route.exact("POST", "/api/pr/revision/parar", (e, q, _) -> rv.handleParar(e, q)),
                 Route.exact("POST", "/api/sonar/cargar", (e, q, _) -> ws.handleSonarCargar(e, q)),
                 Route.exact("GET", "/api/sonar", (e, q, _) -> ws.handleSonarGet(e, q)),
                 Route.exact("POST", "/api/agent/ask", (e, q, _) -> ex.handleAgentAsk(e, q)),
@@ -189,7 +195,7 @@ public final class IdeServer {
         List<String> out = new ArrayList<>();
         out.add("GET /");
         out.add("GET /web/<archivo>");
-        for (Route r : buildApiRoutes(null, null)) {
+        for (Route r : buildApiRoutes(null, null, null)) {
             out.add(r.method() + " " + r.docPath());
         }
         return List.copyOf(out);
@@ -256,6 +262,10 @@ public final class IdeServer {
         }
         try {
             taskManager.shutdownAll();
+        } catch (Exception ignored) {
+        }
+        try {
+            revisionManager.shutdownAll();
         } catch (Exception ignored) {
         }
     }

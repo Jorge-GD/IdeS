@@ -533,6 +533,10 @@ final class WorkspaceEndpoints {
     }
 
     private RepoConfig requireExistingRepo(Map<String, List<String>> query) throws IOException {
+        return requireExistingRepo(repoStore, query);
+    }
+
+    static RepoConfig requireExistingRepo(RepoStore repoStore, Map<String, List<String>> query) throws IOException {
         String repoId = IdeServer.firstParam(query, "repo");
         if (repoId == null || repoId.isBlank()) {
             throw new IllegalArgumentException("Falta el parámetro 'repo'");

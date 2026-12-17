@@ -57,11 +57,19 @@ public final class FakeAgent {
             Files.writeString(mp, mode + "\n", StandardCharsets.UTF_8);
         }
 
+        preActions();
         switch (mode) {
             case "echo" -> handleEcho(args, prompt);
             case "dump_env" -> handleDumpEnv();
             case "reply" -> handleReply(callNum);
-            case "bench" -> handleBench(args, callNum);
+            case "revision" -> handleRevision(callNum);
+            case "bench" -> {
+                if (prompt.contains("<<<REVISION")) {
+                    handleBenchRevision(args, callNum);
+                } else {
+                    handleBench(args, callNum);
+                }
+            }
             case "stream_chunks" -> handleStreamChunks();
             case "emit_bytes" -> handleEmitBytes();
             case "long_lines" -> handleLongLines();
@@ -103,6 +111,38 @@ public final class FakeAgent {
             default -> {
                 System.err.println("Unknown FAKE_AGENT_MODE: " + mode);
                 System.exit(3);
+            }
+        }
+    }
+
+    /**
+     * PR4a: lo que un agente descontrolado hace al repo antes de contestar, en cualquier modo. FAKE_AGENT_PRE_GIT son
+     * ordenes de git separadas por ";;" y con los argumentos separados por "|"; FAKE_AGENT_PRE_FILE son ficheros
+     * (rutas relativas, separadas por ",") que crea con texto.
+     */
+    private static void preActions() throws Exception {
+        String files = System.getenv("FAKE_AGENT_PRE_FILE");
+        if (files != null && !files.isBlank()) {
+            for (String rel : files.split(",")) {
+                Path p = Path.of(rel.trim());
+                if (p.getParent() != null) {
+                    Files.createDirectories(p.getParent());
+                }
+                Files.writeString(p, "tocado por el agente\n", StandardCharsets.UTF_8);
+            }
+        }
+        String gits = System.getenv("FAKE_AGENT_PRE_GIT");
+        if (gits != null && !gits.isBlank()) {
+            for (String one : gits.split(";;")) {
+                List<String> cmd = new java.util.ArrayList<>();
+                cmd.add("git");
+                cmd.addAll(List.of(one.trim().split("\\|")));
+                Process proc = new ProcessBuilder(cmd).redirectErrorStream(true).start();
+                String out = new String(proc.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+                if (proc.waitFor() != 0) {
+                    System.err.println("FakeAgent git fallo: " + cmd + "\n" + out);
+                    System.exit(4);
+                }
             }
         }
     }
@@ -185,6 +225,7 @@ public final class FakeAgent {
                 + "CWD=" + System.getProperty("user.dir") + "\n"
                 + "PROMPT_LEN=" + prompt.length() + "\n"
                 + "IDE_ON_PATH=" + (ideOnPath() ? "si" : "no") + "\n"
+                + "IDEFALSO_AGENTE=" + nullToEmpty(System.getenv("IDEFALSO_AGENTE")) + "\n"
                 + "PROBE=" + existingProbePaths() + "\n"
                 + "---\n";
         Files.writeString(p, entry, StandardCharsets.UTF_8,
@@ -269,6 +310,74 @@ public final class FakeAgent {
         } else {
             System.out.println("FAKE_REPLY_" + callNum);
         }
+    }
+
+    /**
+     * PR4a: responde como el agente de la revision. El texto de la llamada n sale de FAKE_AGENT_REPLY_DIR/n.txt
+     * (si falta, el del ultimo n anterior que exista). El gasto de esa llamada, si lo hay, sale de n.nano (nanoAiu de Copilot)
+     * o de n.usd (dolares de claude); no se hereda de la llamada anterior. FAKE_AGENT_FORMAT: copilot (JSONL, por defecto),
+     * claude (un objeto JSON) o texto. FAKE_AGENT_MODEL_REPORTED es el modelo que dice el propio agente.
+     */
+    private static void handleRevision(int callNum) throws IOException {
+        Path dir = Path.of(System.getenv("FAKE_AGENT_REPLY_DIR"));
+        int n = callNum;
+        while (n > 1 && !Files.exists(dir.resolve(n + ".txt"))) {
+            n--;
+        }
+        String text = Files.readString(dir.resolve(n + ".txt"), StandardCharsets.UTF_8);
+        String nano = readOptional(dir.resolve(callNum + ".nano"));
+        String usd = readOptional(dir.resolve(callNum + ".usd"));
+        String model = nullToEmpty(System.getenv("FAKE_AGENT_MODEL_REPORTED")).trim();
+        String format = nullToEmpty(System.getenv("FAKE_AGENT_FORMAT")).trim();
+        switch (format.isEmpty() ? "copilot" : format) {
+            case "claude" -> {
+                StringBuilder sb = new StringBuilder("{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"result\":")
+                        .append(jsonString(text));
+                if (!usd.isEmpty()) {
+                    sb.append(",\"total_cost_usd\":").append(usd);
+                }
+                if (!model.isEmpty()) {
+                    sb.append(",\"modelUsage\":{").append(jsonString(model)).append(":{}}");
+                }
+                System.out.println(sb.append('}'));
+            }
+            case "texto" -> System.out.println(text);
+            default -> {
+                System.out.println("{\"type\":\"session.start\",\"data\":{}}");
+                System.out.println("{\"type\":\"assistant.message\",\"data\":{\"content\":" + jsonString(text)
+                        + (model.isEmpty() ? "" : ",\"model\":" + jsonString(model)) + "}}");
+                if (!nano.isEmpty()) {
+                    System.out.println("{\"type\":\"session.usage_checkpoint\",\"data\":{\"totalNanoAiu\":" + nano + "}}");
+                }
+                System.out.println("{\"type\":\"result\",\"exitCode\":0}");
+            }
+        }
+    }
+
+    private static String readOptional(Path file) throws IOException {
+        return Files.exists(file) ? Files.readString(file, StandardCharsets.UTF_8).trim() : "";
+    }
+
+    private static String jsonString(String value) {
+        StringBuilder sb = new StringBuilder("\"");
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            switch (c) {
+                case '"' -> sb.append("\\\"");
+                case '\\' -> sb.append("\\\\");
+                case '\n' -> sb.append("\\n");
+                case '\r' -> sb.append("\\r");
+                case '\t' -> sb.append("\\t");
+                default -> {
+                    if (c < 0x20) {
+                        sb.append(String.format("\\u%04x", (int) c));
+                    } else {
+                        sb.append(c);
+                    }
+                }
+            }
+        }
+        return sb.append('"').toString();
     }
 
     private static void handleStreamChunks() throws Exception {
@@ -548,6 +657,15 @@ public final class FakeAgent {
 
     private static String nullToEmpty(String value) {
         return value == null ? "" : value;
+    }
+
+    /** PR4a: en un banco, la llamada de la revision (su prompt pide las marcas) recibe una revision vacia y valida. */
+    private static void handleBenchRevision(String[] args, int callNum) throws IOException {
+        Properties rules = loadBenchRules();
+        String model = resolveBenchValue(rules, callNum, "model", "FAKE_AGENT_MODEL", extractModelArg(args), "fake-model");
+        String nanoAiu = resolveBenchValue(rules, callNum, "nanoAiu", "FAKE_AGENT_NANO_AIU", null, "250000000");
+        String premiumRequests = resolveBenchValue(rules, callNum, "premiumRequests", "FAKE_AGENT_PREMIUM_REQUESTS", null, "1");
+        emitBenchOutput(rules, callNum, model, "<<<REVISION\n{\"hallazgos\":[]}\nREVISION>>>", nanoAiu, premiumRequests, false);
     }
 
     private static void handleBench(String[] args, int callNum) throws Exception {

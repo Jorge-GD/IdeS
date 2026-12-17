@@ -43,6 +43,7 @@ public final class AppConfig {
     private final Map<String, String> agentCommands;
     private final String benchLauncher;
     private final String ghCommand;
+    private final Properties revisionProps;
 
     private AppConfig(
             Path homeDir,
@@ -68,7 +69,8 @@ public final class AppConfig {
             Map<String, String> jdks,
             Map<String, String> agentCommands,
             String benchLauncher,
-            String ghCommand) {
+            String ghCommand,
+            Properties revisionProps) {
         this.homeDir = homeDir;
         this.agentProfile = agentProfile;
         this.agentModel = agentModel;
@@ -93,6 +95,7 @@ public final class AppConfig {
         this.agentCommands = agentCommands;
         this.benchLauncher = benchLauncher;
         this.ghCommand = ghCommand;
+        this.revisionProps = revisionProps;
     }
 
     public static Path resolveHomeDir() {
@@ -174,7 +177,19 @@ public final class AppConfig {
                 hModel, hEffort, hUpdate, maxBytes, turns, cMaxBytes, fotoMax, verificarTimeout,
                 Collections.unmodifiableMap(jdkMap), Collections.unmodifiableMap(agentCmdMap),
                 trimOrDefault(props.getProperty("bench.lanzador"), ""),
-                trimOrDefault(props.getProperty("gh.command"), "gh"));
+                trimOrDefault(props.getProperty("gh.command"), "gh"),
+                revisionProps(props));
+    }
+
+    /** Solo las claves revision.*: se leen al usarlas, y una mala solo molesta a la revisión, no al resto de las órdenes. */
+    private static Properties revisionProps(Properties props) {
+        Properties out = new Properties();
+        for (String key : props.stringPropertyNames()) {
+            if (key.startsWith("revision.")) {
+                out.setProperty(key, props.getProperty(key));
+            }
+        }
+        return out;
     }
 
     public void ensureInitialized() throws IOException {
@@ -292,6 +307,15 @@ public final class AppConfig {
 
     public Path ultimoFile(String id) {
         return repoDir(id).resolve("ultimo.json");
+    }
+
+    public Path revisionFile(String id) {
+        return repoDir(id).resolve("revision.json");
+    }
+
+    /** Lanza IllegalArgumentException si alguna clave revision.* está mal escrita. */
+    public RevisionSettings revision() {
+        return RevisionSettings.from(revisionProps);
     }
 
     public Path escrituraLockFile(String id) {

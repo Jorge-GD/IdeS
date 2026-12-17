@@ -730,6 +730,146 @@ public final class GitClient {
         return java.util.Optional.of(r.stdout());
     }
 
+    /** El contenido exacto de un fichero en una referencia (git cat-file blob), sin pasar por el disco. Vacío si git no lo da o pasa de maxBytes. */
+    public static java.util.Optional<byte[]> blobAtRef(Path repoRoot, String ref, String relPath, int maxBytes)
+            throws IOException, InterruptedException {
+        if (ref == null || ref.isBlank() || relPath == null || relPath.isBlank()) {
+            return java.util.Optional.empty();
+        }
+        Path tmp = Files.createTempFile("idefalso-blob", ".bin");
+        try {
+            ExternalProcess.Result r = ExternalProcess.run(new ExternalProcess.Options(
+                    List.of("git", "cat-file", "blob", ref + ":" + relPath), repoRoot, null, null, tmp, null,
+                    1024, 15_000L), null);
+            if (r.timedOut() || r.exitCode() != 0 || Files.size(tmp) > maxBytes) {
+                return java.util.Optional.empty();
+            }
+            return java.util.Optional.of(Files.readAllBytes(tmp));
+        } finally {
+            Files.deleteIfExists(tmp);
+        }
+    }
+
+    /**
+     * El diff de un rango (5 líneas de contexto y renombrados) escrito en out, igual para todos: sin color, sin diff
+     * externo ni textconv, con los prefijos a/ y b/, sin quitar la línea de contexto vacía y sin tocar los submódulos.
+     * La configuración de git de quien lo lee no cambia el texto. Falso si pasa de maxBytes (el fichero queda en out).
+     */
+    public static boolean diffToFile(Path repoRoot, String rangeSpec, Path out, long maxBytes)
+            throws IOException, InterruptedException {
+        ExternalProcess.Result r = ExternalProcess.run(new ExternalProcess.Options(
+                List.of("git", "--no-pager", "-c", "core.quotepath=false", "-c", "diff.noprefix=false",
+                        "-c", "diff.mnemonicPrefix=false", "-c", "diff.suppressBlankEmpty=false", "diff", "--no-color",
+                        "--no-ext-diff", "--no-textconv", "--submodule=short", "--src-prefix=a/", "--dst-prefix=b/",
+                        "-M35%", "-U5", rangeSpec),
+                repoRoot, null, null, out, null, 8192, 60_000L), null);
+        if (r.timedOut() || r.exitCode() != 0) {
+            throw new IOException("git diff fallo: " + r.stderr().trim());
+        }
+        return Files.size(out) <= maxBytes;
+    }
+
+    /** La referencia simbólica de HEAD (refs/heads/rama), o vacío con HEAD suelta. */
+    public static String headSymbolicRef(Path repoRoot) throws IOException, InterruptedException {
+        GitResult r = run(repoRoot, "git", "symbolic-ref", "-q", "HEAD");
+        return r.exitCode() == 0 ? r.stdout().trim() : "";
+    }
+
+    /** El sha al que apunta una referencia completa (refs/heads/main), o vacío si no existe. */
+    public static String refValue(Path repoRoot, String fullRef) throws IOException, InterruptedException {
+        GitResult r = run(repoRoot, "git", "rev-parse", "--verify", "-q", fullRef);
+        return r.exitCode() == 0 ? r.stdout().trim() : "";
+    }
+
+    /**
+     * El estado del árbol como lo ve el usuario: lo que cambia y lo que no sigue git, con las carpetas nuevas enteras y sin
+     * los ignorados, pase lo que pase con status.showUntrackedFiles.
+     */
+    public static String statusSinIgnorados(Path repoRoot) throws IOException, InterruptedException {
+        GitResult r = run(repoRoot, "git", "-c", "core.quotepath=false", "-c", "status.showUntrackedFiles=normal",
+                "status", "--porcelain=v1", "-z", "-unormal", "--ignored=no");
+        if (r.exitCode() != 0) {
+            throw new IOException("git status fallo: " + r.stderr().trim());
+        }
+        return r.stdout();
+    }
+
+    /**
+     * La config del repo (.git/config) como lista «clave=valor», ordenada. Sin lo que un push deja al subir una rama por
+     * primera vez (branch.*.remote y branch.*.merge). Los valores se quedan: son lo que hay que comparar.
+     */
+    public static List<String> localConfigEntries(Path repoRoot) throws IOException, InterruptedException {
+        GitResult r = run(repoRoot, "git", "config", "--local", "--list", "-z");
+        if (r.exitCode() != 0) {
+            return List.of();
+        }
+        TreeSet<String> out = new TreeSet<>();
+        for (String entry : r.stdout().split("\0")) {
+            int nl = entry.indexOf('\n');
+            String key = nl < 0 ? entry : entry.substring(0, nl);
+            if (key.isEmpty() || (key.startsWith("branch.") && (key.endsWith(".remote") || key.endsWith(".merge")))) {
+                continue;
+            }
+            out.add(key + "=" + (nl < 0 ? "" : entry.substring(nl + 1)));
+        }
+        return List.copyOf(out);
+    }
+
+    /** Los ganchos de .git/hooks (sin los .sample): «nombre huella» de cada fichero, ordenados. */
+    public static List<String> hooksDigest(Path repoRoot) throws IOException, InterruptedException {
+        GitResult r = run(repoRoot, "git", "rev-parse", "--git-common-dir");
+        if (r.exitCode() != 0) {
+            return List.of();
+        }
+        Path dir = repoRoot.resolve(r.stdout().trim()).resolve("hooks");
+        if (!Files.isDirectory(dir)) {
+            return List.of();
+        }
+        TreeSet<String> out = new TreeSet<>();
+        try (java.util.stream.Stream<Path> files = Files.list(dir)) {
+            for (Path f : (Iterable<Path>) files::iterator) {
+                String name = f.getFileName().toString();
+                if (Files.isRegularFile(f) && !name.endsWith(".sample")) {
+                    out.add(name + " " + sha256Hex(Files.readAllBytes(f)));
+                }
+            }
+        }
+        return List.copyOf(out);
+    }
+
+    private static String sha256Hex(byte[] bytes) {
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Los asuntos de los commits de un rango, del más viejo al más nuevo, hasta max. */
+    public static List<String> commitSubjects(Path repoRoot, String rangeSpec, int max)
+            throws IOException, InterruptedException {
+        GitResult r = run(repoRoot, "git", "log", "--reverse", "--max-count=" + max, "--format=%s", rangeSpec);
+        if (r.exitCode() != 0) {
+            return List.of();
+        }
+        List<String> out = new ArrayList<>();
+        for (String line : r.stdout().split("\\R")) {
+            if (!line.isBlank()) {
+                out.add(line.trim());
+            }
+        }
+        return List.copyOf(out);
+    }
+
+    public static int commitCount(Path repoRoot, String rangeSpec) throws IOException, InterruptedException {
+        GitResult r = run(repoRoot, "git", "rev-list", "--count", rangeSpec);
+        try {
+            return r.exitCode() == 0 ? Integer.parseInt(r.stdout().trim()) : 0;
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
     public static String branchRemote(Path repoRoot, String branch) throws IOException, InterruptedException {
         if (branch == null || branch.isBlank()) {
             return "";

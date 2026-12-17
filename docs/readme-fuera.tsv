@@ -50,6 +50,9 @@ http:GET:/api/guardian/port	ruta que solo usa la ventana por dentro; su contrato
 http:GET:/api/status	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
 web:chat:Plegar chat	botón de la cabecera del chat; el comando «Plegar o abrir chat» (Ctrl+J) ya lo cuenta
 web:chat:Cerrar aviso de foto	botón que cierra un aviso; no tiene función propia que contar
-web:chat:Instrucción para el agente	caja de texto donde se escribe la instrucción; el chat se cuenta en la sección 4.2
-web:chat:Enviar mensaje	botón de envío del chat; el chat se cuenta en la sección 4.2
+web:chat:Instrucción para el agente	caja de texto donde se escribe la instrucción; el chat ya se cuenta en el README y en docs/funcionalidades.md
+web:chat:Enviar mensaje	botón de envío del chat; el chat ya se cuenta en el README y en docs/funcionalidades.md
 lanz:prueba-vdi.ps1	prueba de humo en Windows para quien mantiene el proyecto, no una función de IdeS; el README no la documenta mientras sus parámetros siguen cambiando
+http:POST:/api/pr/revision/lanzar	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:GET:/api/pr/revision	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md
+http:POST:/api/pr/revision/parar	ruta que solo usa la ventana por dentro; su contrato está en docs/api.md

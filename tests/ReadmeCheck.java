@@ -24,10 +24,11 @@ import java.util.stream.Stream;
  *
  * Saca el inventario de funcionalidades del código (órdenes y opciones de la CLI, puntos HTTP de docs/api.md,
  * vistas y acciones de la ventana, claves de configuración, lanzadores y skills), lo escribe en
- * docs/funcionalidades.tsv y exige que cada entrada salga en el README o en docs/readme-fuera.tsv con su motivo.
- * Además comprueba los enlaces y las anclas, las tablas (4 columnas como mucho), los bloques de código
- * (100 caracteres por línea, salvo mermaid) y las capturas (pareja clara y oscura en un picture, 250 KB cada
- * una y 4 MB en total).
+ * docs/funcionalidades.tsv y exige que cada entrada salga en el README, en la lista completa
+ * (docs/funcionalidades.md, que el README enlaza) o en docs/readme-fuera.tsv con su motivo. Así el README
+ * cuenta lo importante y la lista completa lleva el resto. Además comprueba los enlaces y las anclas de los dos
+ * ficheros, las tablas del README (4 columnas como mucho), sus bloques de código (100 caracteres por línea,
+ * salvo mermaid) y las capturas (pareja clara y oscura en un picture, 250 KB cada una y 4 MB en total).
  */
 public final class ReadmeCheck {
 
@@ -35,6 +36,8 @@ public final class ReadmeCheck {
     private static final int MAX_CODE_LINE = 100;
     private static final long MAX_IMG_BYTES = 250L * 1024L;
     private static final long MAX_IMG_TOTAL = 4L * 1024L * 1024L;
+    /** La lista completa de funcionalidades, legible; el README lleva lo importante y la enlaza. */
+    private static final String LISTA = "docs/funcionalidades.md";
 
     private record Item(String id, String tipo, String nombre, String ref, List<String> contexto) {
         Item(String id, String tipo, String nombre, String ref) {
@@ -67,10 +70,19 @@ public final class ReadmeCheck {
         writeInventory();
 
         List<String> readme = lines(Path.of("README.md"));
+        List<String> lista = lines(Path.of(LISTA));
+        if (lista.isEmpty()) {
+            errors.add(LISTA + " no existe o está vacío");
+        } else if (!String.join("\n", readme).contains("](" + LISTA + ")")) {
+            errors.add("README.md no enlaza la lista completa " + LISTA);
+        }
+        List<String> docs = new ArrayList<>(readme);
+        docs.addAll(lista);
         Map<String, String> fuera = readOutside();
-        checkCoverage(readme, fuera);
-        checkCliGuard(readme);
-        checkLinks(readme);
+        checkCoverage(docs, fuera);
+        checkCliGuard(docs);
+        checkLinks(Path.of("README.md"), readme);
+        checkLinks(Path.of(LISTA), lista);
         checkTablesAndCode(readme);
         checkImages(readme);
 
@@ -85,7 +97,7 @@ public final class ReadmeCheck {
             }
         }
         System.out.println("Inventario: " + inventory.size() + " funcionalidades " + porTipo);
-        System.out.println("En el README: " + (inventory.size() - fueraUsados) + "; en docs/readme-fuera.tsv: " + fueraUsados);
+        System.out.println("En el README o en " + LISTA + ": " + (inventory.size() - fueraUsados) + "; en docs/readme-fuera.tsv: " + fueraUsados);
         if (errors.isEmpty()) {
             System.out.println("ReadmeCheck: todo en orden");
             return 0;
@@ -531,15 +543,16 @@ public final class ReadmeCheck {
 
     // ------------------------------------------------------------------------------------------------ cobertura
 
-    private void checkCoverage(List<String> readme, Map<String, String> fuera) {
-        String text = String.join("\n", readme);
+    /** @param docs las líneas del README seguidas de las de la lista completa */
+    private void checkCoverage(List<String> docs, Map<String, String> fuera) {
+        String text = String.join("\n", docs);
         for (Item it : inventory.values()) {
-            boolean enReadme = mentioned(it, text, readme);
+            boolean escrita = mentioned(it, text, docs);
             boolean enFuera = fuera.containsKey(it.id());
-            if (!enReadme && !enFuera) {
-                errors.add("sin README ni motivo: " + it.id() + " (" + it.nombre() + ", " + it.ref() + ")");
-            } else if (enReadme && enFuera) {
-                errors.add("está en el README y en docs/readme-fuera.tsv: " + it.id());
+            if (!escrita && !enFuera) {
+                errors.add("ni en el README ni en " + LISTA + " ni con motivo: " + it.id() + " (" + it.nombre() + ", " + it.ref() + ")");
+            } else if (escrita && enFuera) {
+                errors.add("está escrita y también en docs/readme-fuera.tsv: " + it.id());
             }
         }
         for (String id : fuera.keySet()) {
@@ -550,13 +563,13 @@ public final class ReadmeCheck {
     }
 
     /**
-     * Prueba de la propia comprobación: si del README se quitan las menciones literales de una orden de la CLI,
-     * la comprobación tiene que notarlo. Si no lo nota, la protege otra palabra suelta y no la orden.
+     * Prueba de la propia comprobación: si del README y de la lista se quitan las menciones literales de una orden
+     * de la CLI, la comprobación tiene que notarlo. Si no lo nota, la protege otra palabra suelta y no la orden.
      */
-    private void checkCliGuard(List<String> readme) {
-        String text = String.join("\n", readme);
+    private void checkCliGuard(List<String> docs) {
+        String text = String.join("\n", docs);
         for (Item it : inventory.values()) {
-            if (!it.tipo().equals("cli") || !mentioned(it, text, readme)) {
+            if (!it.tipo().equals("cli") || !mentioned(it, text, docs)) {
                 continue;
             }
             String sin = text;
@@ -564,7 +577,7 @@ public final class ReadmeCheck {
                 sin = sin.replace(form, "");
             }
             if (mentioned(it, sin, List.of(sin.split("\n")))) {
-                errors.add("autoprueba: sin sus menciones literales, " + it.id() + " sigue contando como escrita en el README");
+                errors.add("autoprueba: sin sus menciones literales, " + it.id() + " sigue contando como escrita");
             }
         }
     }
@@ -619,11 +632,12 @@ public final class ReadmeCheck {
     private static final Pattern MD_LINK = Pattern.compile("!?\\[[^\\]]*\\]\\(([^)\\s]+)(?:\\s+\"[^\"]*\")?\\)");
     private static final Pattern HTML_REF = Pattern.compile("(?:href|src|srcset)=\"([^\"]+)\"");
 
-    private void checkLinks(List<String> readme) throws IOException {
-        Set<String> readmeAnchors = anchors(readme);
+    /** Comprueba los enlaces de un fichero Markdown; las rutas relativas parten de su carpeta, como en GitHub. */
+    private void checkLinks(Path md, List<String> mdLines) throws IOException {
+        Set<String> ownAnchors = anchors(mdLines);
         boolean fence = false;
-        for (int i = 0; i < readme.size(); i++) {
-            String l = readme.get(i);
+        for (int i = 0; i < mdLines.size(); i++) {
+            String l = mdLines.get(i);
             if (l.trim().startsWith("```")) {
                 fence = !fence;
                 continue;
@@ -641,12 +655,12 @@ public final class ReadmeCheck {
                 targets.add(h.group(1));
             }
             for (String t : targets) {
-                checkTarget(t, i + 1, readmeAnchors);
+                checkTarget(md, t, i + 1, ownAnchors);
             }
         }
     }
 
-    private void checkTarget(String target, int line, Set<String> readmeAnchors) throws IOException {
+    private void checkTarget(Path md, String target, int line, Set<String> ownAnchors) throws IOException {
         if (target.startsWith("http://") || target.startsWith("https://") || target.startsWith("mailto:")) {
             return;
         }
@@ -657,19 +671,21 @@ public final class ReadmeCheck {
             path = target.substring(0, hash);
             anchor = target.substring(hash + 1);
         }
+        String where = md + ":" + line;
         if (path.isEmpty()) {
-            if (!readmeAnchors.contains(anchor)) {
-                errors.add("README.md:" + line + ": la ancla #" + anchor + " no existe");
+            if (!ownAnchors.contains(anchor)) {
+                errors.add(where + ": la ancla #" + anchor + " no existe");
             }
             return;
         }
-        Path file = root.resolve(path).normalize();
-        if (!Files.exists(file)) {
-            errors.add("README.md:" + line + ": el enlace " + target + " no existe");
+        Path dir = md.getParent() == null ? root : root.resolve(md.getParent());
+        Path file = dir.resolve(path).normalize();
+        if (!file.startsWith(root) || !Files.exists(file)) {
+            errors.add(where + ": el enlace " + target + " no existe");
             return;
         }
         if (!anchor.isEmpty() && path.endsWith(".md") && !anchors(lines(root.relativize(file))).contains(anchor)) {
-            errors.add("README.md:" + line + ": la ancla #" + anchor + " no existe en " + path);
+            errors.add(where + ": la ancla #" + anchor + " no existe en " + path);
         }
     }
 
