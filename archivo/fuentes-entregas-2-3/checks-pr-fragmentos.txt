@@ -1,0 +1,51 @@
+# Fragmentos: checks de una PR con gh (de los pasos anteriores)
+Donde: PowerShell, en la carpeta del migrado.
+---
+& {
+  # Solo lee. La PR de la rama de ahora, sus checks y, de cada ejecucion que falla, las lineas que dicen por que.
+  # Quality: las lineas <check>, <check> y excepcion-status del final del log. Security: si la imagen la bloquea una CVE o falla el build del contenedor.
+  $p = gh pr view --json number,title,isDraft,baseRefName | ConvertFrom-Json
+  'PR {0} hacia {1}; borrador: {2}; [escaner-seguridad] en el titulo: {3}' -f $p.number, $p.baseRefName, $p.isDraft, $p.title.Contains('[escaner-seguridad]')
+  '== Checks'
+  gh pr checks
+  # ForEach-Object { $_ } desenrolla la lista: en Windows PowerShell 5.1 ConvertFrom-Json la pasa entera como un solo objeto (B2, 04-12).
+  $sha = git rev-parse HEAD
+  $runs = @(gh run list --branch (git branch --show-current) --limit 20 --json databaseId,name,status,conclusion,headSha | ConvertFrom-Json | ForEach-Object { $_ } | Where-Object { $_.headSha -eq $sha })
+  '== Ejecuciones del ultimo commit: {0}' -f $runs.Count
+  $runs | ForEach-Object { '{0,-40} {1,-12} {2}' -f $_.name, $_.status, $_.conclusion }
+  foreach ($r in @($runs | Where-Object { $_.conclusion -eq 'failure' })) {
+    '== Por que falla: {0}' -f $r.name
+    $l = @(gh run view $r.databaseId --log 2>&1 | ForEach-Object { "$_" })
+    $estado = @($l | Select-String -Pattern '<check>|<check>|excepcion-status' | Select-Object -Last 6)
+    $fallos = @($l | Select-String -Pattern 'CVE-\d|vulnerab|blocked|BUILD FAILURE|\[ERROR\]|denied|error:' | Select-Object -Last 15)
+    foreach ($x in @($estado) + @($fallos)) { $t = ($x.Line -split "`t")[-1].Trim(); if ($t.Length -gt 200) { $t = $t.Substring(0, 200) }; $t }
+    if ($estado.Count + $fallos.Count -eq 0) { 'sin lineas de estado ni de error: mandame la foto de gh run view ' + $r.databaseId + ' --log-failed' }
+  }
+}
+---
+Al acabar: la foto. Quality: <check>, <check> y excepcion-status. Security: una CVE que bloquea la imagen (en B3 era el parent viejo) o un fallo del build del contenedor. escaner de seguridad solo corre si el titulo lleva [escaner-seguridad]. Falta tambien la revision del dueno del codigo: la pides en la PR cuando los checks esten en verde.
+
+R39. El test de arranque con el SFTP encendido como pre, contra un servidor SFTP local (Copilot en rescate; unos 30 min; un commit solo en src/test; antes de R33 y del cierre; nunca con R4 ni R6 en marcha).
+Donde: Copilot, ventana NUEVA, en la carpeta de rescate.
+---
+En este repo (la carpeta de rescate), en su rama de ahora; no cambies de rama. Sin push. No cambies src/main, pom.xml ni el configmap (<carpeta del configmap>; no lo cambies). No hagas commits en el repo del original y no deshagas el que hay. No escribas contrasenas reales.
+Antes de empezar: git status --short y git log --oneline -3. El paso anterior dejo el test de arranque (ApplicationStartupContextTest) con los interruptores de pre y el puerto de salud a 0, y mvn test con 1 error: con la clave files.mode=sftp, el bean del job lista el directorio remoto al crearse (la clase de configuracion del job, linea 271, RemoteFilePort.java:37) y no hay SFTP en localhost:22. Si esos cambios estan sin commit, sigue desde ahi; si estan en un commit, sigue encima.
+# ---
+ try { if (-not $gh) { 'GH: instalado no' } else { $v = Ver ((& gh --version 2>&1) -join ' '); $null = & gh auth status 2>&1; "GH: instalado si; version $v; sesion $(SiNo ($LASTEXITCODE -eq 0)) (codigo $LASTEXITCODE)" } } catch { Err 'GH:' $_ }
+ if (-not $gh) { 'GH-CHECKS: ERROR CommandNotFoundException'; 'GH-RUN: ERROR CommandNotFoundException' } else {
+  try {
+   Push-Location -LiteralPath $mig -ErrorAction Stop
+   try {
+    $o = @(& gh pr checks --json 'name,state,bucket,workflow' 2>&1); $c = $LASTEXITCODE; $o = @($o | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }) -join "`n"
+    $l = @(); if ($o.Trim()) { try { $l = @(($o | ConvertFrom-Json) | ForEach-Object { $_ }) } catch { $l = $null } }
+    if ($null -eq $l) { "GH-CHECKS: codigo $c; checks ? (salida sin JSON)" } else { "GH-CHECKS: codigo $c; checks $($l.Count); bucket " + (@($l | Group-Object bucket | Sort-Object Name | ForEach-Object { "$($_.Name)=$($_.Count)" }) -join ' ') }
+    $null = & gh run list --limit 1 --json 'databaseId,conclusion,status' 2>&1; "GH-RUN: codigo $LASTEXITCODE"
+   } finally { Pop-Location }
+  } catch { Err 'GH-CHECKS y GH-RUN:' $_ }
+ }
+ try {
+  $cop = 'copilot'; if ($aj.CopilotExe) { $cop = $aj.CopilotExe }
+  $v = Ver ((& $cop --version 2>&1) -join ' '); $h = (& $cop --help 2>&1) -join "`n"
+  "COPILOT: version $v; " + (@('--output-format', '--max-ai-credits', '--usage-output-file', '--deny-tool', '--available-tools', '--no-ask-user' | ForEach-Object { "$_ $(SiNo ($h -match ([regex]::Escape($_) + '\b')))" }) -join '; ')
+ } catch { Err 'COPILOT:' $_ }
+ $mvn = 'mvn'; if ($aj.MvnExe) { $mvn = $aj.MvnExe }
